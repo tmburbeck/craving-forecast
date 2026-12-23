@@ -5,7 +5,6 @@ using CravingForecast.Core.Contracts;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -14,14 +13,14 @@ namespace CravingForecast.Tests;
 
 public sealed class ContactApi(string? forwardTo = "owner@example.com", int perHour = 100) : WebApplicationFactory<Program>
 {
-    private readonly string _db = Path.Combine(Path.GetTempPath(), $"salus-contact-tests-{Guid.NewGuid():N}.db");
+    private readonly TestDatabase _db = new();
     public FakeMailbox Mail { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["ConnectionStrings:Salus"] = $"Data Source={_db}",
+            ["ConnectionStrings:Salus"] = _db.Address,
             ["Push:DispatchEnabled"] = "false",
             ["Contact:ForwardTo"] = forwardTo,
             ["Contact:MessagesPerHour"] = perHour.ToString()
@@ -36,8 +35,7 @@ public sealed class ContactApi(string? forwardTo = "owner@example.com", int perH
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        SqliteConnection.ClearAllPools();
-        File.Delete(_db);
+        if (disposing) _db.Dispose();
     }
 }
 

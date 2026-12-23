@@ -4,7 +4,7 @@
 
 A satiety and craving pattern predictor, named for the Roman goddess of health and well-being. (The code still uses the `CravingForecast` working name.) Instead of logging food, users rate their hunger or craving (1–10) and tag the context. The app learns their personal "danger zones" and sends a nudge 30 minutes before each one, matched to the trigger: a high-volume, high-protein snack or a quick distraction. It checks in halfway through longer zones and asks "Was this accurate?" afterwards, and those answers are what personalize the forecast.
 
-**Use it:** https://salus-tmburbeck-bafcfcg0exfpduh6.westus3-01.azurewebsites.net works on phones, iPads and computers. On an iPhone, open it in Safari and choose **Share → Add to Home Screen** to use it like an app. It has a [Help & FAQ](https://salus-tmburbeck-bafcfcg0exfpduh6.westus3-01.azurewebsites.net/help) and a [privacy policy](https://salus-tmburbeck-bafcfcg0exfpduh6.westus3-01.azurewebsites.net/privacy).
+**Use it:** https://salus-tmburbeck.pages.dev works on phones, iPads and computers. On an iPhone, open it in Safari and choose **Share → Add to Home Screen** to use it like an app. It has a [Help & FAQ](https://salus-tmburbeck.pages.dev/help) and a [privacy policy](https://salus-tmburbeck.pages.dev/privacy).
 
 ## Screens
 
@@ -27,8 +27,8 @@ I built Salus with [Claude Code](https://claude.com/claude-code), Anthropic's AI
 
 **What the AI did, with me reviewing**
 - Wrote the code across four projects (engine, API, web app, phone and Windows app) and moved everything to .NET 10.
-- Wrote the tests (76 unit and API tests) and a browser walk-through that signs up, takes the quiz, checks in, resets a password and deletes the account on every change.
-- Set up CI that builds the web, Android and Windows apps, posts phone, iPad and desktop screenshots on each pull request, and deploys to Azure on merge.
+- Wrote the tests (79 unit and API tests) and a browser walk-through that signs up, takes the quiz, checks in, resets a password and deletes the account on every change.
+- Set up CI that builds the web, Android and Windows apps, posts phone, iPad and desktop screenshots on each pull request, and deploys on merge.
 - Diagnosed production problems, like a deploy that served Azure's placeholder page (two runtime config files) and iPhone notifications failing (Apple needs a newer encryption standard).
 
 **Timeline:** about three days of sessions in November 2026, in 16 merged pull requests. The pull request history shows each step, with the AI's description of what changed and why.
@@ -49,7 +49,7 @@ I built Salus with [Claude Code](https://claude.com/claude-code), Anthropic's AI
 src/CravingForecast.Core     Pure engine: archetypes, context signals, blending, zones, nudges, feedback. No dependencies.
 src/CravingForecast.Api      ASP.NET Core minimal API: email/password accounts, SQLite via EF Core. Also serves the web app.
 src/CravingForecast.Web      Blazor WebAssembly web app for phone, iPad and desktop (installable to the home screen).
-cloudflare                   Serves the web app from Cloudflare Pages and passes /api on to Azure (optional, see Hosting).
+cloudflare                   Serves the web app from Cloudflare Pages and passes /api on to the server (see Hosting).
 src/CravingForecast.Mobile   .NET MAUI app (iOS, Android, Windows): splash, welcome, quiz, Today/Insights tabs, check-ins,
                              HealthKit, calendar, scheduled nudges.
 tests/CravingForecast.Tests  xUnit tests for the engine, presentation rules and API.
@@ -77,28 +77,40 @@ dotnet build src/CravingForecast.Mobile -f net10.0-android    # emulator calls t
 ```
 
 - **iOS** needs a Mac with Xcode, plus an Apple developer account for the HealthKit entitlement.
-- **The app talks to the hosted API** on Azure by default. To use an API running on your own computer instead, set `SALUS_API_URL` before starting the app (PowerShell: `$env:SALUS_API_URL = "http://localhost:5077/"`). An Android emulator reaches your computer at `http://10.0.2.2:5077/`; a USB phone uses `http://localhost:5077/` after `adb reverse tcp:5077 tcp:5077`.
+- **The app talks to the hosted API** by default. To use an API running on your own computer instead, set `SALUS_API_URL` before starting the app (PowerShell: `$env:SALUS_API_URL = "http://localhost:5077/"`). An Android emulator reaches your computer at `http://10.0.2.2:5077/`; a USB phone uses `http://localhost:5077/` after `adb reverse tcp:5077 tcp:5077`.
 
 ## Hosting
 
-By default the API on Azure App Service also serves the web app. A first visit downloads about 2.7 MB, and Azure's free plan stops the whole site ("403 Site Disabled") when its daily download allowance runs out. Serving the web app from Cloudflare Pages avoids that: downloads there are free and unlimited, and only `/api` requests (100,000 a day free) reach Azure.
+Everything runs on free plans:
 
-**1. Turn on Cloudflare.** Create a free Cloudflare account, then add these in the GitHub repository under Settings → Secrets and variables → Actions, and re-run CI on `main`:
+| Piece | Where | Set up by |
+|---|---|---|
+| Web app | Cloudflare Pages, which also passes `/api` on to the server | CI, on every merge to `main` |
+| Server | Render, from the `Dockerfile` | `render.yaml`; Render deploys `main` once its checks pass |
+| Database | Supabase (Postgres) | The server creates its tables, in a schema called `salus` |
+| Email | Brevo | Optional; without it, password resets and the contact form are off |
+
+**1. Database.** Create a Supabase project in a US West region. Under **Connect**, copy the **Session pooler** address (`postgresql://...`) and fill in the database password.
+
+**2. Server.** In Render, choose **New → Blueprint** and pick this repository. It asks for:
+
+| Name | Value |
+|---|---|
+| `ConnectionStrings__Salus` | The Supabase address |
+| `Proxy__Key` | A long random string, so sign-in limits count each visitor separately |
+| `Email__BrevoApiKey`, `Email__Sender` | A Brevo API key and a sender address verified there, or empty |
+| `Contact__ForwardTo` | The inbox for contact-form messages, or empty |
+
+**3. Web app.** In the GitHub repository, under Settings → Secrets and variables → Actions, add these and re-run CI on `main`:
 
 | Kind | Name | Value |
 |---|---|---|
 | Secret | `CLOUDFLARE_ACCOUNT_ID` | From the Cloudflare dashboard |
-| Secret | `CLOUDFLARE_API_TOKEN` | A Cloudflare API token with the *Cloudflare Pages: Edit* permission |
-| Secret | `PROXY_KEY` | A long random string, so sign-in limits count each visitor separately |
-| Variable | `CLOUDFLARE_PAGES_PROJECT` | The project name, such as `salus-tmburbeck`; it becomes `<name>.pages.dev` |
-
-If Cloudflare gives the project a different address, set the variable `WEB_ADDRESS` to it. The API's own address is in `cloudflare/wrangler.toml`.
-
-**2. Check it.** Open the new address and sign in.
-
-**3. Move people over.** In the Azure app's environment variables, set `Proxy__Key` to the same value as `PROXY_KEY`, and `App__WebAddress` to the new address. The old address then redirects, and password-reset emails link to the new one. Removing `App__WebAddress` undoes it.
-
-Accounts and data stay where they are. People sign in again at the new address, turn notifications back on, and re-add the Home Screen icon.
+| Secret | `CLOUDFLARE_API_TOKEN` | A token that can edit Cloudflare Pages |
+| Secret | `PROXY_KEY` | The same value as `Proxy__Key` |
+| Variable | `CLOUDFLARE_PAGES_PROJECT` | The project name, such as `salus-tmburbeck` |
+| Variable | `API_ORIGIN` | Only if Render's address isn't the one in `cloudflare/wrangler.toml` |
+| Variable | `WEB_ADDRESS` | Only if the site's address isn't `https://<project>.pages.dev` |
 
 ## Endpoints
 
@@ -130,20 +142,20 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 ## Design notes
 
 - **Three notifications per danger zone, at most:** a heads-up 30 minutes before, a check-in halfway through zones of 2+ hours (skipped if the person already checked in), and "Was this accurate?" 15 minutes after (skipped once answered). Nothing but the heads-up after 11 PM.
-- **They reach the web app as Web Push notifications.** The API keeps each device's subscription and, once a minute, pushes whatever is due (catching up on any missed in the last 20 minutes, each sent once). It uses the current standard (RFC 8291 `aes128gcm`, RFC 8292 VAPID), which Apple requires; on iPhone and iPad, notifications work once Salus is added to the Home Screen (iOS 16.4+). The VAPID keys are made on first use and stored in the database. On Azure's free plan the app visits its own address every 10 minutes (`Push:KeepAwakeUrl`) so it doesn't sleep through a nudge; a paid plan with Always On makes that unnecessary.
+- **They reach the web app as Web Push notifications.** The API keeps each device's subscription and, once a minute, pushes whatever is due (catching up on any missed in the last 20 minutes, each sent once). It uses the current standard (RFC 8291 `aes128gcm`, RFC 8292 VAPID), which Apple requires; on iPhone and iPad, notifications work once Salus is added to the Home Screen (iOS 16.4+). The VAPID keys are made on first use and stored in the database. On Render's free plan the server visits its own address every 10 minutes so it doesn't sleep through a nudge.
 - **In the MAUI app, nudges are local notifications** scheduled on the device from `/nudges`, so they fire when the app is closed and no APNs or FCM server is needed. The app reschedules after each sync, check-in or feedback answer. iOS allows 64 pending notifications per app, which is plenty for 2 days.
 - **Health data stays coarse.** The phone sends only `Poor / Ok / Good` and `Low / Normal / High`, never raw sleep or step counts. Calendar event details never leave the device; only a back-to-back yes/no is sent.
 - **Health Connect (Android)** is stubbed. Android users get the morning sleep tap instead. See `HealthConnectSignals.cs` for wiring it up.
 - **Accounts** use ASP.NET Core Identity: passwords of 10+ characters, lockout after 5 failed attempts, and 10 sign-in requests a minute per address. Token keys are kept in the database, so a restart doesn't sign anyone out.
-- **Password reset** (`/api/auth/forgot`, `/api/auth/reset`) emails a link that works once, for an hour, and also clears a lockout. The answer never reveals whether an account exists, and the link always uses `App:BaseUrl`, never the request's Host header. Email goes through Azure Communication Services when `Email:ConnectionString` and `Email:Sender` are set as app settings; with `Email:PickupDirectory` it's written to a folder instead (the walk-through reads it from there); with neither, nothing is sent.
+- **Password reset** (`/api/auth/forgot`, `/api/auth/reset`) emails a link that works once, for an hour, and also clears a lockout. The answer never reveals whether an account exists, and the link always uses `App:BaseUrl`, never the request's Host header. Email goes through Brevo when `Email:BrevoApiKey` and `Email:Sender` are set; with `Email:PickupDirectory` it's written to a folder instead (the walk-through reads it from there); with neither, nothing is sent.
 - **Deleting an account** (`/api/me/delete`) asks for the password again, then erases the account, its forecast state and its push subscriptions. Every `/api/me` request checks the account still exists, so tokens held by other devices stop working at once.
-- **The contact form** (`/api/contact`) emails each message to `Contact:ForwardTo`, a private app setting, with Reply-To set to the writer, so no address appears on the site. It allows 3 messages an hour per address, has a hidden field that catches bots, and refuses header-injection attempts.
-- **Storage** is one SQLite file (`ConnectionStrings:Salus`, default `salus.db`) holding accounts and each user's forecast state as JSON. Schema changes go through EF Core migrations, applied at startup. Moving to Postgres means swapping the EF provider.
+- **The contact form** (`/api/contact`) emails each message to `Contact:ForwardTo`, a private server setting, with Reply-To set to the writer, so no address appears on the site. It allows 3 messages an hour per address, has a hidden field that catches bots, and refuses header-injection attempts.
+- **Storage** holds accounts and each user's forecast state as JSON. `ConnectionStrings:Salus` picks the database: a `postgresql://` address for Postgres (live), or a SQLite file (development, default `salus.db`). Each has its own EF Core migrations, applied at startup, so a schema change needs both: `dotnet ef migrations add NAME --context AppDbContext -o Migrations` and `--context PostgresDbContext -o Migrations/Postgres`. Set `SALUS_TEST_POSTGRES=postgresql://user:password@host:port` to run the tests on Postgres.
 
 ## Next steps
 
 - [x] EF Core persistence + accounts
-- [x] Hosting (Azure App Service, free tier) with HTTPS, deployed from CI on every push to `main`
+- [x] Hosting with HTTPS (Cloudflare Pages, Render and Supabase, all free), deployed on every push to `main`
 - [x] Password reset by email, account deletion, Help & FAQ, privacy policy and contact form
 - [ ] Before any store release: the name "Salus" is crowded in health apps and trademarks, so the store listing would need a more distinctive name. The app ID is already `com.tmburbeck.salus`.
 - [ ] Health Connect implementation

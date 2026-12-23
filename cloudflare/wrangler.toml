@@ -1,7 +1,7 @@
-# The Salus web app on Cloudflare Pages. build.sh fills dist; functions/ passes /api on to Azure.
+# The Salus web app on Cloudflare Pages. build.sh fills dist; functions/ passes /api on to the server on Render.
 name = "salus"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-11-01"
 
 [vars]
-API_ORIGIN = "https://salus-tmburbeck-bafcfcg0exfpduh6.westus3-01.azurewebsites.net"
+API_ORIGIN = "https://salus-tmburbeck-api.onrender.com"

@@ -60,8 +60,8 @@ public static class MauiProgram
 
 public static class ApiConfig
 {
-    /// <summary>The hosted API on Azure App Service.</summary>
-    public const string Hosted = "https://salus-tmburbeck-bafcfcg0exfpduh6.westus3-01.azurewebsites.net/";
+    /// <summary>The hosted API, reached through the web app's address so it can move hosts without an app update.</summary>
+    public const string Hosted = "https://salus-tmburbeck.pages.dev/";
 
     /// <summary>
     /// The hosted API, unless SALUS_API_URL is set (for example http://localhost:5077/ to work against an API

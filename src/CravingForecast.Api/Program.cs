@@ -7,7 +7,6 @@ using CravingForecast.Core.Contracts;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http.Json;
 using System.Text;
-using Azure.Communication.Email;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
@@ -18,10 +17,8 @@ builder.Services.Configure<JsonOptions>(o => o.SerializerOptions.Converters.Add(
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ForecastService>();
 
-// ---------- Database: accounts, forecast state and token keys in one SQLite file ----------
-// Read when the context is first created (not at startup) so hosts and tests can point it elsewhere.
-builder.Services.AddDbContext<AppDbContext>((sp, o) =>
-    o.UseSqlite(sp.GetRequiredService<IConfiguration>().GetConnectionString("Salus") ?? "Data Source=salus.db"));
+// ---------- Database: accounts, forecast state and token keys ----------
+builder.Services.AddSalusDatabase();
 builder.Services.AddScoped<IUserStore, DbUserStore>();
 
 // ---------- Web notifications: keys, sender, and the once-a-minute nudge dispatcher ----------
@@ -63,13 +60,13 @@ builder.Services.ConfigureApplicationCookie(o =>
 // Password-reset links work for an hour, and only once (using one changes the account's security stamp).
 builder.Services.Configure<DataProtectionTokenProviderOptions>(o => o.TokenLifespan = TimeSpan.FromHours(1));
 
-// ---------- Email: Azure Communication Services when configured; a folder for the walk-through; otherwise nothing ----------
+// ---------- Email: Brevo when configured; a folder for the walk-through; otherwise nothing ----------
+builder.Services.AddHttpClient<BrevoEmailSender>(c => c.Timeout = TimeSpan.FromSeconds(20));
 builder.Services.AddSingleton<IEmailSender>(sp =>
 {
     var config = sp.GetRequiredService<IConfiguration>();
-    if (config["Email:ConnectionString"] is { Length: > 0 } connection)
-        return new AzureEmailSender(new EmailClient(connection),
-            config["Email:Sender"] ?? throw new InvalidOperationException("Email:Sender must be set with Email:ConnectionString."));
+    if (config["Email:BrevoApiKey"] is { Length: > 0 })
+        return sp.GetRequiredService<BrevoEmailSender>();
     if (config["Email:PickupDirectory"] is { Length: > 0 } folder)
         return new FolderEmailSender(folder);
     return ActivatorUtilities.CreateInstance<NotConfiguredEmailSender>(sp);
@@ -104,18 +101,14 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    // SQLite creates the file but not its folder (on Azure: /home/data, which survives restarts and redeploys).
-    if (Path.GetDirectoryName(db.Database.GetDbConnection().DataSource) is { Length: > 0 } folder)
-        Directory.CreateDirectory(folder);
-    await db.Database.MigrateAsync();
-    // EF Core creates SQLite files in WAL mode, which needs shared memory that network storage (Azure's
-    // /home) can't provide reliably. The classic rollback journal is safe there and plenty fast for one server.
-    await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=DELETE;");
+    await Database.PrepareAsync(db);
 }
 
 if (!app.Environment.IsDevelopment())
     app.UseHsts(); // browsers then insist on HTTPS for this site
 
+// Hosts like Render end HTTPS in front of this server and pass plain HTTP on; ASPNETCORE_FORWARDEDHEADERS_ENABLED
+// (set in the Dockerfile) restores the original scheme, which marks the sign-in cookie Secure.
 app.UseMovedWebApp();
 app.UseRateLimiter();
 
@@ -182,7 +175,7 @@ auth.MapPost("/reset", async (ResetPasswordRequest r, UserManager<AppUser> users
 }).RequireRateLimiting("auth");
 
 // ---------- Contact form ----------
-// Messages go to Contact:ForwardTo, an Azure app setting holding the owner's own inbox, so no address is ever
+// Messages go to Contact:ForwardTo, a private server setting holding the owner's own inbox, so no address is ever
 // shown on the site. Replying to the email answers the person who wrote.
 api.MapPost("/contact", async (ContactRequest r, IEmailSender email, IConfiguration config, ForecastService svc, ILogger<Program> log) =>
 {

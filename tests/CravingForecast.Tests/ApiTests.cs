@@ -7,7 +7,6 @@ using CravingForecast.Core;
 using CravingForecast.Core.Contracts;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 
 namespace CravingForecast.Tests;
@@ -15,20 +14,19 @@ namespace CravingForecast.Tests;
 /// <summary>The real API in memory, with its own throwaway SQLite database.</summary>
 public sealed class SalusApi : WebApplicationFactory<Program>
 {
-    private readonly string _db = Path.Combine(Path.GetTempPath(), $"salus-tests-{Guid.NewGuid():N}.db");
+    private readonly TestDatabase _db = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["ConnectionStrings:Salus"] = $"Data Source={_db}",
+            ["ConnectionStrings:Salus"] = _db.Address,
             ["Auth:RequestsPerMinute"] = "1000"
         }));
 
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        SqliteConnection.ClearAllPools();
-        File.Delete(_db);
+        if (disposing) _db.Dispose();
     }
 }
 

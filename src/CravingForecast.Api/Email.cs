@@ -1,7 +1,5 @@
 using System.Net;
 using System.Text.Json;
-using Azure;
-using Azure.Communication.Email;
 
 namespace CravingForecast.Api;
 
@@ -14,16 +12,30 @@ public interface IEmailSender
 }
 
 /// <summary>
-/// Sends through Azure Communication Services Email. Configured with Email:ConnectionString (an Azure app
-/// setting, never in the repo) and Email:Sender, the address Azure gives you, like DoNotReply@xxxx.azurecomm.net.
+/// Sends through Brevo's web API (free hosts block ordinary email ports). Configured with Email:BrevoApiKey, a
+/// private server setting, never in the repo, and Email:Sender, an address verified with Brevo.
 /// </summary>
-public sealed class AzureEmailSender(EmailClient client, string sender) : IEmailSender
+public sealed class BrevoEmailSender(HttpClient http, IConfiguration config) : IEmailSender
 {
     public async Task SendAsync(OutgoingEmail email, CancellationToken ct = default)
     {
-        var message = new EmailMessage(sender, email.To, new EmailContent(email.Subject) { PlainText = email.Text, Html = email.Html });
-        if (email.ReplyTo is { } replyTo) message.ReplyTo.Add(new EmailAddress(replyTo));
-        await client.SendAsync(WaitUntil.Started, message, ct);
+        var sender = config["Email:Sender"] is { Length: > 0 } s ? s
+            : throw new InvalidOperationException("Email:Sender must be set with Email:BrevoApiKey.");
+        var body = new Dictionary<string, object>
+        {
+            ["sender"] = new { name = "Salus", email = sender },
+            ["to"] = new[] { new { email = email.To } },
+            ["subject"] = email.Subject,
+            ["textContent"] = email.Text,
+            ["htmlContent"] = email.Html
+        };
+        if (email.ReplyTo is { } replyTo) body["replyTo"] = new { email = replyTo };
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "https://api.brevo.com/v3/smtp/email") { Content = JsonContent.Create(body) };
+        request.Headers.Add("api-key", config["Email:BrevoApiKey"]);
+        using var response = await http.SendAsync(request, ct);
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException($"Brevo answered {(int)response.StatusCode}: {await response.Content.ReadAsStringAsync(ct)}");
     }
 }
 
@@ -43,7 +55,7 @@ public sealed class NotConfiguredEmailSender(ILogger<NotConfiguredEmailSender> l
 {
     public Task SendAsync(OutgoingEmail email, CancellationToken ct = default)
     {
-        log.LogWarning("Email isn't set up (Email:ConnectionString), so \"{Subject}\" wasn't sent.", email.Subject);
+        log.LogWarning("Email isn't set up (Email:BrevoApiKey), so \"{Subject}\" wasn't sent.", email.Subject);
         return Task.CompletedTask;
     }
 }

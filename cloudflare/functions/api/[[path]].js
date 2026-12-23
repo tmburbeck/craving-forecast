@@ -1,4 +1,4 @@
-// Passes every /api request on to the Salus API on Azure. The web app and the API then share one address, so the
+// Passes every /api request on to the Salus API on Render. The web app and the API then share one address, so the
 // sign-in cookie works exactly as it does when the API serves the web app itself. Everything outside /api is a
 // static file, which Cloudflare serves without running this.
 export async function onRequest({ request, env }) {
@@ -32,7 +32,7 @@ export async function onRequest({ request, env }) {
     return unavailable();
   }
 
-  // The API never answers with a web page. Azure does when it has stopped the app ("403 Site Disabled").
+  // The API never answers with a web page. The host does when the server is stopped or failing.
   if (response.status >= 400 && (response.headers.get('Content-Type') ?? '').includes('text/html')) return unavailable();
   return response;
 }
