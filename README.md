@@ -27,7 +27,7 @@ I built Salus with [Claude Code](https://claude.com/claude-code), Anthropic's AI
 
 **What the AI did, with me reviewing**
 - Wrote the code across four projects (engine, API, web app, phone and Windows app) and moved everything to .NET 10.
-- Wrote the tests (87 unit and API tests) and a browser walk-through that signs up, takes the quiz, checks in, resets a password and deletes the account on every change.
+- Wrote the tests (90 unit and API tests) and a browser walk-through that signs up, takes the quiz, checks in, resets a password and deletes the account on every change.
 - Set up CI that builds the web, Android and Windows apps, posts phone, iPad and desktop screenshots on each pull request, and deploys on merge.
 - Diagnosed production problems, like a deploy that served Azure's placeholder page (two runtime config files) and iPhone notifications failing (Apple needs a newer encryption standard). When Azure disabled the original hosting, rebuilt it on Cloudflare, Render and Supabase, all on free plans.
 
@@ -67,7 +67,7 @@ cd src/CravingForecast.Api && dotnet run           # API and web app at http://l
 
 Open http://localhost:5077 for the web app, or `CravingForecast.Api.http` in Rider, Visual Studio or VS Code (REST Client extension) to call the API directly.
 
-To run the browser walk-through against it (from `tests/e2e`, with Node 22): `npm ci`, `npx playwright install chromium`, then `node walkthrough.mjs http://localhost:5077 shots`.
+To run the browser walk-through against it (from `tests/e2e`, with Node 22): `npm ci`, `npx playwright install chromium`, then `node walkthrough.mjs http://localhost:5077 shots`. It skips the password-reset step unless the server writes its emails to a folder: start the server with `Email__PickupDirectory` set to that folder, and the walk-through with `MAIL_DIR` set to the same one.
 
 ### Mobile
 

@@ -94,6 +94,14 @@ public static class OutlookBuilder
         return new Outlook(level, false, status, $"Clear until {TimeText.Hour(next.StartHour)}",
             $"{TriggerLabels.Of(next.Context)} usually hits around then.{nudge}");
     }
+
+    /// <summary>
+    /// Title for Today when no nudge is left to send. A window can still be ahead: its nudge goes out 30 minutes before it starts.
+    /// </summary>
+    public static string WithoutNudge(ForecastDto f, DateTime localNow) =>
+        f.Zones.Where(z => z.StartHour > localNow.Hour).MinBy(z => z.StartHour) is { } next ? $"Next craving window at {TimeText.Hour(next.StartHour)}"
+        : f.Zones.Any(z => Covers(z, localNow.Hour)) ? "No more craving windows after this one"
+        : "No more craving windows today";
 }
 
 public static class CheckInScale

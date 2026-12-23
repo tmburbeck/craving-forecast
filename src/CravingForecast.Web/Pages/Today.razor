@@ -119,8 +119,8 @@
             else
             {
                 <section class="card forest stack" style="--gap:6px">
-                    <h2 class="title">@(o.InZone ? "No more craving windows after this one" : "No more craving windows today")</h2>
-                    <p style="font-size:14px;color:var(--on-forest-body)">Check in any time.</p>
+                    <h2 class="title">@OutlookBuilder.WithoutNudge(f, DateTime.Now)</h2>
+                    <p style="font-size:14px;color:var(--on-forest-body)">@Notes.Hunger Check in any time.</p>
                 </section>
             }
 

@@ -7,7 +7,7 @@ namespace CravingForecast.Tests;
 
 /// <summary>
 /// Salus is for people who are tired of counting and tracking, so its words can't count, limit, scare or label.
-/// These tests hold that line for everything people read. Code names such as RiskLevel.Danger are fine.
+/// These tests hold that line where a test can. Limits and amounts are checked in tips only, so read page text yourself. Code names such as RiskLevel.Danger are fine.
 /// </summary>
 public class WordingTests
 {
@@ -54,6 +54,16 @@ public class WordingTests
         var p = Profile(CravingType.Both, NudgeStyle.Mix);
         var f = new Forecast(Day, 5, "Learning", 0.3, 0.2, [], [], [], [], [new DangerZone(15, 16, Trigger.Slump, 0.7, [15, 16])]);
         Assert.Contains("If you're hungry, eat.", Assert.Single(MidZoneCheckIns.Plan(p, f)).Body);
+    }
+
+    [Theory]
+    [InlineData(14, "Next craving window at 3\u00A0PM")] // 2:30 PM: the nudge has gone out, the window hasn't started
+    [InlineData(15, "No more craving windows after this one")]
+    [InlineData(18, "No more craving windows today")]
+    public void Today_never_says_the_windows_are_over_when_one_is_about_to_start(int hour, string title)
+    {
+        var f = new ForecastDto(Day, 5, "Learning", 0.3, 0.2, [], [], [], [new ZoneDto(15, 16, "3–5 PM", Trigger.Slump, 0.7)], [], null);
+        Assert.Equal(title, OutlookBuilder.WithoutNudge(f, Day.ToDateTime(new TimeOnly(hour, 30))));
     }
 
     [Fact]

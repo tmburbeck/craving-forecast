@@ -1,7 +1,7 @@
 # Commands
 - All tests: `dotnet test tests/CravingForecast.Tests`
 - One test class: `dotnet test tests/CravingForecast.Tests --filter "FullyQualifiedName~WordingTests"`
-- The same tests on Postgres, which the live site uses: set `SALUS_TEST_POSTGRES=postgresql://user:password@host:port`
+- The same tests on Postgres, which the live site uses: set `SALUS_TEST_POSTGRES=postgresql://user:password@host:port`. Use a local server, never the live one: the tests create and drop databases
 - Browser walk-through: see "Run it" in README.md
 
 # Before you commit
