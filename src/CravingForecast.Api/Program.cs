@@ -83,7 +83,7 @@ builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     o.AddPolicy("auth", ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        WebAddress.Visitor(ctx),
         _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = ctx.RequestServices.GetRequiredService<IConfiguration>().GetValue("Auth:RequestsPerMinute", 10),
@@ -91,7 +91,7 @@ builder.Services.AddRateLimiter(o =>
         }));
     // The contact form: a few messages an hour from any one address keeps spam out of the owner's inbox.
     o.AddPolicy("contact", ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        WebAddress.Visitor(ctx),
         _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = ctx.RequestServices.GetRequiredService<IConfiguration>().GetValue("Contact:MessagesPerHour", 3),
@@ -116,6 +116,7 @@ using (var scope = app.Services.CreateScope())
 if (!app.Environment.IsDevelopment())
     app.UseHsts(); // browsers then insist on HTTPS for this site
 
+app.UseMovedWebApp();
 app.UseRateLimiter();
 
 // The Blazor WebAssembly web app's files (compressed, cache-busted and served with ETags).
@@ -144,7 +145,7 @@ auth.MapPost("/forgot", async (ForgotPasswordRequest r, UserManager<AppUser> use
     {
         var code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(await users.GeneratePasswordResetTokenAsync(user)));
         // The link uses the configured address, never the request's Host header, which an attacker could set to their own site.
-        var site = (config["App:BaseUrl"] ?? "http://localhost:5077").TrimEnd('/');
+        var site = WebAddress.Site(config);
         var link = $"{site}/reset-password?email={Uri.EscapeDataString(address)}&code={code}";
         try { await email.SendAsync(Emails.PasswordReset(address, link)); }
         catch (Exception e) { log.LogError(e, "Couldn't send a password-reset email"); }

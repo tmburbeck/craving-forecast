@@ -27,7 +27,7 @@ I built Salus with [Claude Code](https://claude.com/claude-code), Anthropic's AI
 
 **What the AI did, with me reviewing**
 - Wrote the code across four projects (engine, API, web app, phone and Windows app) and moved everything to .NET 10.
-- Wrote the tests (72 unit and API tests) and a browser walk-through that signs up, takes the quiz, checks in, resets a password and deletes the account on every change.
+- Wrote the tests (76 unit and API tests) and a browser walk-through that signs up, takes the quiz, checks in, resets a password and deletes the account on every change.
 - Set up CI that builds the web, Android and Windows apps, posts phone, iPad and desktop screenshots on each pull request, and deploys to Azure on merge.
 - Diagnosed production problems, like a deploy that served Azure's placeholder page (two runtime config files) and iPhone notifications failing (Apple needs a newer encryption standard).
 
@@ -49,6 +49,7 @@ I built Salus with [Claude Code](https://claude.com/claude-code), Anthropic's AI
 src/CravingForecast.Core     Pure engine: archetypes, context signals, blending, zones, nudges, feedback. No dependencies.
 src/CravingForecast.Api      ASP.NET Core minimal API: email/password accounts, SQLite via EF Core. Also serves the web app.
 src/CravingForecast.Web      Blazor WebAssembly web app for phone, iPad and desktop (installable to the home screen).
+cloudflare                   Serves the web app from Cloudflare Pages and passes /api on to Azure (optional, see Hosting).
 src/CravingForecast.Mobile   .NET MAUI app (iOS, Android, Windows): splash, welcome, quiz, Today/Insights tabs, check-ins,
                              HealthKit, calendar, scheduled nudges.
 tests/CravingForecast.Tests  xUnit tests for the engine, presentation rules and API.
@@ -77,6 +78,27 @@ dotnet build src/CravingForecast.Mobile -f net10.0-android    # emulator calls t
 
 - **iOS** needs a Mac with Xcode, plus an Apple developer account for the HealthKit entitlement.
 - **The app talks to the hosted API** on Azure by default. To use an API running on your own computer instead, set `SALUS_API_URL` before starting the app (PowerShell: `$env:SALUS_API_URL = "http://localhost:5077/"`). An Android emulator reaches your computer at `http://10.0.2.2:5077/`; a USB phone uses `http://localhost:5077/` after `adb reverse tcp:5077 tcp:5077`.
+
+## Hosting
+
+By default the API on Azure App Service also serves the web app. A first visit downloads about 2.7 MB, and Azure's free plan stops the whole site ("403 Site Disabled") when its daily download allowance runs out. Serving the web app from Cloudflare Pages avoids that: downloads there are free and unlimited, and only `/api` requests (100,000 a day free) reach Azure.
+
+**1. Turn on Cloudflare.** Create a free Cloudflare account, then add these in the GitHub repository under Settings → Secrets and variables → Actions, and re-run CI on `main`:
+
+| Kind | Name | Value |
+|---|---|---|
+| Secret | `CLOUDFLARE_ACCOUNT_ID` | From the Cloudflare dashboard |
+| Secret | `CLOUDFLARE_API_TOKEN` | A Cloudflare API token with the *Cloudflare Pages: Edit* permission |
+| Secret | `PROXY_KEY` | A long random string, so sign-in limits count each visitor separately |
+| Variable | `CLOUDFLARE_PAGES_PROJECT` | The project name, such as `salus-tmburbeck`; it becomes `<name>.pages.dev` |
+
+If Cloudflare gives the project a different address, set the variable `WEB_ADDRESS` to it. The API's own address is in `cloudflare/wrangler.toml`.
+
+**2. Check it.** Open the new address and sign in.
+
+**3. Move people over.** In the Azure app's environment variables, set `Proxy__Key` to the same value as `PROXY_KEY`, and `App__WebAddress` to the new address. The old address then redirects, and password-reset emails link to the new one. Removing `App__WebAddress` undoes it.
+
+Accounts and data stay where they are. People sign in again at the new address, turn notifications back on, and re-add the Home Screen icon.
 
 ## Endpoints
 

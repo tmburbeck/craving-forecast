@@ -488,3 +488,7 @@ src/CravingForecast.Api/data/
 *.db
 *.db-shm
 *.db-wal
+
+# Cloudflare Pages build output
+cloudflare/dist/
+.wrangler/

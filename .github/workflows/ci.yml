@@ -34,6 +34,9 @@ jobs:
         run: dotnet test tests/CravingForecast.Tests --logger "console;verbosity=normal"
       - name: Build API
         run: dotnet build src/CravingForecast.Api
+      - name: Test the Cloudflare API pass-through
+        working-directory: cloudflare
+        run: npm test
 
   web:
     name: Web app walk-through
@@ -173,4 +176,55 @@ jobs:
             sleep 10
           done
           echo "The deployed API didn't answer /api/health within 2 minutes." >&2
+          exit 1
+
+  # Publishes the web app to Cloudflare Pages, where downloads are free and unlimited. Independent of the Azure job, so
+  # the site still updates while Azure has the API stopped. Setup steps are in the README; until the repository variable
+  # CLOUDFLARE_PAGES_PROJECT is set, this job is skipped.
+  deploy-web:
+    name: Deploy web app to Cloudflare
+    needs: [test, web]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_PAGES_PROJECT != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: deploy-web-production
+      cancel-in-progress: false
+    env:
+      PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
+      # Set WEB_ADDRESS only if Cloudflare gives the project a different address than <project>.pages.dev.
+      ADDRESS: ${{ vars.WEB_ADDRESS || format('https://{0}.pages.dev', vars.CLOUDFLARE_PAGES_PROJECT) }}
+      WRANGLER: wrangler@4.177.0
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Build the web app
+        run: bash cloudflare/build.sh "$ADDRESS"
+      - name: Deploy to Cloudflare Pages
+        working-directory: cloudflare
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROXY_KEY: ${{ secrets.PROXY_KEY }}
+        run: |
+          sed -i "s/^name = .*/name = \"$PROJECT\"/" wrangler.toml
+          # The first run creates the project; after that it already exists.
+          npx --yes "$WRANGLER" pages project create "$PROJECT" --production-branch main || echo "Using the existing project."
+          if [ -n "$PROXY_KEY" ]; then printf '%s' "$PROXY_KEY" | npx --yes "$WRANGLER" pages secret put PROXY_KEY --project-name "$PROJECT"; fi
+          npx --yes "$WRANGLER" pages deploy --project-name "$PROJECT" --branch main --commit-dirty=true
+      - name: Check the live site
+        run: |
+          for i in $(seq 1 12); do
+            if curl -fsS "$ADDRESS/" | grep -q '<title>Salus</title>'; then
+              curl -fsS "$ADDRESS/api/health" || echo "::warning::The web app is up, but the API on Azure isn't answering."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "$ADDRESS didn't serve the web app within 2 minutes. If Cloudflare gave the project another address, set the variable WEB_ADDRESS." >&2
           exit 1
