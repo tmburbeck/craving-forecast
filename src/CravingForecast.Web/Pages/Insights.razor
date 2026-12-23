@@ -22,7 +22,7 @@
                         <Ring Value="f.PersonalShare" Label="@($"{f.PersonalShare:P0} of today's forecast comes from your own data")" />
                         <div class="stack" style="--gap:4px">
                             <h2 class="title">Personal today</h2>
-                            <p class="small body">The rest comes from your archetypes. Your own check-ins take over fully by day 14.</p>
+                            <p class="small body">The rest comes from your starting patterns. Your own check-ins can take over fully by day 14.</p>
                         </div>
                     </div>
                     <div class="stack" style="--gap:6px">
@@ -35,7 +35,7 @@
                 </section>
 
                 <section class="stack" style="--gap:10px">
-                    <h2 class="caps">Your archetypes</h2>
+                    <h2 class="caps">Your starting patterns</h2>
                     @foreach (var a in f.Archetypes)
                     {
                         var (match, css) = a.Strength >= 0.66 ? ("Strong match", "calm-text") : a.Strength >= 0.33 ? ("Partial match", "muted") : ("Light match", "muted");
@@ -83,6 +83,7 @@
                 <NotificationsCard Settings="true" />
 
                 <a class="btn btn-plain" style="align-self:center" href="help"><Icon Name="help" Size="18" /> Help & FAQ</a>
+                <a class="btn btn-plain" style="align-self:center;margin-top:-10px" href="support">Find support</a>
                 <button class="btn btn-plain muted" style="align-self:center" @onclick="SignOut">Sign out</button>
                 <a class="btn btn-plain muted small" style="align-self:center;margin-top:-10px" href="delete-account">Delete my account</a>
                 <a class="btn btn-plain muted small" style="align-self:center;margin-top:-14px" href="privacy">Privacy policy</a>

@@ -31,7 +31,7 @@ public class PresentationTests
         var o = OutlookBuilder.For(Forecast(Slump), Day.ToDateTime(new TimeOnly(15, 10)));
         Assert.True(o.InZone);
         Assert.Equal(RiskLevel.Danger, o.Now);
-        Assert.Equal("Danger zone until 5\u00A0PM", o.Headline);
+        Assert.Equal("Craving window until 5\u00A0PM", o.Headline);
     }
 
     [Fact]

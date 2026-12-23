@@ -48,7 +48,7 @@ public sealed class AppState(Api api)
 
     public Task SetSleepAsync(SleepQuality q) =>
         ApplyAsync(() => api.PutContextAsync(DateOnly.FromDateTime(DateTime.Now), new ContextRequest(q, null, null)),
-            q == SleepQuality.Poor ? "Flagged as a higher-risk day." : "Thanks. Forecast updated.");
+            q == SleepQuality.Poor ? "Thanks. Cravings may feel stronger today, so go easy on yourself." : "Thanks. Forecast updated.");
 
     public Task CheckInAsync(int level, IEnumerable<Trigger> context) =>
         ApplyAsync(() => api.CheckInAsync(new CheckInRequest(level, [.. context], null)), "Logged. Your forecast just updated.");

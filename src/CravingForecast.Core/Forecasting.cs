@@ -22,22 +22,22 @@ public static class ContextSignals
         switch (c.Sleep)
         {
             case SleepQuality.Poor:
-                f.Add(new("Poor sleep: higher ghrelin, lower leptin, weaker impulse control", 1.2,
+                f.Add(new("Short on sleep: cravings often feel stronger", 1.2,
                     [new(Hours.Range(wake + 7, wake + 8), 0.12, Trigger.Sleep)]));
                 break;
             case SleepQuality.Good:
-                f.Add(new("Good sleep: slightly lower risk all day", 0.92, []));
+                f.Add(new("Slept well: cravings may be quieter today", 0.92, []));
                 break;
         }
 
         if (c.BackToBackMeetings)
-            f.Add(new("Back-to-back meetings: stress now, decision fatigue tonight", 1,
+            f.Add(new("Back-to-back meetings: cravings may show up after work and tonight", 1,
                 [new(Hours.Range(workEnd, workEnd + 1), 0.20, Trigger.Stress), new(Hours.Range(bed - 2, bed - 1), 0.10, Trigger.Late)]));
 
         switch (c.Activity)
         {
             case ActivityLevel.High:
-                f.Add(new("High activity: genuine hunger later; plan a protein-heavy dinner", 1,
+                f.Add(new("Active day: expect to be hungrier later, and eat when you are", 1,
                     [new(Hours.Range(workEnd + 1, workEnd + 2), 0.10, Trigger.Gap)]));
                 break;
             case ActivityLevel.Low:
@@ -61,9 +61,9 @@ public static class PersonalizationSchedule
 
     public static string Phase(int day) => day switch
     {
-        <= 1 => "Archetype baseline",
-        <= 7 => "Baseline + daily context",
-        < 14 => "Personalizing",
+        <= 1 => "Starting patterns",
+        <= 7 => "Starting patterns + today's signals",
+        < 14 => "Learning your days",
         _ => "Personal patterns"
     };
 

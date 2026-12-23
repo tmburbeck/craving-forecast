@@ -19,7 +19,7 @@
         <span class="small muted" style="font-weight:600">Question @(_step + 1) of @Questions.Count · about a minute</span>
 
         <div class="fill stack" style="--gap:18px">
-            @if (_step == 0) { <p class="body">Nine quick taps match you to a craving archetype, so your forecast works from today.</p> }
+            @if (_step == 0) { <p class="body">Nine quick taps give Salus a starting pattern, so your forecast works from today.</p> }
             <h1 class="heading">@q.Text</h1>
             @if (q.Multi) { <span class="small muted" style="font-weight:600">Pick all that apply</span> }
             <div class="stack" style="--gap:10px" role="group" aria-label="@q.Text">

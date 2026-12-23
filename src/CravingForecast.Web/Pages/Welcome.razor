@@ -13,9 +13,9 @@
         <div class="art" aria-hidden="@(_slide == 0 ? "false" : "true")">
             @if (_slide == 0)
             {
-                <div class="card" style="border:0" role="img" aria-label="Example chart of craving risk rising in the afternoon and at night">
+                <div class="card" style="border:0" role="img" aria-label="Example chart of cravings rising in the afternoon and at night">
                     <div class="stack" style="--gap:12px">
-                        <span class="small" style="font-weight:700">Today's craving risk</span>
+                        <span class="small" style="font-weight:700">Today's craving forecast</span>
                         <div class="chart" style="--n:9;height:120px;padding-top:0">
                             @foreach (var r in Demo) { <div class="bar @Risk.Level(r).ToString().ToLowerInvariant()" style="height:@(16 + (int)(r * 96))px"></div> }
                         </div>
@@ -30,7 +30,7 @@
                     <div class="stack grow" style="--gap:2px">
                         <div class="row between"><span class="small" style="font-weight:700">Salus</span><span class="tiny muted">2:30 PM</span></div>
                         <span class="small" style="font-weight:600;font-size:14px">Afternoon slump in 30 minutes</span>
-                        <span class="small body">Greek yogurt with berries now will carry you through it.</span>
+                        <span class="small body">If you're hungry, eat. One idea: yogurt with berries.</span>
                     </div>
                 </div>
                 <div class="card compact small body" style="border:0;opacity:.6;margin:0 14px">Was last night accurate? One tap helps.</div>
@@ -70,6 +70,7 @@
         </div>
         <a class="btn btn-plain" href="signin">I already have an account</a>
         <a class="btn btn-plain muted" href="help" style="margin-top:-8px">How does Salus work?</a>
+        <a class="btn btn-plain muted small" href="support" style="margin-top:-14px">Find support</a>
     </div>
 </div>
 
@@ -81,9 +82,9 @@
     private static readonly (string Title, string Body)[] Slides =
     [
         ("Know your cravings before they arrive",
-            "Rate how hungry or tempted you feel now and then. Salus learns the hours you are most at risk, like a weather forecast for cravings."),
+            "For people who are tired of counting and tracking. Check in now and then, and Salus learns when cravings tend to show up, like a weather forecast."),
         ("A gentle heads-up, right on time",
-            "Before each danger zone you get one idea that fits: a filling snack or a quick distraction."),
+            "Before each craving window you get one idea that fits. If you're hungry, it always says to eat."),
         ("It learns you, privately",
             "Start with a one-minute quiz. Your own check-ins take over from there, and your details stay coarse.")
     ];

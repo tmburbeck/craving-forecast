@@ -4,6 +4,12 @@ namespace CravingForecast.Core.Presentation;
 
 // Wording and display rules shared by every front end (the MAUI app and the web app), so they can't drift apart.
 
+public static class Notes
+{
+    /// <summary>The rule everything else follows. Shown wherever Salus asks about hunger or offers an idea.</summary>
+    public const string Hunger = "Salus won't ask you to resist physical hunger. If you're hungry, eat.";
+}
+
 public static class TriggerLabels
 {
     public static readonly IReadOnlyDictionary<Trigger, string> All = new Dictionary<Trigger, string>
@@ -15,14 +21,14 @@ public static class TriggerLabels
         [Trigger.Bored] = "Bored at home",
         [Trigger.Gap] = "Long gap since eating",
         [Trigger.Social] = "Social / eating out",
-        [Trigger.Late] = "Late night, decision fatigue"
+        [Trigger.Late] = "Late night, worn out"
     };
 
     public static string Of(Trigger trigger) => All[trigger];
 
     /// <summary>The "Was this accurate?" question, worded to read well for every trigger.</summary>
     public static string FeedbackPrompt(ZoneDto zone) =>
-        $"I predicted a danger zone from {zone.Label}: {Of(zone.Context).ToLowerInvariant()}.";
+        $"I predicted a craving window from {zone.Label}: {Of(zone.Context).ToLowerInvariant()}.";
 }
 
 public enum RiskLevel { Calm, Watch, Danger }
@@ -73,16 +79,16 @@ public static class OutlookBuilder
         var current = isToday ? f.Zones.FirstOrDefault(z => Covers(z, hour)) : null;
 
         if (current is not null)
-            return new Outlook(RiskLevel.Danger, true, "Right now · Danger zone",
-                $"Danger zone until {TimeText.Hour(current.EndHour + 1)}",
-                $"{TriggerLabels.Of(current.Context)} tends to hit now. Lean on one of the ideas below.");
+            return new Outlook(RiskLevel.Danger, true, "Right now · Craving window",
+                $"Craving window until {TimeText.Hour(current.EndHour + 1)}",
+                $"{TriggerLabels.Of(current.Context)} tends to hit now. If you're hungry, eat.");
 
         var level = Risk.Level(risk) == RiskLevel.Calm ? RiskLevel.Calm : RiskLevel.Watch;
         var status = level == RiskLevel.Calm ? "Right now · Calm" : "Right now · Watch";
         var next = (isToday ? f.Zones.Where(z => z.StartHour > hour) : f.Zones).MinBy(z => z.StartHour);
         if (next is null)
             return new Outlook(level, false, status, "Clear for the rest of today",
-                "No danger zones left. Check in any time.");
+                "No craving windows left. Check in any time.");
 
         var nudge = f.NextNudge is { } n ? $" A nudge is set for {TimeText.Clock(n.SendAt)}." : "";
         return new Outlook(level, false, status, $"Clear until {TimeText.Hour(next.StartHour)}",
@@ -117,7 +123,7 @@ public static class OnboardingQuiz
         new("skip", "Which meal do you skip most often?", Opts((SkippedMeal.Breakfast, "Breakfast"), (SkippedMeal.Lunch, "Lunch"), (SkippedMeal.None, "I rarely skip"))),
         new("triggers", "When do cravings usually get you?", TriggerLabels.All.Select(t => new QuizOption(t.Key, t.Value)).ToList(), Multi: true),
         new("type", "What do you usually reach for?", Opts((CravingType.Sweet, "Sweet"), (CravingType.Salty, "Salty or crunchy"), (CravingType.Both, "Anything, honestly"))),
-        new("style", "What helps you more in the moment?", Opts((NudgeStyle.Snack, "A better snack ready to go"), (NudgeStyle.Distract, "A quick distraction"), (NudgeStyle.Mix, "A mix of both")))
+        new("style", "What helps you more in the moment?", Opts((NudgeStyle.Snack, "A snack ready to go"), (NudgeStyle.Distract, "Something else to do"), (NudgeStyle.Mix, "A mix of both")))
     ];
 
     private static IReadOnlyList<QuizOption> Opts(params (object Value, string Label)[] options) =>

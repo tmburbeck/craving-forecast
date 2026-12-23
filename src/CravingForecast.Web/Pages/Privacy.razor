@@ -23,18 +23,18 @@
             <li><b>Your quiz answers:</b> when you wake and sleep, your work schedule, your largest meal, what makes you graze, the meal you skip, your craving triggers, sweet or salty, and how you like to be nudged. Also your time zone.</li>
             <li><b>Your check-ins:</b> the time, how hungry or tempted you felt (1 to 10), and any tags you picked.</li>
             <li><b>Daily signals:</b> your answer to "How did you sleep?" (well, okay or poorly). The phone and Windows apps can also send a summary of your sleep, whether you were active, and whether you had back-to-back meetings. Only these summaries leave your device, never your health records or calendar events.</li>
-            <li><b>Your "Was this accurate?" answers</b>, and what Salus has learned from them about your danger zones.</li>
+            <li><b>Your "Was this accurate?" answers</b>, and what Salus has learned from them about your craving windows.</li>
             <li><b>Notification details</b>, if you turn notifications on: the delivery address and keys your browser or phone gives Salus, and short records of which notifications were sent so none goes out twice. Those records are cleared after 2 days.</li>
             <li><b>Messages you send through the <a href="contact">contact form</a>:</b> your email and message are forwarded by email to the person who runs Salus, to answer you. They aren't stored in the Salus database.</li>
         </ul>
-        <p class="body">Salus doesn't ask for or keep what you eat, your weight, your location, your contacts or your photos.</p>
+        <p class="body">Salus doesn't ask for or keep what you eat, your weight, your location, your contacts or your photos. It doesn't record when anyone opens the <a href="support">Find support</a> page.</p>
     </section>
 
     <section class="stack" style="--gap:8px">
         <h2 class="title">How it's used</h2>
         <ul class="body">
-            <li>To build your hourly forecast and find your danger zones.</li>
-            <li>To send the notifications you turned on: a heads-up before a danger zone, a check-in halfway through, and "Was this accurate?" after.</li>
+            <li>To build your hourly forecast and find your craving windows.</li>
+            <li>To send the notifications you turned on: a heads-up before a craving window, a check-in halfway through, and "Was this accurate?" after.</li>
             <li>To email you a password reset link when you ask for one, and to reply when you write through the contact form. Salus sends no other email.</li>
             <li>To keep your account safe, for example by locking it for 15 minutes after 5 wrong passwords.</li>
         </ul>
@@ -88,8 +88,8 @@
     </section>
 
     <section class="stack" style="--gap:8px">
-        <h2 class="title">Children</h2>
-        <p class="body">Salus isn't meant for anyone under 16 and doesn't knowingly keep their data. If you think a child has signed up, use the <a href="contact">contact form</a> and the account will be deleted.</p>
+        <h2 class="title">Adults only</h2>
+        <p class="body">Salus is for adults. Signing up on the web asks you to confirm you're 18 or older. Salus doesn't ask for or keep your date of birth. If you think someone under 18 has signed up, use the <a href="contact">contact form</a> and the account will be deleted.</p>
     </section>
 
     <section class="stack" style="--gap:8px">
@@ -104,6 +104,6 @@
 @code {
     // Keep this in step with what the app actually does: Storage.cs (what's stored), Program.cs (cookie, lockout),
     // Push.cs (notifications and the 2-day records), Email.cs (reset emails and contact-form messages only).
-    private const string Effective = "November 22, 2026";
+    private const string Effective = "December 23, 2026";
 
 }
