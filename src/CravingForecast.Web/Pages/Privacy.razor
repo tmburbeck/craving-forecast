@@ -45,6 +45,7 @@
         <p class="body">Salus uses a small number of services to run. Each one gets only what it needs for its job:</p>
         <ul class="body">
             <li><b>Microsoft Azure</b> hosts the app and its database in the United States (West US 3 region).</li>
+            <li><b>Cloudflare</b> delivers the web app when you open Salus at its pages.dev address. What you send to Salus there, and your IP address, pass through it on the way to Azure.</li>
             <li><b>Azure Communication Services</b>, also Microsoft, sends password reset emails and forwards contact-form messages. It sees the email addresses and what's in those emails.</li>
             <li><b>Your browser or phone maker's notification service</b> (Apple, Google or Mozilla) delivers notifications. Each notification is encrypted before it leaves Salus, so that service can't read it.</li>
         </ul>
