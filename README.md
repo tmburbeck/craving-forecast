@@ -23,15 +23,15 @@ I built Salus with [Claude Code](https://claude.com/claude-code), Anthropic's AI
 - **The product:** the forecasting idea, the name (Salus, the Roman goddess of health), the calm wood-and-green look, and a longer, warmer welcome screen.
 - **The priorities:** a responsive web app instead of an Apple Developer account, password reset first (the most common support headache), then account deletion, notifications that ask for feedback, and a privacy policy.
 - **The trade-offs:** a contact form instead of publishing an email address, no custom domain for a portfolio project, and leaving harmless test data rather than building admin tools to remove it.
-- **The cloud setup:** creating the Azure resources and keeping every secret in Azure and GitHub settings, never in the code or the chat.
+- **The cloud setup:** creating the Cloudflare, Render and Supabase accounts and keeping every secret in their settings and on GitHub, never in the code or the chat.
 
 **What the AI did, with me reviewing**
 - Wrote the code across four projects (engine, API, web app, phone and Windows app) and moved everything to .NET 10.
 - Wrote the tests (79 unit and API tests) and a browser walk-through that signs up, takes the quiz, checks in, resets a password and deletes the account on every change.
 - Set up CI that builds the web, Android and Windows apps, posts phone, iPad and desktop screenshots on each pull request, and deploys on merge.
-- Diagnosed production problems, like a deploy that served Azure's placeholder page (two runtime config files) and iPhone notifications failing (Apple needs a newer encryption standard).
+- Diagnosed production problems, like a deploy that served Azure's placeholder page (two runtime config files) and iPhone notifications failing (Apple needs a newer encryption standard). When Azure disabled the original hosting, rebuilt it on Cloudflare, Render and Supabase, all on free plans.
 
-**Timeline:** about three days of sessions in November 2026, in 16 merged pull requests. The pull request history shows each step, with the AI's description of what changed and why.
+**Timeline:** about three days of sessions in November 2026, then a move to new hosting in December. The pull request history shows each step, with the AI's description of what changed and why.
 
 ## How the prediction works
 
