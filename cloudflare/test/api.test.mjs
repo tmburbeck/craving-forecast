@@ -34,7 +34,7 @@ test("sends the visitor's real address, never one they made up", async () => {
   assert.equal(calls[1].headers.get('X-Salus-Proxy-Key'), null);
 });
 
-test("turns Azure's stopped page into a plain 503, and leaves the API's own errors alone", async () => {
+test("turns the host's error page into a plain 503, and leaves the API's own errors alone", async () => {
   answerWith(new Response('<html>', { status: 403, headers: { 'Content-Type': 'text/html' } }));
   assert.equal((await onRequest({ env, request: new Request('https://s.example/api/me') })).status, 503);
   answerWith(new Response('', { status: 401 }));

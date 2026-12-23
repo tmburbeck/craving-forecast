@@ -1,0 +1,27 @@
+# The Salus server on Render's free plan. In Render: New > Blueprint, choose this repository, fill in the values below.
+services:
+  - type: web
+    name: salus-tmburbeck-api
+    runtime: docker
+    plan: free
+    region: oregon
+    branch: main
+    autoDeployTrigger: checksPass
+    healthCheckPath: /api/health
+    envVars:
+      # Where people open Salus. Pages asked for here redirect there, and reset emails link there.
+      - key: App__WebAddress
+        value: https://salus-tmburbeck.pages.dev
+      # Supabase's "Session pooler" address, postgresql://..., with the password filled in.
+      - key: ConnectionStrings__Salus
+        sync: false
+      # The same random value as the PROXY_KEY secret on GitHub.
+      - key: Proxy__Key
+        sync: false
+      # Email, for password resets and the contact form. Leave these empty to run without it.
+      - key: Email__BrevoApiKey
+        sync: false
+      - key: Email__Sender
+        sync: false
+      - key: Contact__ForwardTo
+        sync: false

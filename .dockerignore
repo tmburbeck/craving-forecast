@@ -1,0 +1,6 @@
+**/bin
+**/obj
+.git
+cloudflare
+tests
+**/*.db

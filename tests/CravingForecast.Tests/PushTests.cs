@@ -9,7 +9,6 @@ using CravingForecast.Core.Contracts;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -40,7 +39,7 @@ public sealed class FakePushSender : IPushSender
 /// <summary>The API with a hand-moved clock, a fake push service and no background dispatcher.</summary>
 public sealed class PushApi : WebApplicationFactory<Program>
 {
-    private readonly string _db = Path.Combine(Path.GetTempPath(), $"salus-push-tests-{Guid.NewGuid():N}.db");
+    private readonly TestDatabase _db = new();
     public ManualClock Clock { get; } = new(new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero));
     public FakePushSender Push { get; } = new();
 
@@ -48,7 +47,7 @@ public sealed class PushApi : WebApplicationFactory<Program>
     {
         builder.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["ConnectionStrings:Salus"] = $"Data Source={_db}",
+            ["ConnectionStrings:Salus"] = _db.Address,
             ["Auth:RequestsPerMinute"] = "1000",
             ["Push:DispatchEnabled"] = "false" // tests run the dispatcher by hand
         }));
@@ -66,8 +65,7 @@ public sealed class PushApi : WebApplicationFactory<Program>
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        SqliteConnection.ClearAllPools();
-        File.Delete(_db);
+        if (disposing) _db.Dispose();
     }
 }
 

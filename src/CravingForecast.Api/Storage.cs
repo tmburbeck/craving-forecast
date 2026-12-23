@@ -75,7 +75,7 @@ public sealed class AppSetting
 }
 
 /// <summary>Accounts (Identity), forecast state and the data-protection keys that sign sign-in tokens.</summary>
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
+public class AppDbContext(DbContextOptions options)
     : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>(options), IDataProtectionKeyContext
 {
     public DbSet<StoredState> States => Set<StoredState>();
@@ -101,9 +101,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 }
 
 /// <summary>
-/// Stores each user's engine state as a JSON document in the database. Writes are serialized per user
-/// in-process, which is correct for a single server instance (SQLite); a multi-instance deployment
-/// would add a concurrency token instead.
+/// Stores each user's engine state as a JSON document in the database. Writes are serialized per user: in-process,
+/// and on Postgres by locking the row too, since an old and a new server overlap briefly during a deploy.
 /// </summary>
 public sealed class DbUserStore(AppDbContext db) : IUserStore
 {
@@ -134,22 +133,21 @@ public sealed class DbUserStore(AppDbContext db) : IUserStore
         await gate.WaitAsync();
         try
         {
-            var row = await db.States.FirstOrDefaultAsync(s => s.UserId == id);
+            var postgres = db is PostgresDbContext;
+            await using var transaction = postgres ? await db.Database.BeginTransactionAsync() : null;
+            var rows = postgres
+                ? db.States.FromSql($"""SELECT * FROM salus."States" WHERE "UserId" = {id} FOR UPDATE""")
+                : db.States.Where(s => s.UserId == id);
+            var row = (await rows.ToListAsync()).SingleOrDefault();
             if (row is null) return default;
             var state = JsonSerializer.Deserialize<UserState>(row.Json, Json)!;
             var result = mutate(state);
             row.Json = JsonSerializer.Serialize(state, Json);
             row.UpdatedUtc = DateTime.UtcNow;
             await db.SaveChangesAsync();
+            if (transaction is not null) await transaction.CommitAsync();
             return result;
         }
         finally { gate.Release(); }
     }
-}
-
-/// <summary>Lets `dotnet ef migrations add` build the context without starting the API.</summary>
-public sealed class DesignTimeDbContextFactory : Microsoft.EntityFrameworkCore.Design.IDesignTimeDbContextFactory<AppDbContext>
-{
-    public AppDbContext CreateDbContext(string[] args) =>
-        new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite("Data Source=design-time.db").Options);
 }

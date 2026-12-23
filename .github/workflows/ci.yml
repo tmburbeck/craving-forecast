@@ -25,6 +25,13 @@ jobs:
     name: Engine tests + API
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
@@ -32,6 +39,11 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
       - name: Run engine tests
         run: dotnet test tests/CravingForecast.Tests --logger "console;verbosity=normal"
+      # The live server uses Postgres; development uses SQLite. The same tests must pass on both.
+      - name: Run them again on Postgres
+        env:
+          SALUS_TEST_POSTGRES: postgresql://postgres:test@127.0.0.1:5432
+        run: dotnet test tests/CravingForecast.Tests --no-build
       - name: Build API
         run: dotnet build src/CravingForecast.Api
       - name: Test the Cloudflare API pass-through
@@ -42,6 +54,13 @@ jobs:
     name: Web app walk-through
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
     permissions:
       contents: write        # push screenshots to the "screenshots" branch
       pull-requests: write   # post them on the pull request
@@ -60,23 +79,33 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
-      - name: Publish and start the API with the web app
+      # The same pieces as the live site: the server from its Dockerfile, on Postgres, behind Cloudflare's runtime.
+      - name: Build and start the server
         run: |
-          dotnet publish src/CravingForecast.Api -c Release -o "$RUNNER_TEMP/app"
-          cd "$RUNNER_TEMP/app"
-          ConnectionStrings__Salus="Data Source=$RUNNER_TEMP/salus.db" Auth__RequestsPerMinute=1000 Push__KeepAwakeUrl= \
-            Email__PickupDirectory="$RUNNER_TEMP/mail" Contact__ForwardTo=owner@example.com \
-            ASPNETCORE_URLS=http://127.0.0.1:5080 nohup dotnet CravingForecast.Api.dll > "$RUNNER_TEMP/api.log" 2>&1 &
+          docker build -t salus-api .
+          mkdir -m 777 "$RUNNER_TEMP/mail"
+          docker run -d --name salus-api --network host -v "$RUNNER_TEMP/mail:/mail" -e PORT=5080 \
+            -e ConnectionStrings__Salus=postgresql://postgres:test@127.0.0.1:5432/postgres \
+            -e App__WebAddress=http://127.0.0.1:8788 -e Proxy__Key=walkthrough -e Auth__RequestsPerMinute=1000 \
+            -e Email__PickupDirectory=/mail -e Contact__ForwardTo=owner@example.com salus-api
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:5080/api/health && exit 0; sleep 1; done
-          echo "The API didn't start." >&2; cat "$RUNNER_TEMP/api.log"; exit 1
+          echo "The server didn't start." >&2; docker logs salus-api; exit 1
+      - name: Build and start the web app
+        run: |
+          bash cloudflare/build.sh http://127.0.0.1:8788
+          cd cloudflare
+          CI=1 WRANGLER_SEND_METRICS=false nohup npx --yes wrangler@4.177.0 pages dev --ip 127.0.0.1 --port 8788 \
+            -b API_ORIGIN=http://127.0.0.1:5080 -b PROXY_KEY=walkthrough > "$RUNNER_TEMP/web.log" 2>&1 &
+          for i in $(seq 1 90); do curl -fsS http://127.0.0.1:8788/api/health && exit 0; sleep 1; done
+          echo "The web app didn't start." >&2; cat "$RUNNER_TEMP/web.log"; exit 1
       - name: Walk through the web app and take screenshots
         working-directory: tests/e2e
         env:
           MAIL_DIR: ${{ runner.temp }}/mail
-        run: node walkthrough.mjs http://127.0.0.1:5080 shots
+        run: node walkthrough.mjs http://127.0.0.1:8788 shots
       - name: Server log
         if: failure()
-        run: cat "$RUNNER_TEMP/api.log"
+        run: docker logs salus-api; cat "$RUNNER_TEMP/web.log"
       - name: Keep the screenshots with this run
         if: always()
         uses: actions/upload-artifact@v4
@@ -132,54 +161,8 @@ jobs:
       - name: Build Windows app
         run: dotnet build src/CravingForecast.Mobile -f net10.0-windows10.0.19041.0 -p:MobileTarget=net10.0-windows10.0.19041.0
 
-  # Publishes the API and web app to Azure App Service after every push to main that passes the tests and the web walk-through.
-  # Needs the repository variable AZURE_WEBAPP_NAME and the secret AZURE_WEBAPP_PUBLISH_PROFILE;
-  # until they're set, this job is skipped.
-  deploy:
-    name: Deploy to Azure
-    needs: [test, web]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AZURE_WEBAPP_NAME != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    concurrency:
-      group: deploy-production
-      cancel-in-progress: false
-    environment:
-      name: production
-      url: ${{ steps.deploy.outputs.webapp-url }}
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
-      - name: Publish API and web app
-        run: |
-          dotnet publish src/CravingForecast.Api -c Release -o publish
-          # App Service picks the program to start from *.runtimeconfig.json; more than one and it starts a placeholder site.
-          count=$(ls publish/*.runtimeconfig.json | wc -l)
-          [ "$count" = 1 ] || { echo "Expected one runtimeconfig.json in the publish output, found $count:" >&2; ls publish/*.runtimeconfig.json >&2; exit 1; }
-      - name: Deploy to App Service
-        id: deploy
-        uses: azure/webapps-deploy@v3
-        with:
-          app-name: ${{ vars.AZURE_WEBAPP_NAME }}
-          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
-          package: publish
-          # Replace the site's files instead of adding to them, so files from earlier builds can't linger
-          # (a leftover *.runtimeconfig.json makes App Service start its placeholder site instead of Salus).
-          clean: true
-          restart: true
-      - name: Check the live API answers
-        run: |
-          for i in $(seq 1 12); do
-            if curl -fsS "${{ steps.deploy.outputs.webapp-url }}/api/health"; then exit 0; fi
-            sleep 10
-          done
-          echo "The deployed API didn't answer /api/health within 2 minutes." >&2
-          exit 1
-
-  # Publishes the web app to Cloudflare Pages, where downloads are free and unlimited. Independent of the Azure job, so
-  # the site still updates while Azure has the API stopped. Setup steps are in the README; until the repository variable
+  # Publishes the web app to Cloudflare Pages, where downloads are free and unlimited. Render deploys the server
+  # itself once these checks pass (render.yaml). Setup steps are in the README; until the repository variable
   # CLOUDFLARE_PAGES_PROJECT is set, this job is skipped.
   deploy-web:
     name: Deploy web app to Cloudflare
@@ -194,6 +177,8 @@ jobs:
       PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
       # Set WEB_ADDRESS only if Cloudflare gives the project a different address than <project>.pages.dev.
       ADDRESS: ${{ vars.WEB_ADDRESS || format('https://{0}.pages.dev', vars.CLOUDFLARE_PAGES_PROJECT) }}
+      # Set API_ORIGIN only if Render gives the server a different address than the one in wrangler.toml.
+      API_ORIGIN: ${{ vars.API_ORIGIN }}
       WRANGLER: wrangler@4.177.0
     steps:
       - uses: actions/checkout@v5
@@ -213,6 +198,7 @@ jobs:
           PROXY_KEY: ${{ secrets.PROXY_KEY }}
         run: |
           sed -i "s/^name = .*/name = \"$PROJECT\"/" wrangler.toml
+          if [ -n "$API_ORIGIN" ]; then sed -i "s#^API_ORIGIN = .*#API_ORIGIN = \"${API_ORIGIN%/}\"#" wrangler.toml; fi
           # The first run creates the project; after that it already exists.
           npx --yes "$WRANGLER" pages project create "$PROJECT" --production-branch main || echo "Using the existing project."
           if [ -n "$PROXY_KEY" ]; then printf '%s' "$PROXY_KEY" | npx --yes "$WRANGLER" pages secret put PROXY_KEY --project-name "$PROJECT"; fi
@@ -221,7 +207,7 @@ jobs:
         run: |
           for i in $(seq 1 12); do
             if curl -fsS "$ADDRESS/" | grep -q '<title>Salus</title>'; then
-              curl -fsS "$ADDRESS/api/health" || echo "::warning::The web app is up, but the API on Azure isn't answering."
+              curl -fsS --max-time 90 "$ADDRESS/api/health" || echo "::warning::The web app is up, but the server isn't answering."
               exit 0
             fi
             sleep 10

@@ -80,7 +80,7 @@ public sealed class WebPushSender(VapidKeyStore keys, IConfiguration config, ILo
             // Push services need a contact for the sender: a mailto: address or the site's https address.
             _auth = new VapidAuthentication(publicKey, privateKey)
             {
-                Subject = config["Push:Subject"] ?? "https://salus-tmburbeck-bafcfcg0exfpduh6.westus3-01.azurewebsites.net"
+                Subject = config["Push:Subject"] ?? "https://salus-tmburbeck.pages.dev"
             };
         }
 
@@ -117,6 +117,9 @@ public sealed class NudgeDispatcher(IServiceScopeFactory scopes, ForecastService
 {
     public static readonly TimeSpan CatchUp = TimeSpan.FromMinutes(20);
 
+    /// <summary>Each notified person's state as last read, and when it had last changed. Only for reading.</summary>
+    private readonly Dictionary<Guid, (DateTime Updated, UserState State)> _states = [];
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (!config.GetValue("Push:DispatchEnabled", true)) return;
@@ -139,10 +142,21 @@ public sealed class NudgeDispatcher(IServiceScopeFactory scopes, ForecastService
         var delivered = 0;
         var gone = new List<int>();
 
+        // This runs every minute, and free databases limit how much can be read from them in a month, so a person's
+        // whole history is only fetched again after it changes.
+        var people = subscriptions.Select(s => s.UserId).Distinct().ToList();
+        var stamps = await db.States.Where(s => people.Contains(s.UserId)).ToDictionaryAsync(s => s.UserId, s => s.UpdatedUtc, ct);
+        foreach (var old in _states.Keys.Except(stamps.Keys).ToList()) _states.Remove(old);
+
         foreach (var devices in subscriptions.GroupBy(s => s.UserId))
         {
-            var state = await store.GetAsync(devices.Key);
-            if (state is null || Due(state).Count == 0) continue;
+            if (!stamps.TryGetValue(devices.Key, out var updated)) continue;
+            if (!_states.TryGetValue(devices.Key, out var known) || known.Updated != updated)
+            {
+                if (await store.GetAsync(devices.Key) is not { } fresh) continue;
+                _states[devices.Key] = known = (updated, fresh);
+            }
+            if (Due(known.State).Count == 0) continue;
 
             // Claim what's due under the user's lock, then send outside it.
             var claimed = await store.UpdateAsync(devices.Key, u =>
@@ -222,15 +236,15 @@ public sealed class NudgeDispatcher(IServiceScopeFactory scopes, ForecastService
 }
 
 /// <summary>
-/// Azure's free plan puts the app to sleep after about 20 minutes without visits, and a sleeping app can't send
-/// nudges. When Push:KeepAwakeUrl is set (production only), the app visits its own public address every
-/// 10 minutes, which resets that timer. A paid plan with "Always On" makes this unnecessary.
+/// Render's free plan puts the server to sleep after 15 minutes without visits, and a sleeping server can't send
+/// nudges. It visits its own public address every 10 minutes, which resets that timer. Render provides the address
+/// as RENDER_EXTERNAL_URL; Push:KeepAwakeUrl overrides it, and an empty value turns this off.
 /// </summary>
 public sealed class KeepAwake(IConfiguration config, ILogger<KeepAwake> log) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        var url = config["Push:KeepAwakeUrl"];
+        var url = config["Push:KeepAwakeUrl"] ?? config["RENDER_EXTERNAL_URL"];
         if (string.IsNullOrWhiteSpace(url)) return;
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(10));
