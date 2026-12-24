@@ -12,7 +12,7 @@ public sealed class StoryPage : ContentPage
     private StoryDto _story;
     private readonly StoryDrawing _drawing = new();
     private readonly GraphicsView _picture;
-    private readonly AbsoluteLayout _labels = new() { InputTransparent = true };
+    private readonly AbsoluteLayout _labels = new() { InputTransparent = true, SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None) }; // measured from the screen's edges, like the picture
     private readonly ContentView _words = new();
     private readonly Grid _bars = new() { ColumnSpacing = 6, HeightRequest = 4, VerticalOptions = LayoutOptions.Center };
     private readonly Button _back, _next;
@@ -41,7 +41,7 @@ public sealed class StoryPage : ContentPage
         var top = new Grid { ColumnSpacing = 14, Padding = new Thickness(20, 10, 16, 0), ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) } };
         top.Add(_bars, 0);
         top.Add(UI.IconButton(Icons.Close, "Close", Close), 1);
-        var foot = new Grid { Padding = new Thickness(20, 0, 20, 14), Children = { _back.Also(b => b.HorizontalOptions = LayoutOptions.Start), _next.Also(b => b.HorizontalOptions = LayoutOptions.End) } };
+        var foot = new Grid { SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None), Padding = new Thickness(20, 0, 20, 14), Children = { _back.Also(b => b.HorizontalOptions = LayoutOptions.Start), _next.Also(b => b.HorizontalOptions = LayoutOptions.End) } };
 
         var front = new Grid
         {
@@ -51,6 +51,16 @@ public sealed class StoryPage : ContentPage
         front.Add(top, 0, 0);
         front.Add(new ScrollView { Content = _words, VerticalScrollBarVisibility = ScrollBarVisibility.Never }, 0, 1);
         front.Add(foot, 0, 2);
+        // The buttons sit above the phone's own bar at the bottom, so the ground rises by as much to leave room for its labels.
+        foot.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is not (nameof(Y) or nameof(Height)) || foot.Height <= 0) return;
+            var below = (float)Math.Min(0, foot.Y + foot.Height - front.Height);
+            if (Math.Abs(below - _drawing.Below) < .5) return;
+            _drawing.Below = below;
+            _picture.Invalidate();
+            PlaceLabels();
+        };
         // The quick way, as in other apps' stories: the left third goes back and the rest goes on.
         OnTap(front);
         OnTap(_words);
@@ -179,7 +189,7 @@ public sealed class StoryPage : ContentPage
         var scale = StoryDrawing.Scale(_labels.Width);
         for (var i = 0; i < _labels.Count && i < _drawing.Art.Labels.Count; i++)
             _labels.SetLayoutBounds(_labels[i], new Rect((_labels.Width - StoryArt.Width * scale) / 2 + _drawing.Art.Labels[i].X * scale - 80,
-                _labels.Height - (StoryArt.Height - StoryArt.LabelTop) * scale, 160, 22));
+                _labels.Height + _drawing.Below - (StoryArt.Height - StoryArt.LabelTop) * scale, 160, 22));
     }
 
     private static View Clouds(IReadOnlyList<StoryCloud> clouds)
@@ -211,6 +221,9 @@ public sealed class StoryPage : ContentPage
 /// <summary>Draws a slide's picture (see <see cref="StoryArt"/>), as wide as the screen and standing on its bottom edge.</summary>
 internal sealed class StoryDrawing(float below = 0) : IDrawable
 {
+    /// <summary>How far the picture's bottom edge is under the screen's, or above it when negative.</summary>
+    public float Below { get; set; } = below;
+
     public StoryArt Art { get; set; } = StoryArt.For(new(StoryScene.Opening, "", []));
 
     /// <summary>Wide screens get a middle-sized picture with the ground carried on beside it.</summary>
@@ -226,10 +239,10 @@ internal sealed class StoryDrawing(float below = 0) : IDrawable
         canvas.StrokeLineCap = LineCap.Round;
         canvas.FillColor = light.Sky;
         canvas.FillRectangle(area);
-        var ground = area.Bottom + below - (float)(StoryArt.Height - StoryArt.Ground) * scale;
+        var ground = area.Bottom + Below - (float)(StoryArt.Height - StoryArt.Ground) * scale;
         canvas.FillColor = light.Soil;
         canvas.FillRectangle(area.X, ground, area.Width, area.Bottom - ground);
-        canvas.Translate(area.X + (area.Width - (float)StoryArt.Width * scale) / 2, area.Bottom + below - (float)StoryArt.Height * scale);
+        canvas.Translate(area.X + (area.Width - (float)StoryArt.Width * scale) / 2, area.Bottom + Below - (float)StoryArt.Height * scale);
         canvas.Scale(scale, scale);
 
         foreach (var s in Art.Shapes)
