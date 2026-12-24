@@ -154,7 +154,7 @@ jobs:
     env:
       # Each .NET iOS release works with one Xcode version, so these three change together.
       IOS_DOTNET_VERSION: 10.0.405
-      IOS_WORKLOAD_VERSION: 10.0.405.2
+      IOS_WORKLOAD_VERSION: 10.0.405.1
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v5
