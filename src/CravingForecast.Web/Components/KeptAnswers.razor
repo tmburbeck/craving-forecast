@@ -8,9 +8,17 @@
     <section class="stack" style="--gap:10px" aria-labelledby="kept-title">
         <h2 class="caps" id="kept-title">Your check-in answers</h2>
         <div class="card compact stack" style="--gap:10px">
-            @if (asks.KeepAnswers == true)
+            @if (asks.Again)
             {
-                <p>Salus remembers whether you were hungry, what you chose after the wave, and how it felt later. They don't change your forecast.</p>
+                <p>Salus still has your earlier answers. It has two new things to ask about, feelings and the evening question, so it isn't keeping anything new until you decide.</p>
+                <div class="wrap">
+                    <button class="pill" disabled="@_busy" @onclick="() => Set(true)">Remember all of it</button>
+                    <button class="pill" disabled="@_busy" @onclick="() => Set(false)">Stop and erase</button>
+                </div>
+            }
+            else if (asks.KeepAnswers == true)
+            {
+                <p>Salus remembers whether you were hungry, how you were feeling, what you chose after the wave, how it felt later, and your evening answer.</p>
                 @if (_confirming)
                 {
                     <p style="font-weight:600">Erase them for good? Your craving check-ins and forecast stay.</p>
@@ -26,7 +34,7 @@
             }
             else
             {
-                <p>Salus isn't keeping your hunger answers, what you choose after the wave, or how it felt later.</p>
+                <p>Salus isn't keeping your hunger answers, how you're feeling, what you choose after the wave, how it felt later, or an evening answer. Stressed and bored are still saved as tags if you pick them.</p>
                 <div class="wrap"><button class="pill" disabled="@_busy" @onclick="() => Set(true)">Start remembering</button></div>
             }
             @if (_error) { <p class="error" role="alert">That didn't go through. Check your connection and try again.</p> }

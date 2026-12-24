@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CravingForecast.Api;
+using CravingForecast.Core;
 using CravingForecast.Core.Contracts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,6 +20,25 @@ public class SavedAccountTests
          "contexts":{"2026-12-10":{"date":"2026-12-10","sleep":"Poor","backToBackMeetings":true,"activity":null}},
          "ruleStats":{"slump":{"accurate":2,"missed":1}},"feedbackGiven":["2026-12-02@14"],"nudgesSent":[],"remindersSent":[],"checkInPromptsSent":[]}
         """;
+
+    /// <summary>The parts the first version that kept answers added, before feelings and the evening question.</summary>
+    [Fact]
+    public void Answers_saved_before_feelings_were_asked_about_load_and_need_a_new_yes()
+    {
+        const string saved = """
+            {"id":"22222222-2222-2222-2222-222222222222","profile":{"wakeHour":7,"bedHour":23,"schedule":"Office","largestMeal":"Dinner","graze":"Boredom","skip":"None","triggers":["Slump"],"cravingType":"Sweet","nudgeStyle":"Mix","startDate":"2026-12-01","timeZoneId":"UTC"},
+             "checkIns":[{"at":"2026-12-24T15:10:00+00:00","level":6,"context":["Tv"],"weight":1,"source":"User"}],
+             "consent":{"keep":true,"at":"2026-12-24T15:00:00+00:00"},
+             "hunger":[{"at":"2026-12-24T15:05:00+00:00","answer":"NotSure"}],
+             "loops":[{"id":"11111111-1111-1111-1111-111111111111","at":"2026-12-24T15:12:00+00:00","choice":"Waited","level":6,"after":"Weaker"}]}
+            """;
+        var state = JsonSerializer.Deserialize<UserState>(saved, new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } })!;
+        Assert.Equal((true, 1), (state.Consent!.Keep, state.Consent.Covers));
+        Assert.Null(state.Consent.Now);
+        Assert.Single(state.Hunger);
+        Assert.Equal(FollowUpAnswer.Weaker, Assert.Single(state.Loops).After);
+        Assert.Null(Assert.Single(state.CheckIns).Mood);
+    }
 
     [Fact]
     public async Task An_account_saved_by_the_previous_version_loads_with_everything_intact()
@@ -43,6 +63,8 @@ public class SavedAccountTests
         Assert.Null(state.Consent); // so they're asked before anything new is kept
         Assert.Empty(state.Hunger);
         Assert.Empty(state.Loops);
+        Assert.Empty(state.Nights);
+        Assert.All(state.CheckIns, c => { Assert.Null(c.Cues); Assert.Null(c.Mood); });
 
         var forecast = await client.GetFromJsonAsync<ForecastDto>("/api/me/forecast?date=2026-12-10", json);
         Assert.Equal("0 0 0 0 0 0 0 22 22 22 22 22 22 22 81 100 53 66 42 55 51 46 46 0", string.Join(" ", forecast!.Hours.OrderBy(h => h.Hour).Select(h => Math.Round(h.Risk * 100))));

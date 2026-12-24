@@ -52,13 +52,15 @@ public sealed record OnboardingProfile(
     public TimeZoneInfo TimeZone => TimeZoneInfo.FindSystemTimeZoneById(TimeZoneId);
 }
 
-/// <summary>A 1–10 craving/hunger rating. Feedback answers become weighted check-ins too.</summary>
+/// <summary>A 1–10 craving rating. Feedback answers become weighted check-ins too. Cues and Mood are recorded only: the forecast reads Context.</summary>
 public sealed record CheckIn(
     DateTimeOffset At,
     int Level,
     IReadOnlyList<Trigger> Context,
     double Weight = 1,
-    CheckInSource Source = CheckInSource.User);
+    CheckInSource Source = CheckInSource.User,
+    IReadOnlyList<Cue>? Cues = null,
+    Mood? Mood = null);
 
 /// <summary>Passive daily signals: a sleep tap or HealthKit/Health Connect sync, calendar load, activity.</summary>
 public sealed record DailyContext(
