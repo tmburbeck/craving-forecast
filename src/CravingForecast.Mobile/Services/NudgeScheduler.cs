@@ -18,14 +18,17 @@ public sealed class NudgeScheduler
     private IReadOnlyList<int>? _meals;
     private IReadOnlyList<DateTimeOffset>? _evenings;
 
+    /// <summary>What the phone said when it was last asked by <see cref="AllowedAsync"/>.</summary>
+    public bool Allowed { get; private set; }
+
     /// <summary>Whether the phone lets Salus notify. This never makes the phone ask.</summary>
     public async Task<bool> AllowedAsync()
     {
 #if WINDOWS
         // The Windows build is a screen preview; it doesn't schedule notifications.
-        return await Task.FromResult(false);
+        return await Task.FromResult(Allowed = false);
 #else
-        return await LocalNotificationCenter.Current.AreNotificationsEnabled();
+        return Allowed = await LocalNotificationCenter.Current.AreNotificationsEnabled();
 #endif
     }
 

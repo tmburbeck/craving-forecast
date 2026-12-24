@@ -1,3 +1,4 @@
+using CravingForecast.Core.Contracts;
 using CravingForecast.Core.Presentation;
 using CravingForecast.Mobile.Services;
 
@@ -58,7 +59,7 @@ internal sealed class PhoneSettingsView : ContentView
     {
         var notify = PhoneChoices.Notifications == true;
         var all = UI.Stack(10, UI.Caps("On this phone"), Setting("Notifications",
-            !notify ? "Off on this phone." : _allowed ? "You'll get a heads-up before each craving window and one note in the evening." : PhoneText.NotifyBlocked,
+            !notify ? "Off on this phone." : _allowed ? ChoicesText.Expect(_store.Asks?.Notifications, DateTimeOffset.Now) : PhoneText.NotifyBlocked,
             notify && !_allowed ? OpenSettings() : null,
             UI.Pill(notify ? "Turn off" : PhoneText.NotifyOn, false, () => Run(async () => _allowed = await _store.UseNotificationsAsync(!notify) && await _nudges.AllowedAsync()))));
 
@@ -94,5 +95,57 @@ internal sealed class PhoneSettingsView : ContentView
             _busy = false;
             Render();
         }
+    }
+}
+
+/// <summary>Which notifications come, and a day off from them. The same on every device, unlike the switch above it.</summary>
+internal sealed class NotificationChoicesView : ContentView
+{
+    private readonly ForecastStore _store;
+    private bool _busy, _error;
+
+    public NotificationChoicesView(ForecastStore store)
+    {
+        _store = store;
+        store.Changed += () => MainThread.BeginInvokeOnMainThread(Render);
+        Render();
+    }
+
+    private void Render()
+    {
+        IsVisible = _store.Asks?.Notifications is not null;
+        if (_store.Asks is not { Notifications: { } choices } asks) return;
+
+        var now = DateTimeOffset.Now;
+        var paused = choices.PausedAt(now);
+        var card = UI.Stack(12, UI.Body(ChoicesText.Describe(choices, now, asks.Glp?.MealHours.Count > 0)).Also(l => l.TextColor = Theme.Ink),
+            Switch(ChoicesText.HeadsUps, choices.HeadsUps, new(HeadsUps: !choices.HeadsUps)),
+            Switch(ChoicesText.Checkout, choices.Checkout, new(Checkout: !choices.Checkout)));
+        if (paused || choices.HeadsUps || choices.Checkout)
+            card.Add(UI.Pill(paused ? ChoicesText.Resume : ChoicesText.Pause, false, () => Choose(new(Paused: !paused))).Also(b => b.HorizontalOptions = LayoutOptions.Start));
+        if (_error) card.Add(UI.Text(Replies.Failed, 15, Weight.SemiBold, Theme.DangerText));
+        Content = UI.Stack(10, UI.Caps(ChoicesText.Title), UI.Card(card, outline: false, padding: 20));
+    }
+
+    private View Switch(string name, bool on, NotificationsRequest change)
+    {
+        var row = new Grid { MinimumHeightRequest = 44, ColumnSpacing = 12, ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) } };
+        var toggle = new Switch { IsToggled = on, OnColor = Theme.Leaf, VerticalOptions = LayoutOptions.Center };
+        SemanticProperties.SetDescription(toggle, name);
+        toggle.Toggled += (_, _) => Choose(change);
+        row.Add(UI.Text(name, 16, Weight.SemiBold).Also(l => l.VerticalOptions = LayoutOptions.Center), 0);
+        row.Add(toggle, 1);
+        return row;
+    }
+
+    private async void Choose(NotificationsRequest change)
+    {
+        if (_busy) return;
+        _busy = true;
+        _error = false;
+        try { await _store.ChooseNotificationsAsync(change); }
+        catch (Exception) { _error = true; }
+        _busy = false;
+        Render(); // also puts a switch back that wasn't saved
     }
 }

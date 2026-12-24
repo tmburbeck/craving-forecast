@@ -20,6 +20,13 @@ public sealed class ApiClient(HttpClient http, JsonSerializerOptions json)
         return (await res.Content.ReadFromJsonAsync<OnboardingResponse>(json))!;
     }
 
+    // What someone can change about themselves
+    public Task<AboutMeDto?> GetAboutMeAsync() => http.GetFromJsonAsync<AboutMeDto>("api/me/profile", json);
+    public Task<ForecastDto?> ChangeProfileAsync(OnboardingRequest answers) => SendAsync<ForecastDto>(HttpMethod.Put, "api/me/profile", answers);
+    public Task<ForecastDto?> SetTimeZoneAsync(string id) => SendAsync<ForecastDto>(HttpMethod.Put, "api/me/time-zone", new TimeZoneRequest(id));
+    public Task<ForecastDto?> SaveGoTosAsync(GoTosRequest ideas) => SendAsync<ForecastDto>(HttpMethod.Put, "api/me/go-tos", ideas);
+    public Task<AsksDto?> ChooseNotificationsAsync(NotificationsRequest change) => SendAsync<AsksDto>(HttpMethod.Put, "api/me/notifications", change);
+
     public Task<ForecastDto?> GetForecastAsync() =>
         http.GetFromJsonAsync<ForecastDto>("api/me/forecast", json);
 

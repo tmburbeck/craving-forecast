@@ -1,0 +1,106 @@
+@page "/quiz-answers"
+@layout AppLayout
+@inject Api Api
+@inject AppState State
+@inject NavigationManager Nav
+
+<PageTitle>@AnswersText.Title · Salus</PageTitle>
+<div class="wide close stack" style="--gap:20px">
+    <div class="stack" style="--gap:8px">
+        <h1 class="heading">@AnswersText.Title</h1>
+        <p class="body">@AnswersText.Lead</p>
+    </div>
+    @if (_saved is not null)
+    {
+        <div class="card answers">
+            @foreach (var q in OnboardingQuiz.Questions)
+            {
+                var open = _open == q.Key;
+                <div class="answer-row">
+                    <button type="button" class="answer-head" aria-expanded="@(open ? "true" : "false")" disabled="@_busy" @onclick="() => _open = open ? null : q.Key">
+                        <span class="grow"><span class="small muted">@AnswersText.Short(q.Key)</span><span class="said">@(OnboardingQuiz.Say(q, _answers, _triggers) is { Length: > 0 } said ? said : AnswersText.PickOne)</span></span>
+                        <span class="chev" aria-hidden="true"><Icon Name="back" Size="16" Stroke="2.2" /></span>
+                    </button>
+                    @if (open)
+                    {
+                        <div class="stack" style="--gap:12px;padding-bottom:18px">
+                            <p style="font-weight:600">@q.Text</p>
+                            <QuizOptions Question="q" Answers="_answers" Triggers="_triggers" Disabled="_busy" OnPick="o => Pick(q, o)" />
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+        @if (SameHour) { <p class="error" role="alert">@AnswersText.SameHour</p> }
+        @if (_error is not null) { <p class="error" role="alert">@_error</p> }
+        <button class="btn btn-primary" disabled="@(_busy || !Changed || SameHour || _triggers.Count == 0)" @onclick="Save">@(_busy ? "Saving…" : AnswersText.Save)</button>
+        <p class="small muted center">Times are in @AnswersText.Place(_saved.TimeZoneId ?? ""). When you travel, Salus follows your device.</p>
+    }
+    else if (_error is not null)
+    {
+        <p class="error" role="alert">@_error</p>
+        <button class="btn btn-primary" @onclick="Load">Try again</button>
+    }
+    else { <p class="body" role="status">Getting your answers…</p> }
+    <a class="btn btn-plain" style="align-self:center" href="insights">Back to Insights</a>
+</div>
+
+@code {
+    private OnboardingRequest? _saved;
+    private Dictionary<string, object> _answers = [];
+    private HashSet<Trigger> _triggers = [];
+    private string? _open, _error;
+    private bool _busy;
+
+    protected override Task OnInitializedAsync() => Load();
+
+    private bool SameHour => _answers["wake"].Equals(_answers["bed"]);
+
+    private bool Changed
+    {
+        get
+        {
+            var (answers, triggers) = OnboardingQuiz.Read(_saved!);
+            return !_triggers.SetEquals(triggers) || answers.Any(a => !a.Value.Equals(_answers[a.Key]));
+        }
+    }
+
+    private async Task Load()
+    {
+        _error = null;
+        try
+        {
+            _saved = (await Api.GetAboutMeAsync()).Answers;
+            (_answers, _triggers) = OnboardingQuiz.Read(_saved);
+        }
+        catch (SignedOutException) { State.Reset(); Nav.NavigateTo("signin"); }
+        catch (Exception) { _error = "Couldn't get your answers. Check your connection and try again."; }
+    }
+
+    private void Pick(QuizQuestion q, QuizOption o)
+    {
+        if (q.Multi)
+        {
+            var t = (Trigger)o.Value;
+            if (!_triggers.Remove(t)) _triggers.Add(t);
+            return;
+        }
+        _answers[q.Key] = o.Value;
+        _open = null;
+    }
+
+    private async Task Save()
+    {
+        if (_busy) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            await State.SaveAnswersAsync(OnboardingQuiz.BuildRequest(_answers, _triggers, _saved!.TimeZoneId!));
+            Nav.NavigateTo("today");
+        }
+        catch (SignedOutException) { State.Reset(); Nav.NavigateTo("signin"); }
+        catch (Exception) { _error = "Couldn't save your answers. Check your connection and try again."; }
+        finally { _busy = false; }
+    }
+}

@@ -678,6 +678,96 @@ try {
     }
   });
 
+  await step('change quiz answers to a night shift: any hour can be picked, and nothing starts over', async () => {
+    const about = () => page.evaluate(() => fetch('/api/me/profile').then(r => r.json()));
+    const pick = label => page.getByRole('button', { name: label, exact: true }).click();
+    await page.goto(`${base}/insights`);
+    await page.getByRole('link', { name: 'Change my answers' }).click();
+    await page.waitForURL('**/quiz-answers');
+    const save = page.getByRole('button', { name: 'Save changes' });
+    await page.getByRole('button', { name: /^Wake up/ }).click();
+    if (await save.isEnabled()) throw new Error('there is nothing to save yet');
+    await pick('Another time');
+    await settled(page);
+    await page.screenshot({ path: `${out}/quiz-answers-phone.png`, fullPage: true });
+    await pick('4 PM');
+    await page.getByRole('button', { name: /^Go to bed/ }).click();
+    await pick('Another time');
+    if (await page.getByRole('button', { name: '4 PM', exact: true }).count()) throw new Error('bedtime offers the hour of waking');
+    await pick('8 AM');
+    await page.getByRole('button', { name: /^Work/ }).click();
+    await pick('Night shift, done in the morning');
+    await save.click();
+    await page.waitForURL('**/today');
+    await page.getByText('Saved. Your forecast follows your new answers.').waitFor();
+    const { answers } = await about();
+    if (answers.wakeHour !== 16 || answers.bedHour !== 8 || answers.schedule !== 'Night') throw new Error(`saved ${JSON.stringify(answers)}`);
+
+    await page.goto(`${base}/quiz-answers`);
+    await page.getByRole('button', { name: /^Wake up/ }).click();
+    await pick('7 AM');
+    await page.getByRole('button', { name: /^Go to bed/ }).click();
+    await pick('11 PM');
+    await page.getByRole('button', { name: /^Work/ }).click();
+    await pick('9–5, on-site');
+    await save.click();
+    await page.waitForURL('**/today');
+  });
+
+  await step("go-tos: someone's own ideas are saved as they're added, and heads-ups use them", async () => {
+    await page.goto(`${base}/insights`);
+    await page.getByRole('link', { name: 'See my go-tos' }).click();
+    await page.waitForURL('**/go-tos');
+    const foods = page.getByRole('region', { name: 'Foods you enjoy' });
+    await foods.getByRole('textbox').fill('Leftover curry');
+    await foods.getByRole('textbox').press('Enter');
+    await foods.getByRole('button', { name: 'Remove Leftover curry' }).waitFor();
+    const doing = page.getByRole('region', { name: 'Things you like to do' });
+    await doing.getByRole('textbox').fill('Call my sister');
+    await doing.getByRole('button', { name: 'Add' }).click();
+    await doing.getByRole('button', { name: 'Remove Call my sister' }).waitFor();
+    await settled(page);
+    await page.screenshot({ path: `${out}/go-tos-phone.png`, fullPage: true });
+    const nudges = await page.evaluate(() => fetch('/api/me/nudges?days=3').then(r => r.json()));
+    if (!nudges.length || !nudges.every(n => n.tips.includes('Leftover curry'))) throw new Error('a heads-up left out the go-tos');
+    await page.reload();
+    await foods.getByRole('button', { name: 'Remove Leftover curry' }).click();
+    await foods.getByText('Leftover curry').waitFor({ state: 'detached' });
+  });
+
+  await step('choose which notifications come, and pause them for a day', async () => {
+    const asks = () => page.evaluate(() => fetch('/api/me/asks').then(r => r.json()));
+    await page.goto(`${base}/insights`);
+    const card = page.getByRole('region', { name: 'What Salus sends you' });
+    await card.getByLabel('Evening checkout').uncheck();
+    await page.waitForFunction(() => fetch('/api/me/asks').then(r => r.json()).then(a => a.notifications.checkout === false));
+    if ((await asks()).evenings.length) throw new Error('the checkout is off, but its notifications are still planned');
+    await card.getByLabel('Evening checkout').check();
+    await card.getByRole('button', { name: 'Pause for a day' }).click();
+    await card.getByText(/^Paused until/).waitFor();
+    await settled(page);
+    await card.screenshot({ path: `${out}/notification-choices-phone.png` });
+    await card.getByRole('button', { name: 'Turn back on now' }).click();
+    await card.getByRole('button', { name: 'Pause for a day' }).waitFor();
+    if ((await asks()).notifications.pausedUntil) throw new Error('still paused');
+  });
+
+  await step('opening Salus in another time zone moves the account there, and says so', async () => {
+    const away = await browser.newContext({ viewport: sizes.phone, locale: 'en-US', timezoneId: 'Asia/Tokyo', storageState: await ctx.storageState() });
+    const there = await away.newPage();
+    watch(there);
+    await there.goto(`${base}/today`);
+    await there.getByText('Salus now follows the time in Tokyo.').waitFor();
+    await settled(there);
+    await there.screenshot({ path: `${out}/travel-phone.png` });
+    await away.close();
+    await page.goto(`${base}/today`);
+    await page.getByText('Salus now follows the time in Chicago.').waitFor();
+    await page.reload();
+    await page.getByRole('heading', { level: 1 }).waitFor();
+    if (await page.getByText('Salus now follows').count()) throw new Error('it says so again after nothing changed');
+  });
+
   await step('Help & FAQ opens from Insights and answers expand', async () => {
     await page.goto(`${base}/insights`);
     await page.getByRole('link', { name: 'Help & FAQ' }).last().click();

@@ -47,6 +47,22 @@ public sealed class UserState
     /// <summary>Send times (UTC, round-trip format) of meal reminders already pushed.</summary>
     public HashSet<string> MealsSent { get; set; } = [];
 
+    public NotificationChoices Notifications { get; set; } = new();
+
+    /// <summary>When someone last changed the hours they sleep (see <see cref="Moved.Fitting"/>).</summary>
+    public DateTimeOffset? HoursChangedAt { get; set; }
+
+    /// <summary>Changes the quiz answers. What Salus has learned stays, except what it learned about hours that are different now.</summary>
+    public void ChangeProfile(OnboardingProfile next, DateTimeOffset at)
+    {
+        if (next.TimeZoneId != Profile.TimeZoneId) CheckIns = Moved.Freeze(CheckIns, Profile.TimeZone);
+        if ((next.WakeHour, next.BedHour) != (Profile.WakeHour, Profile.BedHour)) HoursChangedAt = at;
+        var moved = Moved.Rules(Profile, next);
+        RuleStats = RuleStats.Where(r => !moved.Contains(r.Key)).ToDictionary();
+        Glp = Glp?.Forget(moved);
+        Profile = next;
+    }
+
     public void SetConsent(bool keep, DateTimeOffset at)
     {
         Consent = new AnswerConsent(keep, at, AnswerConsent.Latest);

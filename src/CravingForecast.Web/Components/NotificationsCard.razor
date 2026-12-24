@@ -1,4 +1,5 @@
 @inject PushService Push
+@inject AppState State
 @inject IJSRuntime JS
 
 @* Prompt = the one-time offer on Today. Settings = the always-there section on Insights. *@
@@ -75,8 +76,8 @@
         catch (JSException) { _status = new PushStatus(false, false, false, "unsupported", false); }
     }
 
-    private static string Describe(PushStatus s) =>
-        s.Subscribed ? "On for this device. You'll get a heads-up before each craving window and one note in the evening."
+    private string Describe(PushStatus s) =>
+        s.Subscribed ? $"On for this device. {ChoicesText.Expect(State.Asks?.Notifications, DateTimeOffset.Now)}"
         : s.NeedsHomeScreen ? "On iPhone and iPad, add Salus to your Home Screen (Share, then Add to Home Screen) and open it from there to turn notifications on."
         : s.Blocked ? "Blocked for this site in your browser's settings. Allow notifications for Salus there, then come back."
         : !s.Supported ? "This browser can't show notifications."

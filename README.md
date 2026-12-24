@@ -27,7 +27,7 @@ I built Salus with [Claude Code](https://claude.com/claude-code), Anthropic's AI
 
 **What the AI did, with me reviewing**
 - Wrote the code across four projects (engine, API, web app, phone and Windows app) and moved everything to .NET 10.
-- Wrote the tests (195 unit and API tests) and a browser walk-through that signs up, takes the quiz, checks in, resets a password and deletes the account on every change.
+- Wrote the tests (232 unit and API tests) and a browser walk-through that signs up, takes the quiz, checks in, resets a password and deletes the account on every change.
 - Set up CI that builds the web, iPhone, Android and Windows apps, posts phone, iPad and desktop screenshots on each pull request, and deploys on merge.
 - Diagnosed production problems, like a deploy that served Azure's placeholder page (two runtime config files) and iPhone notifications failing (Apple needs a newer encryption standard). When Azure disabled the original hosting, rebuilt it on Cloudflare, Render and Supabase, all on free plans.
 
@@ -126,6 +126,10 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 | POST | `/api/auth/reset` | Set a new password with the emailed code |
 | GET | `/api/me` | Signed-in email, and whether the quiz is done |
 | POST | `/api/me/profile` | Onboarding quiz → day-1 forecast (once per account) |
+| GET, PUT | `/api/me/profile` | Reads the quiz answers and go-tos, or changes the answers. What was learned stays, except about windows whose hours change |
+| PUT | `/api/me/time-zone` | Moves the account to the `timeZoneId` a device is in. Earlier check-ins keep the hour they had where they happened |
+| PUT | `/api/me/go-tos` | Someone's own `foods` and `activities`, up to 10 each, suggested before Salus's ideas |
+| PUT | `/api/me/notifications` | `headsUps` and `checkout` on or off, and `paused` for a day. The same on every device |
 | GET | `/api/me/forecast?date=` | Hourly risk, zones, archetypes, factors, rule trust, next nudge |
 | PUT | `/api/me/context/{date}` | Sleep / meetings / activity (only fields you send change) |
 | POST | `/api/me/checkins` | 1–10 rating with optional context tags, cues and a feeling. Feelings and a growling stomach are kept only with permission |
@@ -150,9 +154,10 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 
 ## Design notes
 
-- **A day has three small parts:** one tap about sleep, a heads-up 30 minutes before each craving window (a "zone" in the code), and an evening checkout: when cravings showed up, by time of day, then hunger and fullness. The checkout sends one notification, an hour before bed and never after 10:30 PM, unless it's already done.
+- **A day has three small parts:** one tap about sleep, a heads-up 30 minutes before each craving window (a "zone" in the code), and an evening checkout: when cravings showed up, by time of day, then hunger and fullness. The checkout sends one notification, an hour before bed and never after 10:30 PM (except for someone who's up at night), unless it's already done. Each kind can be turned off or paused for a day.
 - **They reach the web app as Web Push notifications.** The API keeps each device's subscription and, once a minute, pushes whatever is due (catching up on any missed in the last 20 minutes, each sent once). It uses the current standard (RFC 8291 `aes128gcm`, RFC 8292 VAPID), which Apple requires; on iPhone and iPad, notifications work once Salus is added to the Home Screen (iOS 16.4+). The VAPID keys are made on first use and stored in the database. On Render's free plan the server visits its own address every 10 minutes so it doesn't sleep through a nudge.
 - **In the MAUI app, nudges are local notifications** scheduled on the device from `/nudges`, so they fire when the app is closed and no APNs or FCM server is needed. The app reschedules after each sync, check-in or evening checkout. The checkout's times come with `/asks`, a week ahead. iOS allows 64 pending notifications per app, which is plenty for the week it schedules ahead.
+- **A day follows the person, not the calendar.** Someone who wakes at noon or later counts as up at night: their windows past midnight, checkout and sleep question move with them, and patterns get names that fit any hour (`NightNames`).
 - **Health data stays coarse.** The phone sends only `Poor / Ok / Good` and `Low / Normal / High`, never raw sleep or step counts. Calendar event details never leave the device; only a back-to-back yes/no is sent. Apple Health, the calendar and notifications are each off until someone turns them on, and the phone's own permission prompt comes only after that tap.
 - **Sleep shows as a dot and a word**, never hours: Rested, A bit short or Short. Time asleep from a phone is sorted by the 2015 consensus of US sleep researchers: 7 hours or more, between 6 and 7, and 6 or fewer.
 - **Daily tips** are a fixed list in `Core/DailyTips.cs`, each written from the source it links to. The rules for adding one are at the top of that file, and `DailyTipTests` checks the ones a test can.
