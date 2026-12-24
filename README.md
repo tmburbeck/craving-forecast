@@ -137,7 +137,8 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 | POST | `/api/me/glp/comfort` | How eating feels: `Fine`, `Nauseous`, `TooFull`, `HardToEat` or `Passed` |
 | POST | `/api/me/glp/same` | Nothing has changed with the medicine |
 | POST | `/api/me/night` | The evening question: `Noticed`, `DidntNotice` or `Passed`, with its `date` |
-| POST | `/api/me/hunger` | `Yes`, `No` or `NotSure`. This, the night question and the next two answer 409 without permission |
+| POST | `/api/me/hunger` | `Yes`, `No` or `NotSure`. This, the night question and the next three answer 409 without permission |
+| POST | `/api/me/fullness` | How the body feels, from `VeryHungry` to `TooFull`, or `NotSure` or `Passed`, with its `moment`: `Before`, `After` or `Anytime` |
 | POST | `/api/me/loops` | The choice after the wave: `Ate`, `Waited` or `Skipped`, with an optional 1–10 `level` |
 | POST | `/api/me/loops/{id}/follow-up` | How it felt, or how the craving is now |
 | POST | `/api/me/feedback` | `Accurate`, `Missed`, or `DifferentTime` + `actualHour` |
@@ -155,6 +156,8 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 - **They reach the web app as Web Push notifications.** The API keeps each device's subscription and, once a minute, pushes whatever is due (catching up on any missed in the last 20 minutes, each sent once). It uses the current standard (RFC 8291 `aes128gcm`, RFC 8292 VAPID), which Apple requires; on iPhone and iPad, notifications work once Salus is added to the Home Screen (iOS 16.4+). The VAPID keys are made on first use and stored in the database. On Render's free plan the server visits its own address every 10 minutes so it doesn't sleep through a nudge.
 - **In the MAUI app, nudges are local notifications** scheduled on the device from `/nudges`, so they fire when the app is closed and no APNs or FCM server is needed. The app reschedules after each sync, check-in or feedback answer. iOS allows 64 pending notifications per app, which is plenty for 2 days.
 - **Health data stays coarse.** The phone sends only `Poor / Ok / Good` and `Low / Normal / High`, never raw sleep or step counts. Calendar event details never leave the device; only a back-to-back yes/no is sent.
+- **Sleep shows as a dot and a word**, never hours: Rested, A bit short or Short. Time asleep from a phone is sorted by the 2015 consensus of US sleep researchers: 7 hours or more, between 6 and 7, and 6 or fewer.
+- **Daily tips** are a fixed list in `Core/DailyTips.cs`, each written from the source it links to. The rules for adding one are at the top of that file, and `DailyTipTests` checks the ones a test can.
 - **Health Connect (Android)** is stubbed. Android users get the morning sleep tap instead. See `HealthConnectSignals.cs` for wiring it up.
 - **Accounts** use ASP.NET Core Identity: passwords of 10+ characters, lockout after 5 failed attempts, and 10 sign-in requests a minute per address. Token keys are kept in the database, so a restart doesn't sign anyone out.
 - **Password reset** (`/api/auth/forgot`, `/api/auth/reset`) emails a link that works once, for an hour, and also clears a lockout. The answer never reveals whether an account exists, and the link always uses `App:BaseUrl`, never the request's Host header. Email goes through Brevo when `Email:BrevoApiKey` and `Email:Sender` are set; with `Email:PickupDirectory` it's written to a folder instead (the walk-through reads it from there); with neither, nothing is sent.

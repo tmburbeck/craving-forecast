@@ -86,6 +86,18 @@ public sealed class AppState(Api api)
         Changed?.Invoke();
     }
 
+    /// <summary>Someone who hasn't agreed to keep answers can still use the scale: the reply comes, and nothing is sent.</summary>
+    /// <returns>What to say back.</returns>
+    public async Task<string?> FullnessAsync(MealMoment moment, BodyFeeling feeling)
+    {
+        if (KeepsAnswers) Asks = await api.SaveFullnessAsync(new FullnessRequest(moment, feeling));
+        var quiet = Asks?.Glp is { QuietHunger: true } glp ? glp.Stage == GlpStage.Stopped ? GlpText.ReturningHint : GlpText.QuietHint : null;
+        var reply = FullnessText.Reply(feeling, quiet);
+        if (moment != MealMoment.Anytime) Notice = reply; // the question leaves the screen, so the reply goes to the top of Today
+        Changed?.Invoke();
+        return reply;
+    }
+
     public async Task NightAsync(DateOnly day, NightAnswer answer)
     {
         Asks = await api.SaveNightAsync(new NightRequest(day, answer));

@@ -19,6 +19,9 @@
   /* Calm, some pull, craving window */
   --calm: #A9B47A; --watch: #C8A05A; --danger: #7E4356; --watch-text: #6F5216; --danger-text: #7E4356;
 
+  /* The sleep dot. A word always sits beside it, and none of these is red. */
+  --sleep-rested: #7F9A4A; --sleep-bit-short: #D6A743; --sleep-short: #A5652C;
+
   /* Vines, leaves and flowers */
   --stem: #3F4F2E; --leaf-1: #56693A; --leaf-2: #8C9A58; --leaf-3: #6E8048; --leaf-4: #B7B56F; --petal: #B8923F;
   --bloom: #8A4B5C; --bloom-heart: #E2BE6A; --sunlit: #F4EBC8; --shade: #1E2413;

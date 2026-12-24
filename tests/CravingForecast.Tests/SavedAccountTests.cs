@@ -40,6 +40,22 @@ public class SavedAccountTests
         Assert.Null(Assert.Single(state.CheckIns).Mood);
     }
 
+    /// <summary>A yes from the version before the hunger and fullness scale.</summary>
+    [Fact]
+    public void A_yes_saved_before_the_fullness_scale_loads_and_needs_a_new_one()
+    {
+        const string saved = """
+            {"id":"22222222-2222-2222-2222-222222222222","profile":{"wakeHour":7,"bedHour":23,"schedule":"Office","largestMeal":"Dinner","graze":"Boredom","skip":"None","triggers":["Slump"],"cravingType":"Sweet","nudgeStyle":"Mix","startDate":"2026-12-01","timeZoneId":"UTC"},
+             "consent":{"keep":true,"at":"2026-12-24T15:00:00+00:00","covers":2},
+             "hunger":[{"at":"2026-12-24T15:05:00+00:00","answer":"Yes"}],"nights":{"2026-12-24":"Noticed"}}
+            """;
+        var state = JsonSerializer.Deserialize<UserState>(saved, new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } })!;
+        Assert.Null(state.Consent!.Now);
+        Assert.Single(state.Hunger);
+        Assert.Single(state.Nights);
+        Assert.Empty(state.Fullness);
+    }
+
     /// <summary>The GLP-1 mode as its first version saved it.</summary>
     [Fact]
     public void The_first_GLP_1_mode_loads()
@@ -79,6 +95,7 @@ public class SavedAccountTests
         Assert.Null(state.Consent); // so they're asked before anything new is kept
         Assert.Empty(state.Hunger);
         Assert.Empty(state.Loops);
+        Assert.Empty(state.Fullness);
         Assert.Empty(state.Nights);
         Assert.Null(state.Glp);
         Assert.All(state.CheckIns, c => { Assert.Null(c.Cues); Assert.Null(c.Mood); });

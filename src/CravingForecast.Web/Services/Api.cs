@@ -106,6 +106,7 @@ public sealed class Api(HttpClient http)
     public Task<AsksDto> SaveLoopAsync(LoopRequest r) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/loops", r);
     public Task<AsksDto> SaveFollowUpAsync(Guid loop, FollowUpAnswer answer) => SendAsync<AsksDto>(HttpMethod.Post, $"api/me/loops/{loop}/follow-up", new FollowUpRequest(answer));
 
+    public Task<AsksDto> SaveFullnessAsync(FullnessRequest r) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/fullness", r);
     public Task<AsksDto> SaveNightAsync(NightRequest r) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/night", r);
 
     // ---------- GLP-1 mode ----------

@@ -94,6 +94,19 @@ public static class Replies
     public const string Failed = "That didn't go through. Check your connection and try again.";
 }
 
+/// <summary>Sleep as a dot and a word, never hours. The words follow <see cref="SignalClassifier.Sleep"/>.</summary>
+public static class SleepText
+{
+    public const string NoAnswer = "no answer yet";
+    public const string Why = "A panel of sleep researchers suggests seven hours or more a night for adults, and found six or fewer isn't enough. There's no need to work out the hours: your own sense of the night is fine.";
+    public const string Kind = "A short night happens to everyone.";
+    public const string SourceUrl = "https://pmc.ncbi.nlm.nih.gov/articles/PMC4434546/";
+
+    public static readonly IReadOnlyList<SleepQuality> Answers = [SleepQuality.Good, SleepQuality.Ok, SleepQuality.Poor];
+
+    public static string Of(SleepQuality sleep) => sleep switch { SleepQuality.Good => "Rested", SleepQuality.Ok => "A bit short", _ => "Short" };
+}
+
 /// <summary>The weather-style headline at the top of Today.</summary>
 public sealed record Outlook(RiskLevel Now, bool InZone, string Status, string Headline, string Detail);
 
@@ -247,10 +260,10 @@ public sealed class DayCurve
 public static class LoopText
 {
     public const string AskTitle = "Can Salus remember your answers?";
-    public const string AskBody = "Whether you're hungry, how you're feeling, what you choose after the wave, how it felt later, and one small question in the evening. Checking in works the same either way.";
+    public const string AskBody = "Whether you're hungry, how full you feel around meals, how you're feeling, what you choose after the wave, how it felt later, and one small question in the evening. Checking in works the same either way.";
     public const string AskSmall = "They're never sold or used for ads, and you can stop and erase them any time in Insights.";
 
-    public const string AskAgain = "You said yes before to hunger, choices and how it felt. Feelings and the evening question are new. Saying no also erases what Salus kept.";
+    public const string AskAgain = "You said yes before, and the list has grown since. The newest part is how hungry or full you feel around meals. Saying no also erases what Salus kept.";
 
     public static readonly IReadOnlyDictionary<LoopChoice, string> Choices = new Dictionary<LoopChoice, string>
     {
@@ -302,6 +315,46 @@ public static class CueText
     };
 
     public static string Of(Mood mood) => mood.ToString();
+}
+
+/// <summary>The hunger and fullness scale. Words only, in order, with no answer better than another.</summary>
+public static class FullnessText
+{
+    public const string Question = "How does your body feel right now?";
+    public const string Offer = "Notice how hungry or full you feel, in words. Before a meal, after one, or any time.";
+
+    public static readonly IReadOnlyList<BodyFeeling> Scale =
+        [BodyFeeling.VeryHungry, BodyFeeling.Hungry, BodyFeeling.Neutral, BodyFeeling.ComfortablyFull, BodyFeeling.TooFull];
+
+    public static string Lead(MealMoment moment) => moment switch
+    {
+        MealMoment.After => "You were hungry a little while ago. Any answer is fine.",
+        MealMoment.Before => "A meal may be coming up. Any answer is fine.",
+        _ => "Go by feel. Any answer is fine."
+    };
+
+    public static string Of(BodyFeeling feeling) => feeling switch
+    {
+        BodyFeeling.VeryHungry => "Very hungry",
+        BodyFeeling.Hungry => "A little hungry",
+        BodyFeeling.Neutral => "Neutral",
+        BodyFeeling.ComfortablyFull => "Comfortably full",
+        BodyFeeling.TooFull => "Too full",
+        BodyFeeling.NotSure => "Not sure",
+        _ => "Skip"
+    };
+
+    /// <param name="quiet">What to add when a medicine keeps hunger quiet (see <see cref="GlpText.QuietHint"/>), or null.</param>
+    public static string? Reply(BodyFeeling feeling, string? quiet = null) => feeling switch
+    {
+        BodyFeeling.VeryHungry or BodyFeeling.Hungry => "Then eat. Have whatever sounds good.",
+        BodyFeeling.TooFull => "That happens, and it passes. There's nothing to make up for.",
+        BodyFeeling.Passed => null,
+        BodyFeeling.ComfortablyFull => "Noticed. Thanks.",
+        _ when quiet is not null => quiet,
+        BodyFeeling.NotSure => "Not sure is fine. If it's been a while since you ate, eating is a good answer.",
+        _ => "Noticed. Thanks."
+    };
 }
 
 public static class NightText

@@ -26,7 +26,7 @@ public static class ContextSignals
                     [new(Hours.Range(wake + 7, wake + 8), 0.12, Trigger.Sleep)]));
                 break;
             case SleepQuality.Good:
-                f.Add(new("Slept well: cravings may be quieter today", 0.92, []));
+                f.Add(new("Rested: cravings may be quieter today", 0.92, []));
                 break;
         }
 

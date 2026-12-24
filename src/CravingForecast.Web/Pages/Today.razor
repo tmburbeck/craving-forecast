@@ -18,10 +18,7 @@
                 <div class="sky-top">
                     <span>@f.Date.ToDateTime(TimeOnly.MinValue).ToString("dddd")</span>
                     @if (_look is not null) { <button class="back-now" @onclick="() => _look = null">Back to now</button> }
-                    else if (f.Sleep is { } sleep)
-                    {
-                        <span class="sleep">@(sleep switch { SleepQuality.Good => "Slept well", SleepQuality.Ok => "Slept okay", _ => "Slept poorly" })</span>
-                    }
+                    else { <SleepDot Sleep="f.Sleep" /> }
                 </div>
                 <h1 class="hero">@headline</h1>
                 <p class="detail">@detail</p>
@@ -56,6 +53,10 @@
                         </GrowIn>
                     }
 
+                    else if (State.ComfortGiven is null && State.Asks?.Fullness is { } meal)
+                    {
+                        <GrowIn Vine="true"><FullnessAsk Moment="meal" /></GrowIn>
+                    }
                     else if (State.Asks?.Night is { } night)
                     {
                         <GrowIn Vine="true">
@@ -91,6 +92,8 @@
                         </section>
                     </GrowIn>
 
+                    <TipCard />
+
                     @if (State.Asks?.Glp is { } mode)
                     {
                         <section class="card soft stack" style="--gap:6px" aria-labelledby="glp-title">
@@ -112,9 +115,10 @@
                                     <p class="body">One tap helps today's forecast.</p>
                                 </div>
                                 <div class="wrap">
-                                    <button class="pill" disabled="@_busy" @onclick="() => Run(() => State.SetSleepAsync(SleepQuality.Good))">Well</button>
-                                    <button class="pill" disabled="@_busy" @onclick="() => Run(() => State.SetSleepAsync(SleepQuality.Ok))">Okay</button>
-                                    <button class="pill" disabled="@_busy" @onclick="() => Run(() => State.SetSleepAsync(SleepQuality.Poor))">Poorly</button>
+                                    @foreach (var answer in SleepText.Answers)
+                                    {
+                                        <button class="pill" disabled="@_busy" @onclick="() => Run(() => State.SetSleepAsync(answer))">@SleepText.Of(answer)</button>
+                                    }
                                 </div>
                             </section>
                         </GrowIn>
@@ -150,6 +154,7 @@
                         </GrowIn>
                     }
 
+                    @if (State.Asks is { Fullness: null }) { <FullnessAsk /> }
                     <GlpOffer />
                     <NotificationsCard />
                 </div>
@@ -161,7 +166,7 @@
 }
 
 @code {
-    private bool Asking => State.Asks is { FollowUp: not null } or { Night: not null } or { Glp: { AskComfort: true } or { AskChange: true } };
+    private bool Asking => State.Asks is { FollowUp: not null } or { Fullness: not null } or { Night: not null } or { Glp: { AskComfort: true } or { AskChange: true } };
 
     private static string TodaysIdea(GlpStage stage)
     {
