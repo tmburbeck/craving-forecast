@@ -86,10 +86,9 @@ public sealed class Api(HttpClient http)
 
     public Task<OnboardingResponse> CreateProfileAsync(OnboardingRequest r) => SendAsync<OnboardingResponse>(HttpMethod.Post, "api/me/profile", r);
     public Task<ForecastDto> GetForecastAsync() => GetAsync<ForecastDto>("api/me/forecast");
-    public Task<List<ZoneDto>> GetPendingFeedbackAsync() => GetAsync<List<ZoneDto>>("api/me/feedback/pending");
     public Task<ForecastDto> PutContextAsync(DateOnly date, ContextRequest r) => SendAsync<ForecastDto>(HttpMethod.Put, $"api/me/context/{date:yyyy-MM-dd}", r);
     public Task<ForecastDto> CheckInAsync(CheckInRequest r) => SendAsync<ForecastDto>(HttpMethod.Post, "api/me/checkins", r);
-    public Task<ForecastDto> SendFeedbackAsync(FeedbackRequest r) => SendAsync<ForecastDto>(HttpMethod.Post, "api/me/feedback", r);
+    public Task<ForecastDto> CheckoutAsync(CheckoutRequest r) => SendAsync<ForecastDto>(HttpMethod.Post, "api/me/checkout", r);
 
     // ---------- Answers kept only with permission ----------
 
@@ -107,7 +106,6 @@ public sealed class Api(HttpClient http)
     public Task<AsksDto> SaveFollowUpAsync(Guid loop, FollowUpAnswer answer) => SendAsync<AsksDto>(HttpMethod.Post, $"api/me/loops/{loop}/follow-up", new FollowUpRequest(answer));
 
     public Task<AsksDto> SaveFullnessAsync(FullnessRequest r) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/fullness", r);
-    public Task<AsksDto> SaveNightAsync(NightRequest r) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/night", r);
 
     // ---------- GLP-1 mode ----------
 

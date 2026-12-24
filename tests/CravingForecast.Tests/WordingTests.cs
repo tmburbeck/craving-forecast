@@ -30,13 +30,6 @@ public class WordingTests
         from n in NudgePlanner.Plan(p, new Forecast(Day, 5, "Learning", 0.3, 0.2, [], [], [], [], [zone]), quiet)
         select n;
 
-    private static IEnumerable<ZonePrompt> EveryPrompt()
-    {
-        var p = Profile(CravingType.Both, NudgeStyle.Mix);
-        var f = new Forecast(Day, 5, "Learning", 0.3, 0.2, [], [], [], [], [new DangerZone(15, 16, Trigger.Slump, 0.7, [15, 16])]);
-        return [.. MidZoneCheckIns.Plan(p, f), .. MidZoneCheckIns.Plan(p, f, quietHunger: true), .. FeedbackReminders.Plan(p, f)];
-    }
-
     [Fact]
     public void Patterns_name_a_time_of_day_never_the_person()
     {
@@ -51,10 +44,6 @@ public class WordingTests
         var zone = new ZoneDto(15, 16, "3–5 PM", Trigger.Slump, 0.7);
         var o = OutlookBuilder.For(new ForecastDto(Day, 5, "Learning", 0.3, 0.2, [], [], [], [zone], [], null), Day.ToDateTime(new TimeOnly(15, 0)));
         Assert.Contains("If you're hungry, eat.", o.Detail);
-
-        var p = Profile(CravingType.Both, NudgeStyle.Mix);
-        var f = new Forecast(Day, 5, "Learning", 0.3, 0.2, [], [], [], [], [new DangerZone(15, 16, Trigger.Slump, 0.7, [15, 16])]);
-        Assert.Contains("If you're hungry, eat.", Assert.Single(MidZoneCheckIns.Plan(p, f)).Body);
     }
 
     [Theory]
@@ -142,7 +131,8 @@ public class WordingTests
             .. factors,
             .. ArchetypeCatalog.All.SelectMany(a => a.Windows(Profile(CravingType.Both, NudgeStyle.Mix)).Select(w => w.Name).Append(a.Name).Append(a.Description)),
             .. new[] { 1, 5, 10, 20 }.Select(PersonalizationSchedule.Phase),
-            .. EveryPrompt().SelectMany(p => new[] { p.Title, p.Body }),
+            CheckoutText.Question, CheckoutText.Lead, CheckoutText.None, CheckoutText.Done, CheckoutText.Skip, CheckoutText.PushTitle, CheckoutText.PushBody,
+            .. Enum.GetValues<DayPart>().Select(CheckoutText.Of),
             LoopText.AskTitle, LoopText.AskBody, LoopText.AskSmall, LoopText.AskAgain,
             SleepText.Why, SleepText.Kind, .. SleepText.Answers.Select(SleepText.Of),
             FullnessText.Question, FullnessText.Offer, .. Enum.GetValues<MealMoment>().Select(FullnessText.Lead),

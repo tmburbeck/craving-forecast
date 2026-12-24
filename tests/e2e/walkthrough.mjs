@@ -419,44 +419,38 @@ try {
     saved.pop();
   });
 
-  await step('in the evening, one light question that can be skipped', async () => {
-    const night = today, asks = day => ({ json: { keepAnswers: true, followUp: null, night: day } });
-    for (const [reply, thanks, sent] of [["Didn't notice", "That's okay. Thanks.", 'DidntNotice'], ['Skip', null, 'Passed']]) {
-      await page.route('**/api/me/asks', r => r.fulfill(asks(night)));
-      await page.route('**/api/me/night', r => r.fulfill(asks(null)));
+  await step('the evening checkout: when cravings showed up, then how the body feels, and either can be skipped', async () => {
+    const parts = ['Morning', 'Afternoon', 'Evening'], asks = checkout => ({ json: { keepAnswers: true, followUp: null, checkout } });
+    const forecast = await (await page.request.get(`${base}/api/me/forecast`)).json();
+    const cravings = page.getByRole('heading', { name: 'When did cravings show up today?' });
+    const body = page.getByRole('heading', { name: 'How does your body feel right now?' });
+    let sent, felt;
+    // The server's clock can't be moved from here, so stand in for it; CheckoutTests covers the server's side.
+    await page.route('**/api/me/asks', r => r.fulfill(asks({ date: today, parts })));
+    await page.route('**/api/me/checkout', r => { sent = r.request().postDataJSON(); return r.fulfill({ json: forecast }); });
+    await page.route('**/api/me/fullness', r => { felt = r.request().postDataJSON(); return r.fulfill(asks(null)); });
+    for (const [picks, end, reply, feeling] of [[['Afternoon', 'Evening'], 'Done', 'Too full', 'TooFull'], [[], 'Hardly any', 'Skip', 'Passed'], [[], 'Not tonight', null, null]]) {
+      sent = felt = undefined;
       await page.goto(`${base}/today`);
-      const question = page.getByRole('heading', { name: 'Did you check in with your hunger today?' });
-      await question.waitFor();
+      await cravings.waitFor();
+      if (await page.getByText('Was this accurate?').count()) throw new Error('it still asks after a window');
+      for (const part of picks) await answer(part).click();
       await settled(page);
-      if (thanks) await page.screenshot({ path: `${out}/night-phone.png` });
-      await answer(reply).click();
-      await question.waitFor({ state: 'detached' });
-      if (thanks) await page.getByText(thanks, { exact: true }).waitFor();
-      const last = kept.at(-1);
-      if (last.to !== 'night' || last.date !== night || last.answer !== sent) throw new Error(`sent ${JSON.stringify(last)}`);
-      await page.unroute('**/api/me/asks');
-      await page.unroute('**/api/me/night');
-    }
-  });
-
-  await step('around a meal, now and then, Salus asks how the body feels', async () => {
-    const asks = fullness => ({ json: { keepAnswers: true, followUp: null, night: null, fullness } });
-    for (const [moment, lead, reply, sent] of [['After', 'You were hungry a little while ago.', "Too full", 'TooFull'], ['Before', 'A meal may be coming up.', 'Skip', 'Passed']]) {
-      let body;
-      await page.route('**/api/me/asks', r => r.fulfill(asks(moment)));
-      await page.route('**/api/me/fullness', r => { body = r.request().postDataJSON(); return r.fulfill(asks(null)); });
-      await page.goto(`${base}/today`);
-      await page.getByText(lead).waitFor();
-      if (await page.getByRole('button', { name: 'Take a moment' }).count()) throw new Error('the question is on the screen twice');
+      if (picks.length) await page.screenshot({ path: `${out}/checkout-phone.png` });
+      await answer(end).click();
+      await cravings.waitFor({ state: 'detached' });
+      if (sent.date !== today || sent.passed !== (end === 'Not tonight') || (sent.parts ?? []).join() !== picks.join()) throw new Error(`sent ${JSON.stringify(sent)}`);
+      if (!reply) { if (await body.count()) throw new Error('a skipped checkout went on asking'); continue; }
+      await body.waitFor();
+      if (await answer('Take a moment').count()) throw new Error('the question is on the screen twice');
       await settled(page);
-      if (moment === 'After') await page.screenshot({ path: `${out}/fullness-asked-phone.png` });
+      if (picks.length) await page.screenshot({ path: `${out}/checkout-body-phone.png` });
       await answer(reply).click();
-      await page.getByText(lead).waitFor({ state: 'detached' });
+      await body.waitFor({ state: 'detached' });
       if (reply === 'Too full') await page.getByText("There's nothing to make up for.").waitFor();
-      if (body.moment !== moment || body.feeling !== sent) throw new Error(`sent ${JSON.stringify(body)}`);
-      await page.unroute('**/api/me/asks');
-      await page.unroute('**/api/me/fullness');
+      if (felt.moment !== 'EndOfDay' || felt.feeling !== feeling) throw new Error(`sent ${JSON.stringify(felt)}`);
     }
+    for (const path of ['asks', 'checkout', 'fullness']) await page.unroute(`**/api/me/${path}`);
   });
 
   await step('someone who said yes to the shorter list is asked again', async () => {
@@ -584,8 +578,7 @@ try {
     if (await page.getByRole('heading', { name: 'Taking a GLP-1 medicine?' }).count()) throw new Error('it was offered again after "No thanks"');
   });
 
-  await step('a mid-zone notification opens the check-in straight away', async () => {
-    // Tapping a "Halfway through" notification opens /checkin on a fresh load of the app.
+  await step('a link straight to the check-in works on a fresh load', async () => {
     await page.goto(`${base}/checkin`);
     await answer('No').click();
     await page.waitForURL('**/checkin/pull');
