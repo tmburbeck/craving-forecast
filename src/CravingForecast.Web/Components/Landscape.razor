@@ -31,19 +31,7 @@
 
     @foreach (var p in Plants)
     {
-        var open = Opened(p.X);
-        <svg class="plant @(p.Roomy ? "roomy" : "")" style="left:@Percent(p.X);top:@Percent((Ground(p.X) + 9) / 300);--green:var(--plant-@(p.Shade))" aria-hidden="true">
-            <g class="size"><g class="grow" style="transform:scale(@N(.3 + .7 * open))"><g class="sprout" style="animation-delay:@N(p.X * .9)s,@N(1 + p.X)s">
-                @if (p.Stem.Length > 0) { <path class="stem" d="@p.Stem" /> }
-                <path class="leaves" d="@p.Leaves" />
-                <path class="lit" d="@p.Lit" />
-                @if (p.Head.Length > 0)
-                {
-                    <path class="head @(open < .55 ? "closed" : "")" d="@p.Head" />
-                    <circle class="heart @(open < .55 ? "closed" : "")" cy="@N(-p.Height)" r="4.5" />
-                }
-            </g></g></g>
-        </svg>
+        <PlantArt Plant="p" Open="Opened(p.X)" Place="@($"left:{Percent(p.X)};top:{Percent((Ground(p.X) + 9) / 300)}")" />
     }
 
     <svg class="layer" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">

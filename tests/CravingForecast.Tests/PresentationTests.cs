@@ -142,4 +142,25 @@ public class PresentationTests
         var late = f with { Hours = f.Hours.Select(h => h.Hour == 1 ? h with { Risk = 0.5 } : h).ToList() };
         Assert.Equal(26, new DayCurve(late).LastHour);
     }
+
+    [Theory]
+    [InlineData(1, "Barely there")]
+    [InlineData(4, "Just noticeable")]
+    [InlineData(5, "A steady pull")]
+    [InlineData(8, "Strong")]
+    [InlineData(10, "Hard to ignore")]
+    public void A_craving_is_described_in_words_not_numbers(int level, string words)
+    {
+        Assert.Equal(words, CheckInScale.Word(level));
+        Assert.False(CheckInScale.ShowNumbers);
+    }
+
+    [Fact]
+    public void Each_pair_of_levels_shares_one_word_so_nobody_has_to_pick_between_two_numbers()
+    {
+        var words = Enumerable.Range(1, 10).Select(CheckInScale.Word).ToList();
+        Assert.Equal(5, words.Distinct().Count());
+        for (var level = 1; level < 10; level += 2) Assert.Equal(CheckInScale.Word(level), CheckInScale.Word(level + 1));
+        Assert.All(words, w => Assert.DoesNotMatch(@"\d", w));
+    }
 }

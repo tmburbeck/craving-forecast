@@ -1,0 +1,27 @@
+@* One plant, drawn by Landscape.Draw and placed by whoever uses it. Its flower opens past the halfway point. *@
+@using System.Globalization
+
+<svg class="plant @(Plant.Roomy ? "roomy" : "")" style="@Place;--green:var(--plant-@(Plant.Shade))" aria-hidden="true">
+    <g class="size"><g class="grow" style="transform:scale(@N(.3 + .7 * Open))"><g class="sprout" style="animation-delay:@N(Plant.X * .9)s,@N(1 + Plant.X)s">
+        @if (Plant.Stem.Length > 0) { <path class="stem" d="@Plant.Stem" /> }
+        <path class="leaves" d="@Plant.Leaves" />
+        <path class="lit" d="@Plant.Lit" />
+        @if (Plant.Head.Length > 0)
+        {
+            <path class="head @(Open < .55 ? "closed" : "")" d="@Plant.Head" />
+            <circle class="heart @(Open < .55 ? "closed" : "")" cy="@N(-Plant.Height)" r="4.5" />
+        }
+    </g></g></g>
+</svg>
+
+@code {
+    [Parameter, EditorRequired] public Landscape.Plant Plant { get; set; } = default!;
+
+    /// <summary>0 is just sprouting, 1 is fully grown.</summary>
+    [Parameter] public double Open { get; set; } = 1;
+
+    /// <summary>Where its root goes, as left and top styles.</summary>
+    [Parameter] public string Place { get; set; } = "";
+
+    private static string N(double n) => n.ToString("0.###", CultureInfo.InvariantCulture);
+}

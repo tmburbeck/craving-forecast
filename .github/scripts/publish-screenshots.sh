@@ -57,7 +57,7 @@ Taken by the web walk-through for ${shown::7}: sign-up, quiz, check-in and sign-
 
 <details><summary>Welcome, sign-up, quiz and check-in</summary>
 
-$(img welcome-phone 200 'Welcome') $(img signup-phone 200 'Create account') $(img quiz-phone 200 'Quiz') $(img checkin-phone 200 'Check in')
+$(img welcome-phone 200 'Welcome') $(img signup-phone 200 'Create account') $(img quiz-phone 200 'Quiz') $(img checkin-hunger-phone 200 'Check in: hungry?') $(img checkin-phone 200 'Check in: the flower') $(img wave-phone 200 'The wave') $(img clouds-phone 200 'The choice')
 
 </details>"
 

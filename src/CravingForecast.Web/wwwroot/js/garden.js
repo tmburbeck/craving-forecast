@@ -1,5 +1,6 @@
-// The living parts of Salus that need measuring or a finger: vines around cards, dragging along the day, and the page turn.
-// None of it is needed to use the app. With reduced motion, vines and page turns never start.
+// The living parts of Salus that need measuring or a finger: vines around cards, dragging along the day,
+// the opening flower, answers that blow away, and the page turn.
+// With reduced motion, vines and page turns never start, and the flower opens without swaying.
 (() => {
   const svgNs = 'http://www.w3.org/2000/svg';
   const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -82,11 +83,11 @@
     connectedCallback() { if (!still.matches) requestAnimationFrame(() => { if (this.isConnected && !this.closest('.turn-stage')) growVine(this); }); }
   });
 
-  // ---------- Dragging along the day ----------
+  // ---------- Dragging along the day, or a flower open ----------
 
-  // A phone's own slider only moves when its small handle is touched. This lets a finger start anywhere on the hills,
+  // A phone's own slider only moves when its small handle is touched. This lets a finger start anywhere on the picture,
   // while a vertical swipe still scrolls the page.
-  customElements.define('day-drag', class extends HTMLElement {
+  class DragArea extends HTMLElement {
     connectedCallback() {
       if (this.ready) return;
       this.ready = true;
@@ -106,11 +107,106 @@
       input.value = String(+input.min + share * (input.max - input.min)); // the browser snaps it to the slider's steps
       if (input.value !== before) input.dispatchEvent(new Event('input', { bubbles: true }));
     }
+  }
+  customElements.define('day-drag', class extends DragArea { });
+  customElements.define('flower-drag', class extends DragArea { });
+
+  // ---------- The opening flower ----------
+
+  const point = (length, degrees, cy) => {
+    const a = degrees * Math.PI / 180;
+    return `${round(Math.cos(a) * length)} ${round(cy + Math.sin(a) * length)}`;
+  };
+
+  function petal(length, width, degrees, cy) {
+    const a = degrees * Math.PI / 180, cos = Math.cos(a), sin = Math.sin(a);
+    const at = (x, y) => `${round(x * cos - y * sin)} ${round(cy + x * sin + y * cos)}`;
+    return `M${at(0, 0)}C${at(length * 0.3, -width * 1.25)} ${at(length * 0.85, -width * 1.2)} ${at(length, 0)}C${at(length * 0.85, width * 1.2)} ${at(length * 0.3, width * 1.25)} ${at(0, 0)}Z`;
+  }
+
+  /** A bud at level 0 that is fully open at 10. It springs to each new level, sways a little, then holds still. */
+  customElements.define('craving-flower', class extends HTMLElement {
+    static observedAttributes = ['level'];
+    get level() { return Number(this.getAttribute('level')) || 0; }
+
+    connectedCallback() {
+      if (this.firstChild) return; // the page turn's copy already has its drawing
+      const svg = document.createElementNS(svgNs, 'svg');
+      svg.setAttribute('viewBox', '-171 -165 342 290');
+      const gradient = add(add(svg, 'defs', {}), 'radialGradient', { id: 'petal', gradientUnits: 'userSpaceOnUse', cx: 0, cy: -38, r: 122 });
+      for (const [offset, color] of [[0.08, 'deep'], [0.55, 'color'], [1, 'tip']]) add(gradient, 'stop', { offset, class: color });
+      add(svg, 'path', { class: 'stem', pathLength: 1, d: 'M4 122C-6 70 8 30 0 -38' });
+      add(svg, 'path', { class: 'leaf-1', d: 'M2 84C-14 48 -44 42 -66 52C-50 80 -24 92 2 84Z' });
+      add(svg, 'path', { class: 'leaf-2', d: 'M2 72C14 42 40 36 60 44C48 70 26 80 2 72Z' });
+      add(svg, 'path', { class: 'ribs', d: 'M2 84C-20 72 -44 60 -62 54M-14 74L-20 60M-28 67L-36 55M-16 73L-30 74M-32 65L-46 64M2 72C20 62 40 52 56 46M18 63L22 51M32 56L40 46M20 62L34 62' });
+      this.back = add(svg, 'path', { class: 'back' });
+      this.front = add(svg, 'path', { class: 'front', fill: 'url(#petal)' });
+      this.veins = add(svg, 'path', { class: 'veins' });
+      this.heart = add(svg, 'circle', { class: 'heart', cy: -38 });
+      this.pollen = add(svg, 'path', { class: 'pollen' });
+      this.append(svg);
+      this.size = this.level;
+      this.speed = 0;
+      this.draw(0);
+    }
+    disconnectedCallback() { cancelAnimationFrame(this.frame); this.frame = 0; }
+
+    attributeChangedCallback() {
+      if (!this.front) return;
+      if (still.matches) { this.size = this.level; this.draw(0); return; }
+      this.until = performance.now() + 3000;
+      if (this.frame) return;
+      let last = performance.now();
+      const start = last;
+      const tick = now => {
+        const dt = Math.min(0.04, Math.max(0, now - last) / 1000);
+        last = now;
+        this.speed += ((this.level - this.size) * 90 - this.speed * 11) * dt;
+        this.size += this.speed * dt;
+        const left = Math.max(0, this.until - now);
+        if (!left) { this.size = this.level; this.speed = 0; }
+        this.draw(2 * Math.sin((now - start) / 700) * Math.min(1, left / 1500));
+        this.frame = left ? requestAnimationFrame(tick) : 0;
+      };
+      this.frame = requestAnimationFrame(tick);
+    }
+
+    draw(sway) {
+      const full = Math.min(1.04, Math.max(0, this.size / 10)), open = Math.min(1, 0.06 + full * 1.1), cy = -38;
+      const spread = 9 + 36 * open; // eight petals: folded together as a bud, evenly round the center when open
+      const angle = (i, off) => -90 + (i - 3.5) * spread + off * open + sway;
+      const ring = (off, length, width) => Array.from({ length: 8 }, (_, i) => petal(length, width, angle(i, off), cy)).join('');
+      const long = 52 + full * 68;
+      this.back.setAttribute('d', ring(22.5, 48 + full * 62, 12 + full * 13));
+      this.front.setAttribute('d', ring(0, long, 13 + full * 15));
+      this.veins.setAttribute('d', Array.from({ length: 8 }, (_, i) => [-7, 0, 7].map(k =>
+        `M${point(long * 0.2, angle(i, 0), cy)}Q${point(long * 0.5, angle(i, 0) + k, cy)} ${point(long * (k ? 0.74 : 0.86), angle(i, 0) + k * 0.55, cy)}`).join('')).join(''));
+      this.heart.setAttribute('r', round(full * 21));
+      let pollen = '';
+      if (full > 0.25) [[14, 1.02, 2.3], [9, 0.62, 1.9], [4, 0.26, 1.7]].forEach(([count, out, dot], ringNumber) => {
+        const r = round(dot * (0.4 + full * 0.6));
+        for (let i = 0; i < count; i++) pollen += `M${point(full * 21 * out, i / count * 360 + ringNumber * 57, cy)}m-${r} 0a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
+      });
+      this.pollen.setAttribute('d', pollen);
+      this.style.setProperty('--open', Math.min(1, full).toFixed(3));
+    }
   });
+
+  // ---------- Answers that blow away ----------
+
+  /** Sends every answer off on the same breeze, the picked one last, and resolves once they're gone. */
+  function blowAway(host, picked) {
+    if (!host || still.matches) return Promise.resolve();
+    host.querySelectorAll('.choice')[picked]?.classList.add('picked');
+    host.classList.add('blown');
+    const gone = [...host.querySelectorAll('.choice')].flatMap(c => c.getAnimations()).map(a => a.finished.catch(() => { }));
+    // A hidden tab can hold animations still, so never wait longer than the breeze takes.
+    return Promise.race([Promise.all(gone), new Promise(done => setTimeout(done, 900))]).then(() => { });
+  }
 
   // ---------- Page turn ----------
 
-  const order = ['today', 'insights', 'checkin'];
+  const order = ['today', 'insights', 'checkin', 'checkin/unsure', 'checkin/eat', 'checkin/pull', 'checkin/wave', 'checkin/done'];
   const placeOf = url => order.indexOf(new URL(url, document.baseURI).pathname.replace(/^\/|\/$/g, ''));
 
   /** Called just before the app moves to another screen: keeps a picture of the old one and pulls the new one in over it. */
@@ -160,5 +256,5 @@
       .then(() => { svg.remove(); old.remove(); });
   }
 
-  window.salusGarden = { turnPage };
+  window.salusGarden = { turnPage, blowAway };
 })();

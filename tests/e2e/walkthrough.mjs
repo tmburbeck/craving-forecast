@@ -168,17 +168,119 @@ try {
     if (await headline.innerText() !== now) throw new Error('"Back to now" did not go back to now');
   });
 
-  await step('check in', async () => {
+  /** Every check-in the page saves, as the server receives it. */
+  const saved = [];
+  page.on('request', r => { if (r.method() === 'POST' && r.url().endsWith('/api/me/checkins')) saved.push(r.postDataJSON()); });
+  const answer = name => page.getByRole('main').getByRole('button', { name, exact: true });
+  const title = name => page.getByRole('main').getByRole('heading', { name, level: 1 }).waitFor();
+
+  await step('check in: "Yes, hungry" leads to eating and nowhere else', async () => {
     await page.getByRole('link', { name: 'Check in' }).first().click();
     await page.waitForURL('**/checkin');
-    await page.getByRole('main').getByText(hungerNote).waitFor();
-    await page.getByRole('link', { name: 'Find support' }).waitFor();
-    await page.getByRole('button', { name: 'Level 7' }).click();
-    await page.getByRole('button', { name: 'Stressed after work' }).click();
-    await page.screenshot({ path: `${out}/checkin-phone.png` });
-    await page.getByRole('button', { name: 'Log it' }).click();
+    await title('Are you physically hungry?');
+    await page.getByRole('main').getByRole('link', { name: 'Find support' }).waitFor();
+    await settled(page);
+    await page.screenshot({ path: `${out}/checkin-hunger-phone.png` });
+    await answer('Yes').click();
+    await page.waitForURL('**/checkin/eat');
+    await title('Then eat.');
+    await settled(page);
+    await page.screenshot({ path: `${out}/checkin-eat-phone.png` });
+    const ways = await page.locator('main a, main button').evaluateAll(all => all.map(e => e.getAttribute('href') ?? e.textContent));
+    if (ways.join() !== 'today') throw new Error(`"Then eat" also offers: ${ways}`);
+    await page.getByRole('link', { name: "I'll go eat" }).click();
     await page.waitForURL('**/today');
-    await page.getByText('Logged. Your forecast just updated.').waitFor();
+    if (saved.length) throw new Error('the hunger answer was saved');
+  });
+
+  await step('check in: "Not sure", then the flower saves the right level in words, once', async () => {
+    await page.goto(`${base}/checkin`);
+    await answer('Not sure').click();
+    await page.waitForURL('**/checkin/unsure');
+    await title('Not sure is fine.');
+    await page.getByRole('link', { name: 'I ate recently, keep going' }).click();
+    await page.waitForURL('**/checkin/pull');
+    await title("What's the pull like?");
+    await page.getByRole('main').getByText(hungerNote).waitFor();
+    const slider = page.getByRole('slider', { name: 'Strength of the craving' }), note = answer('Just note it');
+    if (!await note.isDisabled()) throw new Error('an answer nobody gave could be saved');
+    await slider.focus();
+    const words = [];
+    for (let level = 1; level <= 10; level++) {
+      await page.keyboard.press('ArrowRight');
+      await page.waitForFunction(n => document.querySelector('craving-flower').getAttribute('level') === String(n), level);
+      words.push(await slider.getAttribute('aria-valuetext'));
+    }
+    if (words.join() !== ['Barely there', 'Just noticeable', 'A steady pull', 'Strong', 'Hard to ignore'].flatMap(w => [w, w]).join()) throw new Error(`the flower says ${words}`);
+    // Dragging anywhere across the flower works too: 70% of the way along is level 7.
+    await settled(page);
+    const flower = await page.locator('flower-drag').boundingBox();
+    await page.mouse.move(flower.x + 10, flower.y + 80);
+    await page.mouse.down();
+    await page.mouse.move(flower.x + flower.width * 0.7, flower.y + 80, { steps: 6 });
+    await page.mouse.up();
+    await page.locator('craving-flower[level="7"]').waitFor();
+    await answer('Stressed after work').click();
+    if (/\d/.test(await page.locator('main').innerText())) throw new Error('the check-in shows a number');
+    await settled(page);
+    await page.screenshot({ path: `${out}/checkin-phone.png` });
+    await note.dblclick();
+    await page.waitForURL('**/checkin/done');
+    await title('Noticed.');
+    if (saved.length !== 1 || saved[0].level !== 7 || saved[0].context.join() !== 'Stress') throw new Error(`saved ${JSON.stringify(saved)}`);
+    await settled(page);
+    await page.screenshot({ path: `${out}/checkin-done-phone.png` });
+    await page.getByRole('link', { name: 'Back to my day' }).click();
+    await page.waitForURL('**/today');
+  });
+
+  await step('ride the wave: Pause stops all of it, every cloud leads to the same place', async () => {
+    const moving = () => page.evaluate(() => document.getAnimations().filter(a => a.playState === 'running' && a.effect.target.closest('.wave')).length);
+    for (const choice of ['Eat it and enjoy it', 'Wait a little', 'Not this time']) {
+      await page.goto(`${base}/checkin/pull`);
+      await answer('Ride the wave').click();
+      await page.waitForURL('**/checkin/wave');
+      await introGone(page);
+      if (!await moving()) throw new Error('the wave is not moving');
+      if (choice === 'Eat it and enjoy it') { await page.waitForTimeout(1300); await page.screenshot({ path: `${out}/wave-phone.png` }); }
+      await answer('Pause').click();
+      if (await moving()) throw new Error('something still moves while paused');
+      await answer('Resume').click();
+      await answer("When you're ready").click();
+      await title('Picture eating it');
+      await page.getByRole('main').getByRole('link', { name: 'Leave' }).waitFor();
+      await answer("When you're ready").click();
+      await title('What would you like?');
+      if (!await page.evaluate(() => document.activeElement?.tagName === 'H1')) throw new Error('focus did not follow the new question');
+      const sizes = await page.locator('.choice').evaluateAll(all => all.map(e => { const s = getComputedStyle(e); return [e.offsetWidth, e.offsetHeight, s.backgroundColor, s.color, s.fontSize].join(' '); }));
+      if (new Set(sizes).size !== 1) throw new Error(`the choices look different: ${sizes}`);
+      if (choice === 'Eat it and enjoy it') { await page.waitForTimeout(1300); await page.screenshot({ path: `${out}/clouds-phone.png` }); }
+      await answer(choice).dblclick();
+      await page.waitForURL('**/checkin/done');
+      await title('Noticed.');
+    }
+    await page.goto(`${base}/checkin/wave`);
+    await page.getByRole('main').getByRole('link', { name: 'Leave' }).click();
+    await page.waitForURL('**/today');
+    if (saved.length !== 1) throw new Error('the wave saved something nobody was told about');
+  });
+
+  await step('a check-in that cannot be saved says so, and the wave is still there', async () => {
+    const before = errors.length;
+    await page.goto(`${base}/checkin/pull`);
+    await page.route('**/api/me/checkins', r => r.abort());
+    await page.getByRole('slider', { name: 'Strength of the craving' }).fill('5');
+    await answer('Just note it').click();
+    await page.getByRole('alert').waitFor();
+    const box = await page.getByRole('alert').boundingBox();
+    if (box.y + box.height > sizes.phone.height) throw new Error('the message is off the screen');
+    await answer('Ride the wave').click();
+    await page.waitForURL('**/checkin/wave');
+    await page.unroute('**/api/me/checkins');
+    errors.splice(before); // the browser logs the request this step blocked on purpose
+    saved.pop();
+    await page.getByRole('main').getByRole('link', { name: 'Leave' }).click();
+    await page.waitForURL('**/today');
   });
 
   await step('"Eating feels harder lately" opens support and changes nothing', async () => {
@@ -195,10 +297,14 @@ try {
   await step('a mid-zone notification opens the check-in straight away', async () => {
     // Tapping a "Halfway through" notification opens /checkin on a fresh load of the app.
     await page.goto(`${base}/checkin`);
-    await page.getByRole('button', { name: 'Level 4' }).click();
-    await page.getByRole('button', { name: 'Log it' }).click();
+    await answer('No').click();
+    await page.waitForURL('**/checkin/pull');
+    await page.getByRole('slider', { name: 'Strength of the craving' }).fill('4');
+    await answer('Just note it').click();
+    await page.waitForURL('**/checkin/done');
+    if (saved.at(-1).level !== 4) throw new Error(`saved ${JSON.stringify(saved.at(-1))}`);
+    await page.getByRole('link', { name: 'Back to my day' }).click();
     await page.waitForURL('**/today');
-    await page.getByText('Logged. Your forecast just updated.').waitFor();
   });
 
   await step('notifications are offered, and the worker shows a pushed nudge', async () => {
@@ -259,6 +365,26 @@ try {
       await p.getByRole('heading', { name: 'How it learns you' }).waitFor();
       await settled(p);
       if (await p.locator('.turn-edge, .turn-stage > *').count()) throw new Error('the page turn left something behind');
+      if (reducedMotion === 'reduce') {
+        // The whole check-in still works with nothing moving by itself.
+        const still = async where => {
+          const moving = await p.evaluate(() => document.getAnimations().filter(a => a.playState === 'running' && a.effect.getComputedTiming().endTime > 1).map(a => a.animationName ?? a.transitionProperty));
+          if (moving.length) throw new Error(`${moving} moves on ${where}`);
+        };
+        await p.goto(`${base}/checkin`);
+        await p.getByRole('main').getByRole('button', { name: 'No', exact: true }).click();
+        await p.waitForURL('**/checkin/pull');
+        await p.getByRole('slider', { name: 'Strength of the craving' }).fill('6');
+        await introGone(p);
+        await still('the flower');
+        await p.getByRole('button', { name: 'Ride the wave' }).click();
+        await p.waitForURL('**/checkin/wave');
+        await p.getByText('Breathe slowly', { exact: true }).waitFor();
+        await still('the wave');
+        for (const next of ["When you're ready", "When you're ready", 'Wait a little']) await p.getByRole('button', { name: next }).click();
+        await p.waitForURL('**/checkin/done');
+        await still('the last screen');
+      }
       await c.close();
     }
   });

@@ -1,0 +1,29 @@
+@page "/checkin/eat"
+@page "/checkin/unsure"
+@layout AppLayout
+@inject NavigationManager Nav
+
+<PageTitle>Check in · Salus</PageTitle>
+<div class="step olive">
+    <div class="step-body">
+        <div class="step-art"><Icon Name="sprout" Size="92" Stroke="1.2" /></div>
+        @if (Unsure)
+        {
+            <h1 class="heading">Not sure is fine.</h1>
+            <p class="lead">If it's been a while since you ate, eating is a good answer.</p>
+        }
+        else
+        {
+            <h1 class="heading">Then eat.</h1>
+            <p class="lead">Salus won't ask you to resist physical hunger. Have whatever sounds good.</p>
+        }
+        <div class="step-end">
+            <a class="btn btn-primary light" href="today">I'll go eat</a>
+            @if (Unsure) { <a class="btn btn-primary deep" href="checkin/pull">I ate recently, keep going</a> }
+        </div>
+    </div>
+</div>
+
+@code {
+    private bool Unsure => Nav.Uri.Contains("/checkin/unsure", StringComparison.OrdinalIgnoreCase);
+}

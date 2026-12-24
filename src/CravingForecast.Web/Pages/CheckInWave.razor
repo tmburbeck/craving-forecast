@@ -1,0 +1,88 @@
+@page "/checkin/wave"
+@layout AppLayout
+@inject NavigationManager Nav
+
+@* A few slow breaths, then a choice. All of the movement is CSS, so Pause stops every part of it at once. The choice isn't saved. *@
+<PageTitle>Ride the wave · Salus</PageTitle>
+<div class="step wave light-day @(_paused ? "paused" : "")">
+    <div class="sea" aria-hidden="true">
+        <div class="swell back"><svg><path class="water" d="@Back.Fill" />@Lines(Back)</svg></div>
+        <div class="reeds">
+            @foreach (var (left, plant) in Reeds) { <PlantArt Plant="plant" Place="@($"{left};bottom:0")" /> }
+        </div>
+        <div class="swell middle"><svg><path class="water" d="@Middle.Fill" />@Lines(Middle)</svg></div>
+        <div class="swell front"><svg><path class="water" d="@Front.Fill" />@Lines(Front)</svg></div>
+    </div>
+
+    <div class="step-body">
+        <div class="row between">
+            <a class="btn chip-btn" href="today">Leave</a>
+            <button class="btn chip-btn pause" @onclick="() => _paused = !_paused">@(_paused ? "Resume" : "Pause")</button>
+        </div>
+        @if (_part == 0)
+        {
+            <h1 class="heading" tabindex="-1" @ref="_heading">
+                <span class="visually-hidden">Breathe slowly, in and out</span>
+                <span class="breath" aria-hidden="true"><span class="in">Breathe in</span><span class="out">Breathe out</span><span class="slow">Breathe slowly</span></span>
+            </h1>
+            <p class="lead">Notice the craving. There's nothing to fix.</p>
+        }
+        else if (_part == 1)
+        {
+            <h1 class="heading" tabindex="-1" @ref="_heading">Picture eating it</h1>
+            <p class="lead">The first bite. The last one. How do you feel a little later?</p>
+        }
+        else
+        {
+            <h1 class="heading" tabindex="-1" @ref="_heading">What would you like?</h1>
+            <p class="lead">Every answer is a complete one. If you're hungry, eat.</p>
+            <Choices Label="What would you like?" Options="Answers" OnPick="@(_ => Nav.NavigateTo("checkin/done"))" />
+        }
+        @if (_part < 2)
+        {
+            <div class="step-end"><button class="btn btn-primary light" @onclick="Next">When you're ready</button></div>
+        }
+    </div>
+</div>
+
+@code {
+    private static readonly string[] Answers = ["Eat it and enjoy it", "Wait a little", "Not this time"];
+
+    // Each wave repeats exactly after its own length, so sliding it by that much loops without a seam (see .swell in garden.css).
+    private static readonly Swell Back = new(380, 20, 1.1, 5), Middle = new(460, 18, 2.6, 6), Front = new(550, 14, 4, 9);
+
+    private static readonly (string Left, Landscape.Plant Plant)[] Reeds =
+    [
+        ("left:7%", Landscape.Draw(.1, Landscape.Kind.Grass, 120, 1)), ("left:16%", Landscape.Draw(.25, Landscape.Kind.Grass, 84, 2)),
+        ("left:84%", Landscape.Draw(.4, Landscape.Kind.Grass, 96, 1)), ("left:93%", Landscape.Draw(.55, Landscape.Kind.Flower, 66, 2))
+    ];
+
+    private ElementReference _heading;
+    private int _part;
+    private bool _paused, _moved;
+
+    private void Next() { _part++; _moved = true; }
+
+    /// <summary>The words change in place, so move focus to the new heading, as a new page would.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_moved) return;
+        _moved = false;
+        await _heading.FocusAsync();
+    }
+
+    private static RenderFragment Lines(Swell s) => @<text>@for (var i = 0; i < s.Lines; i++) { <path class="line" d="@s.Crest" transform="translate(0 @(8 + i * 12))" opacity="@s.Fade(i)" /> }</text>;
+
+    /// <summary>One line of water, 3200 px long and repeating every <paramref name="length"/> px.</summary>
+    private sealed class Swell(double length, double tall, double from, int lines)
+    {
+        public int Lines => lines;
+        public string Crest { get; } = "M" + string.Join("L", Enumerable.Range(0, 321).Select(i => i * 10).Select(x =>
+        {
+            var turn = x / length * Math.Tau;
+            return FormattableString.Invariant($"{x} {40 + tall * Math.Sin(turn + from) + tall * .35 * Math.Sin(2 * turn + from * 1.6):0.#}");
+        }));
+        public string Fill => Crest + "V1400H0Z";
+        public string Fade(int i) => FormattableString.Invariant($"{.46 * (1 - (double)i / lines):0.##}");
+    }
+}

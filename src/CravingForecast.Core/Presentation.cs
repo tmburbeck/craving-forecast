@@ -226,10 +226,14 @@ public sealed class DayCurve
     }
 }
 
+/// <summary>How strong a craving is, in words. Each word covers two of the ten levels that are saved.</summary>
 public static class CheckInScale
 {
+    /// <summary>Set this to true to show the 1–10 number inside the web app's flower again. What gets saved is the same either way.</summary>
+    public static bool ShowNumbers => false;
+
     private static readonly string[] Words =
-        ["Pick a number", "Barely there", "Barely there", "Mild", "Mild", "Noticeable", "Noticeable", "Strong", "Strong", "Very strong", "Hard to ignore"];
+        ["Pick a number", "Barely there", "Barely there", "Just noticeable", "Just noticeable", "A steady pull", "A steady pull", "Strong", "Strong", "Hard to ignore", "Hard to ignore"];
 
     public static string Word(int level) => Words[Math.Clamp(level, 0, 10)];
 

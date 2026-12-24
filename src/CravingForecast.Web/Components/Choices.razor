@@ -1,0 +1,47 @@
+@* Answers that arrive one by one, as clouds or as leaves on a stem. Picking one sends them all off on the same breeze,
+   the picked one last, so no answer looks better than another. *@
+@inject IJSRuntime JS
+
+<div class="choices @(Leaves ? "leaves" : "clouds")" role="group" aria-label="@Label" @ref="_host">
+    @if (Leaves)
+    {
+        <svg class="stalk" aria-hidden="true"><g transform="translate(0 30)">
+            <path class="stem" pathLength="1" d="@Stalk" />
+            <path class="lit" pathLength="1" d="@Stalk" transform="translate(-1.6 0)" />
+            <g transform="translate(206 34) rotate(-62)"><path class="leaf-2" d="@Bud" /></g>
+            <g transform="translate(176 100) rotate(20)"><path class="leaf-1" d="@Bud" /></g>
+        </g></svg>
+    }
+    @for (var i = 0; i < Options.Count; i++)
+    {
+        var picked = i;
+        <button type="button" class="choice" style="--i:@i" @onclick="() => PickAsync(picked)"><span>@Options[i]</span></button>
+    }
+</div>
+
+@code {
+    private const string Stalk = "M160 1200C190 1000 130 760 160 560C150 480 190 420 172 372C150 320 186 290 172 254C158 220 180 190 172 168C160 120 186 80 206 34";
+    private const string Bud = "M0 0C8 -18 28 -18 42 0C28 16 8 14 0 0Z";
+
+    [Parameter, EditorRequired] public IReadOnlyList<string> Options { get; set; } = [];
+
+    /// <summary>The question these answer, for screen readers.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    [Parameter] public bool Leaves { get; set; }
+
+    /// <summary>Called once with the place of the picked answer, after they have all blown away.</summary>
+    [Parameter] public EventCallback<int> OnPick { get; set; }
+
+    private ElementReference _host;
+    private bool _picked;
+
+    private async Task PickAsync(int i)
+    {
+        if (_picked) return; // a double tap counts once
+        _picked = true;
+        try { await JS.InvokeVoidAsync("salusGarden.blowAway", _host, i); }
+        catch (JSException) { /* decoration only: the answer still counts */ }
+        await OnPick.InvokeAsync(i);
+    }
+}

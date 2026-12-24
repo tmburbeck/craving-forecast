@@ -75,9 +75,9 @@ public partial class Landscape
     private static readonly string FrontHill = Line(Ground);
     private static readonly (double X, bool Roomy)[] Trees = [(.145, false), (.33, true), (.61, false), (.9, false)];
 
-    private enum Kind { Leafy, Flower, Grass }
+    public enum Kind { Leafy, Flower, Grass }
 
-    private sealed record Plant(double X, int Shade, bool Roomy, double Height, string Stem, string Leaves, string Lit, string Head);
+    public sealed record Plant(double X, int Shade, bool Roomy, double Height, string Stem, string Leaves, string Lit, string Head);
 
     private static readonly Plant[] Plants = new (double X, Kind Kind, double Height)[]
     {
@@ -87,7 +87,7 @@ public partial class Landscape
     }.Select((p, i) => Draw(p.X, p.Kind, p.Height, i % 2 + 1, i is 1 or 3 or 6 or 8 or 12)).ToArray();
 
     /// <summary>One plant, rooted at 0,0 and growing up.</summary>
-    private static Plant Draw(double x, Kind kind, double h, int shade, bool roomy)
+    public static Plant Draw(double x, Kind kind, double h, int shade, bool roomy = false)
     {
         if (kind == Kind.Grass)
         {
