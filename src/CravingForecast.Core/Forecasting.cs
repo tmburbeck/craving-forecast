@@ -96,7 +96,7 @@ public static class PersonalEstimator
     }
 }
 
-public sealed record HourForecast(int Hour, double Risk, double Baseline, double PersonalWeight, double EffectiveCount, Trigger Context);
+public sealed record HourForecast(int Hour, double Risk, double Baseline, double PersonalWeight, double EffectiveCount, Trigger Context, double OwnLevel = 0);
 
 public sealed record DangerZone(int StartHour, int EndHour, Trigger Context, double Peak, int[] Hours)
 {
@@ -157,7 +157,7 @@ public static class ForecastEngine
             var ctx = addCtx[h]
                       ?? (wP > 0.5 && p.TopContext is { } pc ? pc : baseline.Context[h])
                       ?? (h >= 18 ? Trigger.Late : Trigger.Slump);
-            hours.Add(new HourForecast(h, risk, baseline.Risk[h], wP, p.EffectiveCount, ctx));
+            hours.Add(new HourForecast(h, risk, baseline.Risk[h], wP, p.EffectiveCount, ctx, p.Mean));
         }
 
         var awake = hours.Where(x => profile.IsAwake(x.Hour)).ToList();
