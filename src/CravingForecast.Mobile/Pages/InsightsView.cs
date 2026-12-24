@@ -167,12 +167,12 @@ internal sealed class KeptAnswersView : ContentView
 
         if (asks.Again)
         {
-            Say("Salus still has your earlier answers. It has two new things to ask about, feelings and the evening question, so it isn't keeping anything new until you decide.");
+            Say(LoopText.KeptBefore);
             Offer(Set("Remember all of it", true), Set("Stop and erase", false));
         }
         else if (asks.KeepAnswers == true)
         {
-            Say("Salus remembers whether you were hungry, how you were feeling, what you chose after the wave, how it felt later, and your evening answer.");
+            Say(LoopText.KeptOn);
             if (_confirming)
             {
                 card.Add(UI.Text("Erase them for good? Your craving check-ins and forecast stay.", 16, Weight.SemiBold));
@@ -182,7 +182,7 @@ internal sealed class KeptAnswersView : ContentView
         }
         else
         {
-            Say("Salus isn't keeping your hunger answers, how you're feeling, what you choose after the wave, how it felt later, or an evening answer. Stressed and bored are still saved as tags if you pick them.");
+            Say(LoopText.KeptOff);
             Offer(Set("Start remembering", true));
         }
         if (_error) card.Add(UI.Text(Replies.Failed, 15, Weight.SemiBold, Theme.DangerText));
