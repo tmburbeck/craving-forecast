@@ -45,13 +45,18 @@ public sealed class ForecastService(TimeProvider clock)
         var glp = u.Glp is { } g
             ? new GlpDto(g.Stage, g.MealHours, g.AskComfort(Now, u.Profile.TimeZone), g.AskChange(Now), g.QuietHunger(Now), g.Relearning(Now), g.WorthACall(Now, u.Profile.TimeZone))
             : null;
-        if (u.Consent?.Now is not true) return new(u.Consent?.Now, null, Again: u.Consent is { Now: null }, Glp: glp);
-        var night = NightQuestion.DayFor(u.Profile, LocalNow(u.Profile).DateTime);
+        var now = LocalNow(u.Profile).DateTime;
+        var checkout = Checkout.DayFor(u.Profile, now) is { } evening && !u.Checkouts.Contains(UserState.Key(evening))
+            ? new CheckoutDto(evening, Checkout.Parts(u.Profile, evening, now))
+            : null;
+        if (u.Consent?.Now is not true) return new(u.Consent?.Now, null, Again: u.Consent is { Now: null }, Glp: glp, Checkout: checkout);
+        var night = NightQuestion.DayFor(u.Profile, now);
         var followUp = FollowUps.Due(u.Loops, Now) is { } loop ? new FollowUpDto(loop.Id, loop.Choice) : null;
         return new(true, followUp,
             night is { } day && !u.Nights.ContainsKey(UserState.Key(day)) ? day : null, Glp: glp,
             // One question about eating at a time: how a choice felt, or how eating feels with a medicine, comes first.
-            Fullness: followUp is null && glp?.AskComfort != true ? FullnessQuestion.Due(u.Profile, u.Hunger, u.Fullness, Now) : null);
+            Fullness: followUp is null && glp?.AskComfort != true ? FullnessQuestion.Due(u.Profile, u.Hunger, u.Fullness, Now) : null,
+            Checkout: checkout);
     }
 
     public ForecastDto Dto(UserState u, DateOnly date)

@@ -1,7 +1,7 @@
 @inject AppState State
 @inject NavigationManager Nav
 
-@* The hunger and fullness scale, in words along a stem. Salus asks now and then around a meal (Moment set);
+@* The hunger and fullness scale, in words along a stem. Salus asks at the end of the evening checkout (Moment set);
    the rest of the time it's a small offer that opens in place. *@
 @if (Moment is null && !_open)
 {
@@ -37,7 +37,7 @@ else
 }
 
 @code {
-    /// <summary>The meal Salus is asking around. Null: nobody asked, so it waits to be opened.</summary>
+    /// <summary>Set when Salus is asking. Null: nobody asked, so it waits to be opened.</summary>
     [Parameter] public MealMoment? Moment { get; set; }
 
     private ElementReference _title;

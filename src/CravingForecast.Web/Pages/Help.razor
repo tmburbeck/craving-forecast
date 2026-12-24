@@ -33,7 +33,7 @@
 
 @code {
     // Answers describe what the app does today. Keep the numbers in step with the code:
-    // ZoneDetector.Threshold (55%), NudgePlanner.LeadTime (30 min), FeedbackReminders.Delay (15 min) and QuietFromHour (11 PM), MidZoneCheckIns.MinHours (2), reset links (1 hour), lockout (5 tries, 15 min).
+    // ZoneDetector.Threshold (55%), NudgePlanner.LeadTime (30 min), Checkout.HoursBeforeBed (2) and SendAt (an hour before bed, 10:30 PM at the latest), reset links (1 hour), lockout (5 tries, 15 min).
     private static readonly (string Section, (string Q, string A)[] Items)[] Sections =
     [
         ("Getting started",
@@ -47,7 +47,7 @@
             ("Do I need to log what I eat?",
              "<p>No. Salus never asks what you ate. It only asks whether you're hungry, what the pull is like, and optionally what's around it. There's nothing to count, weigh or add up.</p>"),
             ("How much do I have to do?",
-             "<p>Very little. The quiz takes about a minute and you do it once. After that, every question is optional, and a check-in is a few taps. With notifications on, Salus comes to you, so there's nothing to remember.</p>"),
+             "<p>Very little. The quiz takes about a minute and you do it once. After that, every question is optional, and a check-in is a few taps. A day with Salus has three small parts: one tap about your sleep, a heads-up before each craving window, and a short checkout in the evening. With notifications on, Salus comes to you, so there's nothing to remember.</p>"),
             ("What if I stop checking in for a while?",
              "<p>Nothing is lost, and there's nothing to catch up on. Salus keeps forecasting from your quiz and whatever it has learned so far. It gets to know your days more slowly without check-ins, and it picks up again whenever you do.</p>"),
             ("Who is Salus for?",
@@ -66,26 +66,24 @@
             ("How do I check in?",
              "<p>Tap <b>Check in</b>. If you're hungry, that's your answer: go eat. If not, slide the flower open until it matches the pull and, if you like, tag what's around it. Then note it and go, or take a few slow breaths with the wave first. Check in whenever you notice a craving, especially around your craving windows. Each check-in makes the forecast a little more yours, and there's no number to reach.</p>"),
             ("Does Salus remember if I was hungry?",
-             "<p>Only if you say yes. The first time you check in, Salus asks whether it can remember your hunger and fullness answers, how you're feeling, what you choose after the wave, and how it felt later. If you say yes, it asks one small question when you open it again, between 20 minutes and 4 hours after your choice, and another in the evening, around your usual bedtime. You can skip both. Salus doesn't count these answers or use them to change how strong your forecast looks. To change your mind, go to <b>Insights</b>: <b>Stop remembering</b> also erases what was kept. Stressed and bored are saved as tags with a check-in either way, like TV or low energy.</p>"),
+             "<p>Only if you say yes. The first time you check in, Salus asks whether it can remember your hunger and fullness answers, how you're feeling, what you choose after the wave, and how it felt later. If you say yes, it asks one small question when you open it again, between 20 minutes and 4 hours after your choice. It also keeps how your body feels at the evening checkout. You can skip both. Salus doesn't count these answers or use them to change how strong your forecast looks. To change your mind, go to <b>Insights</b>: <b>Stop remembering</b> also erases what was kept. Stressed and bored are saved as tags with a check-in either way, like TV or low energy.</p>"),
             ("What is \"How does your body feel right now?\"",
-             "<p>A way to notice hunger and fullness in words, from <i>very hungry</i> to <i>too full</i>, with <i>not sure</i> always there. Open it on Today whenever you like: <b>Take a moment</b>. If you said yes to Salus remembering your answers, it also asks now and then: before the meal you called your largest, or a little while after you said you were hungry. Never at every meal, and you can skip it. No answer is better than another, and none of them changes your forecast.</p>"),
+             "<p>A way to notice hunger and fullness in words, from <i>very hungry</i> to <i>too full</i>, with <i>not sure</i> always there. Open it on Today whenever you like: <b>Take a moment</b>. The evening checkout asks it once too, and you can skip it. Your answer is kept only if you said yes to Salus remembering your answers. No answer is better than another, and none of them changes your forecast.</p>"),
             ("Where do the daily tips come from?",
              $"<p>Each one was written from a source you can open, such as a published study or a health agency, last checked in {DailyTips.Checked}. The small print says how sure the evidence is: a trial tested it, or studies only saw a link. Tips are ideas to enjoy, not goals, and nothing tracks whether you try them. <b>Not today</b> hides the tip until tomorrow.</p>"),
-            ("What does \"Was this accurate?\" do?",
-             "<p>After a craving window has passed, Today asks whether it was right. <b>Yes, it hit</b> and <b>I was fine</b> tell Salus which predictions to trust; <b>Different time</b> moves the window. A miss teaches it more than a regular check-in, so even a quick \"I was fine\" helps. What it learns shows up in <b>Insights</b>.</p>"),
+            ("What is the evening checkout?",
+             "<p>One short look back, on Today from about two hours before your usual bedtime. Tap the times of day when cravings showed up, or <b>Hardly any</b>, and then how your body feels right now. The first answer shows Salus which of its craving windows were right, so it doesn't need to ask after each one. The second never changes your forecast. <b>Not tonight</b> skips it, and a skipped evening counts for nothing.</p>"),
             ("Why does it ask how I slept?",
              "<p>Cravings often feel stronger after a poor night's sleep, so one tap each morning helps the forecast. Only <i>rested</i>, <i>a bit short</i> or <i>short</i> is saved, never hours. It then shows as a colored dot at the top of Today. Tap the dot to see where the words come from, or to change your answer.</p>"),
             ("Why did my craving windows change?",
-             "<p>That's Salus learning. Your check-ins, your sleep answer and your \"Was this accurate?\" answers all move the forecast, and Friday evenings and Sunday afternoons have their own patterns.</p>")
+             "<p>That's Salus learning. Your check-ins, your sleep answer and your evening checkout all move the forecast, and Friday evenings and Sunday afternoons have their own patterns.</p>")
         ]),
         ("Notifications",
         [
             ("When will Salus notify me?",
-             "<p>Up to three times for each craving window:</p>"
-           + "<ul><li><b>30 minutes before it starts</b>, with a short message and one idea: something to eat or something to do, depending on your quiz answers.</li>"
-           + "<li><b>Halfway through</b>, for windows of two hours or more, asking how you're doing. Tapping it opens a check-in. Skipped if you've already checked in during the window.</li>"
-           + "<li><b>15 minutes after it ends</b>, asking \"Was this accurate?\" Skipped if you've already answered.</li></ul>"
-           + "<p>Nothing after 11 PM except the heads-up, and Salus doesn't send anything else.</p>"),
+             "<ul><li><b>30 minutes before each craving window</b>, with a short message and one idea: something to eat or something to do, depending on your quiz answers.</li>"
+           + "<li><b>Once in the evening</b>, about an hour before your usual bedtime and never after 10:30 PM, for the checkout. Skipped if you've already done it.</li></ul>"
+           + "<p>If you turn on meal reminders in GLP-1 mode, those come at the times you pick. Salus doesn't send anything else.</p>"),
             ("How do I turn notifications on?",
              "<p>Tap <b>Turn on notifications</b> on Today, or go to <b>Insights → Notifications</b>. Allow notifications when your phone or browser asks, then tap <b>Send a test</b> to check one arrives.</p>"),
             ("How do I get notifications on an iPhone or iPad?",
@@ -104,7 +102,7 @@
             ("Does Salus work with a GLP-1 medicine?",
              "<p>Yes. Medicines such as Wegovy or Zepbound can turn hunger down, so hunger alone can't tell you when to eat. <a href=\"glp-1\">GLP-1 mode</a> is optional. It offers meal reminders, asks how eating feels, adjusts your forecast when your medicine changes, and lists when to call someone. It covers starting, changing dose, pausing, stopping and starting again. For now it works in the web app, not the phone and Windows apps.</p><p>Salus doesn't ask which medicine or dose you take, and it can't replace your prescriber.</p>"),
             ("What does Salus keep about me?",
-             "<p>Your email, your quiz answers, your check-ins (how strong the pull felt and any tags), your sleep answer (rested, a bit short or short) and your \"Was this accurate?\" answers. If you said yes to remembering your check-in answers, also whether you were hungry, how full you felt around meals, how you were feeling, what you chose after the wave, how it felt later and your evening answer. If you turned on GLP-1 mode, also the stage you picked, your meal reminder times and your recent answers about how eating feels. The web app doesn't read any health or calendar data. The Windows app can check your calendar for back-to-back meetings, but only a yes or no leaves your device, never the events. The <a href=\"privacy\">privacy policy</a> has the details.</p>"),
+             "<p>Your email, your quiz answers, your check-ins (how strong the pull felt and any tags), your sleep answer (rested, a bit short or short) and when cravings showed up, from your evening checkout. If you said yes to remembering your check-in answers, also whether you were hungry, how hungry or full you felt, how you were feeling, what you chose after the wave and how it felt later. If you turned on GLP-1 mode, also the stage you picked, your meal reminder times and your recent answers about how eating feels. The web app doesn't read any health or calendar data. The Windows app can check your calendar for back-to-back meetings, but only a yes or no leaves your device, never the events. The <a href=\"privacy\">privacy policy</a> has the details.</p>"),
             ("Can I delete my account?",
              "<p>Yes. Go to <b>Insights</b> and tap <b>Delete my account</b> at the bottom, then enter your password to confirm. "
            + "Your account, check-ins, quiz answers and everything Salus learned about you are erased for good, and notifications stop on every device. "

@@ -26,11 +26,11 @@ public sealed class UserState
     /// <summary>Send times (UTC, round-trip format) of nudges already pushed, so each goes out once.</summary>
     public HashSet<string> NudgesSent { get; set; } = [];
 
-    /// <summary>Send times (UTC, round-trip format) of "Was this accurate?" reminders already pushed.</summary>
-    public HashSet<string> RemindersSent { get; set; } = [];
+    /// <summary>The days (yyyy-MM-dd) whose evening checkout was answered or skipped, so it's asked once.</summary>
+    public HashSet<string> Checkouts { get; set; } = [];
 
-    /// <summary>Send times (UTC, round-trip format) of mid-zone "How are you doing?" prompts already pushed.</summary>
-    public HashSet<string> CheckInPromptsSent { get; set; } = [];
+    /// <summary>Send times (UTC, round-trip format) of checkout notifications already pushed.</summary>
+    public HashSet<string> CheckoutsSent { get; set; } = [];
 
     /// <summary>Null until someone has been asked. Nothing below is recorded without a yes, and a no erases it.</summary>
     public AnswerConsent? Consent { get; set; }

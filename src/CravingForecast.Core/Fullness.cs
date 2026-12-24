@@ -3,8 +3,8 @@ namespace CravingForecast.Core;
 /// <summary>The hunger and fullness scale, in words and in order. NotSure is always offered, and Passed means the question was skipped.</summary>
 public enum BodyFeeling { VeryHungry, Hungry, Neutral, ComfortablyFull, TooFull, NotSure, Passed }
 
-/// <summary>Anytime: the person opened the question themselves.</summary>
-public enum MealMoment { Before, After, Anytime }
+/// <summary>Anytime: the person opened the question themselves. EndOfDay: the second half of the evening checkout.</summary>
+public enum MealMoment { Before, After, Anytime, EndOfDay }
 
 public sealed record FullnessAnswer(DateTimeOffset At, MealMoment Moment, BodyFeeling Feeling);
 

@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/tmburbeck/craving-forecast/actions/workflows/ci.yml/badge.svg)](https://github.com/tmburbeck/craving-forecast/actions/workflows/ci.yml)
 
-A hunger and craving forecaster for people who are tired of counting and tracking, named for the Roman goddess of health and well-being. (The code still uses the `CravingForecast` working name.) Instead of logging food, users rate their hunger or craving (1–10) and tag the context. The app learns their personal "craving windows" and sends a nudge 30 minutes before each one, matched to the trigger: something to eat or something to do, and always to eat if they're hungry. It checks in halfway through longer windows and asks "Was this accurate?" afterwards, and those answers are what personalize the forecast.
+A hunger and craving forecaster for people who are tired of counting and tracking, named for the Roman goddess of health and well-being. (The code still uses the `CravingForecast` working name.) Instead of logging food, users rate their hunger or craving (1–10) and tag the context. The app learns their personal "craving windows" and sends a nudge 30 minutes before each one, matched to the trigger: something to eat or something to do, and always to eat if they're hungry. In the evening, a short checkout asks when cravings showed up and how hungry or full they feel, and those answers help personalize the forecast.
 
 **Use it:** https://salus-tmburbeck.pages.dev works on phones, iPads and computers. On an iPhone, open it in Safari and choose **Share → Add to Home Screen** to use it like an app. It has a [Help & FAQ](https://salus-tmburbeck.pages.dev/help), a [privacy policy](https://salus-tmburbeck.pages.dev/privacy) and a [Find support](https://salus-tmburbeck.pages.dev/support) page.
 
@@ -41,7 +41,7 @@ I built Salus with [Claude Code](https://claude.com/claude-code), Anthropic's AI
 | **2. Daily context** | Days 2–7 | Passive signals adjust each day: sleep (HealthKit or a one-tap morning question), steps, back-to-back meetings from the calendar, plus Friday-evening and Sunday-afternoon rules. Poor sleep raises the forecast across the whole day. |
 | **3. Bayesian personalization** | Day 7 onward | Each hour blends baseline and personal data: `risk = (1 − w) · baseline + w · personal`, where `w = ceiling(day) × n / (n + 2)`. The ceiling is 0% on day 1, 50% on day 7 and 100% on day 14. The `n / (n + 2)` term is confidence weighting: an hour only moves to personal data once it has enough check-ins. |
 
-**"Was this accurate?" loop.** After each window, the user confirms or corrects the prediction. Every rule covering that window has a trust score, modeled as Beta(3 + accurate, 1 + 1.5 × missed). Misses count more because they carry more information. A rule whose trust drops below 40% is phased out. Answers also become weighted check-ins (×3 for a confirmed or relocated craving, ×2 for a miss), so the personal layer learns faster than it would from routine check-ins alone.
+**The evening checkout.** Once a day, the user taps the times of day when cravings showed up. A window in a picked part of the day counts as right, and one that ended in an unpicked part counts as missed. Every rule covering that window has a trust score, modeled as Beta(3 + accurate, 1 + 1.5 × missed). Misses count more because they carry more information. A rule whose trust drops below 40% is phased out. Answers also become weighted check-ins (×3 for a confirmed or relocated craving, ×2 for a miss), so the personal layer learns faster than it would from routine check-ins alone.
 
 ## Projects
 
@@ -141,6 +141,7 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 | POST | `/api/me/fullness` | How the body feels, from `VeryHungry` to `TooFull`, or `NotSure` or `Passed`, with its `moment`: `Before`, `After` or `Anytime` |
 | POST | `/api/me/loops` | The choice after the wave: `Ate`, `Waited` or `Skipped`, with an optional 1–10 `level` |
 | POST | `/api/me/loops/{id}/follow-up` | How it felt, or how the craving is now |
+| POST | `/api/me/checkout` | The evening checkout: the `parts` of the day when cravings showed up, or `passed`, with its `date` |
 | POST | `/api/me/feedback` | `Accurate`, `Missed`, or `DifferentTime` + `actualHour` |
 | GET | `/api/me/nudges?days=2` | Upcoming nudges for the phone to schedule |
 | GET | `/api/push/public-key` | VAPID public key for Web Push |
@@ -152,7 +153,7 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 
 ## Design notes
 
-- **Three notifications per craving window (a "zone" in the code), at most:** a heads-up 30 minutes before, a check-in halfway through zones of 2+ hours (skipped if the person already checked in), and "Was this accurate?" 15 minutes after (skipped once answered). Nothing but the heads-up after 11 PM.
+- **A day has three small parts:** one tap about sleep, a heads-up 30 minutes before each craving window (a "zone" in the code), and an evening checkout: when cravings showed up, by time of day, then hunger and fullness. The checkout sends one notification, an hour before bed and never after 10:30 PM, unless it's already done. The phone app still asks "Was this accurate?" after each window.
 - **They reach the web app as Web Push notifications.** The API keeps each device's subscription and, once a minute, pushes whatever is due (catching up on any missed in the last 20 minutes, each sent once). It uses the current standard (RFC 8291 `aes128gcm`, RFC 8292 VAPID), which Apple requires; on iPhone and iPad, notifications work once Salus is added to the Home Screen (iOS 16.4+). The VAPID keys are made on first use and stored in the database. On Render's free plan the server visits its own address every 10 minutes so it doesn't sleep through a nudge.
 - **In the MAUI app, nudges are local notifications** scheduled on the device from `/nudges`, so they fire when the app is closed and no APNs or FCM server is needed. The app reschedules after each sync, check-in or feedback answer. iOS allows 64 pending notifications per app, which is plenty for 2 days.
 - **Health data stays coarse.** The phone sends only `Poor / Ok / Good` and `Low / Normal / High`, never raw sleep or step counts. Calendar event details never leave the device; only a back-to-back yes/no is sent.

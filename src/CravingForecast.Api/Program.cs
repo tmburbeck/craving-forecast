@@ -466,6 +466,30 @@ me.MapPost("/feedback", async (FeedbackRequest r, ClaimsPrincipal user, IUserSto
     };
 });
 
+// ---------- The evening checkout: one broad answer in place of one after every window ----------
+me.MapPost("/checkout", async (CheckoutRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
+{
+    if (r.Parts?.Any(p => !Enum.IsDefined(p)) == true) return Invalid("parts", "Pick from the listed times of day.");
+    IResult? problem = null;
+    var dto = await store.UpdateAsync(UserId(user), u =>
+    {
+        var today = svc.Today(u.Profile);
+        if (r.Date > today || r.Date < today.AddDays(-1)) { problem = Invalid("date", "That day has passed."); return null; }
+        if (u.Checkouts.Add(UserState.Key(r.Date)) && !r.Passed) // a double tap keeps the first answer
+        {
+            var forecast = svc.ForecastFor(u, r.Date);
+            string Rated(int start) => $"{UserState.Key(r.Date)}@{start}";
+            var rated = forecast.Zones.Select(z => z.StartHour).Where(h => u.FeedbackGiven.Contains(Rated(h))).ToHashSet();
+            var result = Checkout.Apply(u.Profile, forecast, r.Parts ?? [], rated, svc.LocalNow(u.Profile).DateTime, u.RuleStats);
+            u.RuleStats = new Dictionary<string, RuleStats>(result.RuleStats);
+            u.CheckIns.AddRange(result.NewCheckIns);
+            u.FeedbackGiven.UnionWith(result.Answered.Select(Rated));
+        }
+        return svc.Dto(u, today);
+    });
+    return problem ?? (dto is null ? Results.NotFound() : Results.Ok(dto));
+});
+
 // ---------- Nudges for the device to schedule as local notifications ----------
 me.MapGet("/nudges", async (int? days, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
     await store.GetAsync(UserId(user)) is { } u
