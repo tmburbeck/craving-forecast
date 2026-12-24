@@ -86,6 +86,7 @@ public sealed class HomePage : ContentPage
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
+        _store.ForgetComfort();
         SystemBars.UseDarkText(true);
     }
 
@@ -99,11 +100,17 @@ public sealed class HomePage : ContentPage
     /// <summary>Shows another hour on Today.</summary>
     public void Look(double hour) => _today.Look(hour);
 
+#if DEBUG
+    public void ShowLower() => _today.ShowLower();
+    public void ShowSleep() => _today.ShowSleep();
+#endif
+
     /// <summary>Opens the Insights tab.</summary>
     public void ShowInsights() => Select(true);
 
     private void Select(bool insights)
     {
+        if (insights) _store.ForgetComfort();
         _showingInsights = insights;
         _host.Content = insights ? _insights : _today;
         Mark(_todayTab, "Today", !insights);

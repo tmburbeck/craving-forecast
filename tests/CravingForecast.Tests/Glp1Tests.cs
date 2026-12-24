@@ -288,4 +288,14 @@ public class Glp1Tests
             Assert.DoesNotMatch("(?i)glp|medicine", n.Title + n.Body);
         });
     }
+
+    [Fact]
+    public void Meal_reminders_are_offered_for_waking_hours_from_the_morning()
+    {
+        var day = CravingForecast.Core.Presentation.DayLandscape.Example with
+        {
+            Hours = [.. Enumerable.Range(0, 24).Select(h => new HourDto(h, .2, h is >= 1 and < 7 ? 0 : .2, 0, Trigger.Slump))]
+        };
+        Assert.Equal([.. Enumerable.Range(7, 17), 0], MealReminders.Choices(day));
+    }
 }

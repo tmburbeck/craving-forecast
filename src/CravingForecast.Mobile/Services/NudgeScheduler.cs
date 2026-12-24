@@ -1,3 +1,4 @@
+using CravingForecast.Core;
 using CravingForecast.Core.Contracts;
 using Plugin.LocalNotification;
 using Plugin.LocalNotification.Core.Models;
@@ -11,6 +12,10 @@ namespace CravingForecast.Mobile.Services;
 public sealed class NudgeScheduler
 {
     public static readonly TimeSpan FeedbackDelay = TimeSpan.FromMinutes(15);
+
+    private const int FirstNudge = 1000, FirstMeal = 2000; // a meal reminder's id is this plus its hour
+
+    private IReadOnlyList<int>? _meals; // what this app session last scheduled
 
     public async Task<bool> EnsurePermissionAsync()
     {
@@ -26,6 +31,7 @@ public sealed class NudgeScheduler
     /// <summary>Removes every scheduled nudge, e.g. when the user signs out.</summary>
     public void CancelAll()
     {
+        _meals = null;
 #if !WINDOWS
         LocalNotificationCenter.Current.CancelAll();
 #endif
@@ -34,9 +40,9 @@ public sealed class NudgeScheduler
     public async Task RescheduleAsync(IReadOnlyList<NudgeDto> nudges)
     {
         if (!await EnsurePermissionAsync()) return;
-        LocalNotificationCenter.Current.CancelAll();
+        LocalNotificationCenter.Current.Cancel([.. Enumerable.Range(FirstNudge, 100)]); // meal reminders stay
 
-        var id = 1000;
+        var id = FirstNudge;
         foreach (var n in nudges)
         {
             await LocalNotificationCenter.Current.Show(new NotificationRequest
@@ -58,6 +64,29 @@ public sealed class NudgeScheduler
                     ReturningData = "feedback",
                     Schedule = new NotificationRequestSchedule { NotifyTime = (zoneEnd + FeedbackDelay).LocalDateTime }
                 });
+        }
+    }
+
+    /// <summary>Repeats a reminder every day at each hour someone picked in the GLP-1 mode. No hours clears them.</summary>
+    public async Task SetMealsAsync(IReadOnlyList<int> hours)
+    {
+        if (_meals is not null && _meals.SequenceEqual(hours)) return;
+#if !WINDOWS
+        LocalNotificationCenter.Current.Cancel([.. Enumerable.Range(FirstMeal, 24)]);
+#endif
+        if (hours.Count > 0 && !await EnsurePermissionAsync()) return;
+        _meals = [.. hours];
+        foreach (var hour in hours)
+        {
+            var next = DateTime.Today.AddHours(hour);
+            await LocalNotificationCenter.Current.Show(new NotificationRequest
+            {
+                NotificationId = FirstMeal + hour,
+                Title = MealReminders.Title,
+                Description = MealReminders.Body,
+                ReturningData = "meal",
+                Schedule = new NotificationRequestSchedule { NotifyTime = next > DateTime.Now ? next : next.AddDays(1), RepeatType = NotificationRepeat.Daily }
+            });
         }
     }
 }

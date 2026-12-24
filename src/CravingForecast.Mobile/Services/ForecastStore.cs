@@ -1,5 +1,6 @@
 using CravingForecast.Core;
 using CravingForecast.Core.Contracts;
+using CravingForecast.Core.Presentation;
 
 namespace CravingForecast.Mobile.Services;
 
@@ -14,12 +15,23 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
     public bool NeedsSleepTap { get; private set; }
 
     /// <summary>What Salus may keep and what it would like to ask. Null when the server couldn't say, and then it asks and keeps nothing.</summary>
-    public AsksDto? Asks { get; private set; }
+    public AsksDto? Asks
+    {
+        get;
+        private set
+        {
+            field = value;
+            if (value is not null) _ = RemindAsync(value.Glp?.MealHours ?? []); // also catches a change made on the web
+        }
+    }
 
     public bool KeepsAnswers => Asks?.KeepAnswers == true;
 
     /// <summary>True once the choice after the wave is kept, so the last screen can say what comes next.</summary>
     public bool ChoiceKept { get; private set; }
+
+    /// <summary>The comfort answer just given, so its reply can stay on screen until the person moves on.</summary>
+    public Comfort? ComfortGiven { get; private set; }
 
     private long? _askedAt;
 
@@ -85,6 +97,64 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
         Changed?.Invoke();
     }
 
+    /// <summary>Someone who hasn't agreed to keep answers can still use the scale: the reply comes, and nothing is sent.</summary>
+    /// <returns>What to say back.</returns>
+    public async Task<string?> FullnessAsync(MealMoment moment, BodyFeeling feeling)
+    {
+        if (KeepsAnswers) Asks = await api.SaveFullnessAsync(new FullnessRequest(moment, feeling));
+        var quiet = Asks?.Glp is { QuietHunger: true } glp ? glp.Stage == GlpStage.Stopped ? GlpText.ReturningHint : GlpText.QuietHint : null;
+        Changed?.Invoke();
+        return FullnessText.Reply(feeling, quiet);
+    }
+
+    /// <summary>Turns the GLP-1 mode on or changes its stage; null turns it off and erases it. Either can change the forecast.</summary>
+    public async Task SetGlpAsync(GlpStage? stage)
+    {
+        Asks = stage is { } s ? await api.SetGlpAsync(s) : await api.TurnOffGlpAsync();
+        ComfortGiven = null;
+        try
+        {
+            Forecast = await api.GetForecastAsync() ?? Forecast;
+            Pending = await api.GetPendingFeedbackAsync(); // the windows it asks about can move too
+            await nudges.RescheduleAsync(await api.GetNudgesAsync(2));
+        }
+        catch (Exception) { /* the change is saved; the forecast catches up on the next load */ }
+        Changed?.Invoke();
+    }
+
+    public async Task SetMealsAsync(IEnumerable<int> hours)
+    {
+        Asks = await api.SetMealsAsync(hours);
+        Changed?.Invoke();
+    }
+
+    public async Task GlpSameAsync()
+    {
+        Asks = await api.GlpSameAsync();
+        Changed?.Invoke();
+    }
+
+    public async Task ComfortAsync(Comfort answer)
+    {
+        Asks = await api.SaveComfortAsync(answer);
+        ComfortGiven = answer == Comfort.Passed ? null : answer;
+        Changed?.Invoke();
+    }
+
+    public void ForgetComfort()
+    {
+        if (ComfortGiven is null) return;
+        ComfortGiven = null;
+        Changed?.Invoke();
+    }
+
+    private async Task RemindAsync(IReadOnlyList<int> meals)
+    {
+        if (!Synced) return;
+        try { await nudges.SetMealsAsync(meals); }
+        catch (Exception) { /* no reminders on this phone; the mode's screen says so */ }
+    }
+
     public async Task NightAsync(DateOnly day, NightAnswer answer)
     {
         Asks = await api.SaveNightAsync(new NightRequest(day, answer));
@@ -106,6 +176,7 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
         NeedsSleepTap = false;
         Synced = false;
         Asks = null;
+        ComfortGiven = null;
         _askedAt = null;
         ChoiceKept = false;
         Changed?.Invoke();
@@ -113,16 +184,16 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
 
 #if DEBUG
     /// <summary>An example day, so the simulator can show Today without an account.</summary>
-    public void ShowExample(bool? keep = true, bool asking = false)
+    public void ShowExample(AsksDto? asks = null)
     {
-        Forecast = CravingForecast.Core.Presentation.DayLandscape.Example with
+        Forecast = DayLandscape.Example with
         {
             Date = DateOnly.FromDateTime(DateTime.Now),
             Zones = [new(14, 16, "2–4 PM", Trigger.Slump, .85), new(19, 20, "7–8 PM", Trigger.Tv, .7)]
         };
         NeedsSleepTap = true;
         Pending = [Forecast.Zones[0]];
-        Asks = new AsksDto(keep, asking ? new FollowUpDto(Guid.Empty, LoopChoice.Ate) : null);
+        Asks = asks ?? new AsksDto(true, null);
         Synced = true;
     }
 #endif

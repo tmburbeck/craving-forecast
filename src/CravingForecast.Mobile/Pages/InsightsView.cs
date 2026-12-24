@@ -22,7 +22,7 @@ public sealed class InsightsView : ContentView
         _store = store;
         _auth = auth;
         _nudges = nudges;
-        var page = UI.Stack(20, _noticing, new KeptAnswersView(store), UI.Stack(0,
+        var page = UI.Stack(20, _noticing, new KeptAnswersView(store), new GlpSettingView(store), UI.Stack(0,
             UI.WebLink("Help & FAQ", "help", color: Theme.Link),
             UI.WebLink("Find support", "support", color: Theme.Link),
             Quiet("Sign out", SignOut, 16),
@@ -52,7 +52,7 @@ public sealed class InsightsView : ContentView
         var today = UI.Stack(8, UI.Title("What's shaping today"));
         if (f.ContextFactors.Count == 0)
             today.Add(UI.Body(f.Sleep is null ? "Nothing yet. Answer \"How did you sleep?\" on Today to add something." : "Nothing unusual, so the forecast follows your usual days."));
-        foreach (var x in f.ContextFactors) today.Add(UI.Body($"•  {x.Label}"));
+        else today.Add(UI.List(f.ContextFactors.Select(x => x.Label)));
         all.Add(UI.Card(today, Theme.Soft, outline: false, padding: 22));
 
         if (f.Archetypes.Count > 0)
@@ -205,5 +205,26 @@ internal sealed class KeptAnswersView : ContentView
             _busy = false;
             Render();
         }
+    }
+}
+
+/// <summary>The way in to the GLP-1 mode, on or off.</summary>
+internal sealed class GlpSettingView : ContentView
+{
+    private readonly ForecastStore _store;
+
+    public GlpSettingView(ForecastStore store)
+    {
+        _store = store;
+        store.Changed += () => MainThread.BeginInvokeOnMainThread(Render);
+        Render();
+    }
+
+    private void Render()
+    {
+        var stage = _store.Asks?.Glp?.Stage;
+        Content = UI.Stack(10, UI.Caps("GLP-1 medicine"), UI.Card(UI.Stack(12,
+            UI.Body(GlpText.Setting(stage)).Also(l => l.TextColor = Theme.Ink),
+            UI.Pill(stage is null ? "See how" : "Change or turn off", false, () => GlpPage.Open(this)).Also(b => b.HorizontalOptions = LayoutOptions.Start)), outline: false, padding: 20));
     }
 }

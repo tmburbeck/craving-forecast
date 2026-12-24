@@ -41,14 +41,22 @@ public sealed class ApiClient(HttpClient http, JsonSerializerOptions json)
     public Task<AsksDto?> SaveHungerAsync(PhysicalHunger answer) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/hunger", new HungerRequest(answer));
     public Task<AsksDto?> SaveLoopAsync(LoopRequest loop) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/loops", loop);
     public Task<AsksDto?> SaveFollowUpAsync(Guid loop, FollowUpAnswer answer) => SendAsync<AsksDto>(HttpMethod.Post, $"api/me/loops/{loop}/follow-up", new FollowUpRequest(answer));
+    public Task<AsksDto?> SaveFullnessAsync(FullnessRequest answer) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/fullness", answer);
     public Task<AsksDto?> SaveNightAsync(NightRequest night) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/night", night);
+
+    // GLP-1 mode
+    public Task<AsksDto?> SetGlpAsync(GlpStage stage) => SendAsync<AsksDto>(HttpMethod.Put, "api/me/glp", new GlpStageRequest(stage));
+    public Task<AsksDto?> TurnOffGlpAsync() => SendAsync<AsksDto>(HttpMethod.Delete, "api/me/glp");
+    public Task<AsksDto?> SetMealsAsync(IEnumerable<int> hours) => SendAsync<AsksDto>(HttpMethod.Put, "api/me/glp/meals", new MealHoursRequest([.. hours]));
+    public Task<AsksDto?> SaveComfortAsync(Comfort answer) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/glp/comfort", new ComfortRequest(answer));
+    public Task<AsksDto?> GlpSameAsync() => SendAsync<AsksDto>(HttpMethod.Post, "api/me/glp/same");
 
     public async Task<IReadOnlyList<NudgeDto>> GetNudgesAsync(int days = 2) =>
         await http.GetFromJsonAsync<List<NudgeDto>>($"api/me/nudges?days={days}", json) ?? [];
 
-    private async Task<T?> SendAsync<T>(HttpMethod method, string url, object body)
+    private async Task<T?> SendAsync<T>(HttpMethod method, string url, object? body = null)
     {
-        using var req = new HttpRequestMessage(method, url) { Content = JsonContent.Create(body, options: json) };
+        using var req = new HttpRequestMessage(method, url) { Content = body is null ? null : JsonContent.Create(body, options: json) };
         var res = await http.SendAsync(req);
         res.EnsureSuccessStatusCode();
         return await res.Content.ReadFromJsonAsync<T>(json);

@@ -74,7 +74,7 @@ public sealed class AccountPage : ContentPage
         _title.Text = _signingIn ? "Welcome back" : "Create your account";
         _intro.Text = _signingIn
             ? "Sign in to pick up your forecast where you left off."
-            : "Your forecast is saved to your account, so it's there on any device you sign in on.";
+            : "Next is a one-minute quiz, and there's no food diary to keep. Your forecast is saved to your account, so it's there on any device you sign in on.";
         _passwordHint.IsVisible = !_signingIn;
         _adultRow.IsVisible = !_signingIn;
         _password.Placeholder = _signingIn ? "Your password" : "At least 10 characters";

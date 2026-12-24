@@ -98,7 +98,7 @@
                     {
                         <section class="card soft stack" style="--gap:6px" aria-labelledby="glp-title">
                             <h2 class="title" id="glp-title">@GlpText.Heading(mode.Stage)</h2>
-                            <p class="body">One idea for today: @(TodaysIdea(mode.Stage)).</p>
+                            <p class="body">One idea for today: @(GlpText.TodaysIdea(mode.Stage, now)).</p>
                             @if (mode.Relearning) { <p class="small body">@GlpText.Forecast(mode.Stage)</p> }
                             <a class="btn btn-plain" style="align-self:flex-start;padding-left:0" href="glp-1">More, and when to call someone</a>
                         </section>
@@ -167,13 +167,6 @@
 
 @code {
     private bool Asking => State.Asks is { FollowUp: not null } or { Fullness: not null } or { Night: not null } or { Glp: { AskComfort: true } or { AskChange: true } };
-
-    private static string TodaysIdea(GlpStage stage)
-    {
-        var ideas = GlpText.Ideas(stage);
-        var idea = ideas[DateTime.Now.DayOfYear % ideas.Count];
-        return char.ToLowerInvariant(idea[0]) + idea[1..];
-    }
 
     private bool _busy;
     private bool _pickingHour;
