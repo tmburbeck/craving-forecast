@@ -59,9 +59,17 @@ public sealed class TodayView : ContentView
         var soil = UI.Stack(16);
         soil.Padding = new Thickness(16, 8, 16, HomePage.BarSpace + 28);
         if (_notice is not null) soil.Children.Add(Notice(_notice));
+        var asking = true; // one of these small questions at a time
+        if (_store.Asks?.FollowUp is { } ask)
+            soil.Children.Add(SmallQuestion(LoopText.Question(ask.Choice), [.. FollowUps.AnswersFor(ask.Choice), FollowUpAnswer.Passed],
+                LoopText.Answer, a => Run(() => _store.FollowUpAsync(ask, a), LoopText.Thanks(a))));
+        else if (_store.Asks?.Night is { } night)
+            soil.Children.Add(SmallQuestion(NightText.Question, [NightAnswer.Noticed, NightAnswer.DidntNotice, NightAnswer.Passed],
+                NightText.Answer, a => Run(() => _store.NightAsync(night, a), NightText.Thanks(a))));
+        else asking = false;
         soil.Children.Add(NextWindow(f));
         if (_store.NeedsSleepTap) soil.Children.Add(SleepPrompt());
-        if (_store.Pending.FirstOrDefault() is { } pending) soil.Children.Add(FeedbackPrompt(pending));
+        if (!asking && _store.Pending.FirstOrDefault() is { } pending) soil.Children.Add(FeedbackPrompt(pending));
         var support = UI.WebLink("Eating feels harder lately? Find support", "support", 15, Theme.OnLeaf);
         support.HorizontalOptions = LayoutOptions.Start;
         soil.Children.Add(UI.Stack(0, support, UI.Text("General patterns, not medical advice.", 14, Weight.Regular, Theme.OnDark).Also(l => l.Margin = new Thickness(8, 0))));
@@ -194,6 +202,12 @@ public sealed class TodayView : ContentView
     private static View Question(string title, string body, View answers) =>
         UI.Card(UI.Stack(12, UI.Stack(4, UI.Title(title), UI.Body(body)), answers), Theme.Sage, outline: false, padding: 22);
 
+    /// <summary>A question with nothing to explain. The last answer is Skip, so it looks quieter.</summary>
+    private static View SmallQuestion<T>(string question, IReadOnlyList<T> answers, Func<T, string> label, Action<T> pick) =>
+        UI.Card(UI.Stack(12, UI.Title(question), UI.Wrap(answers.Select((a, i) => (View)(i < answers.Count - 1
+            ? UI.Pill(label(a), false, () => pick(a))
+            : UI.Plain(label(a), () => pick(a), Theme.Body))))), Theme.Sage, outline: false, padding: 22);
+
     private void Feedback(ZoneDto z, FeedbackVerdict verdict, int? hour)
     {
         _pickingHour = false;
@@ -208,7 +222,7 @@ public sealed class TodayView : ContentView
         return UI.Card(g, Theme.Soft, outline: false, radius: 22, padding: new Thickness(20, 16));
     }
 
-    private async void Run(Func<Task> action, string reply)
+    private async void Run(Func<Task> action, string? reply)
     {
         if (_busy) return;
         _busy = true;
@@ -223,6 +237,6 @@ public sealed class TodayView : ContentView
             _busy = false;
             Render();
         }
-        SemanticScreenReader.Announce(_notice);
+        if (_notice is not null) SemanticScreenReader.Announce(_notice);
     }
 }

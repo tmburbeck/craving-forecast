@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using System.Text.Json;
+using CravingForecast.Core;
 using CravingForecast.Core.Contracts;
 
 namespace CravingForecast.Mobile.Services;
@@ -33,6 +34,14 @@ public sealed class ApiClient(HttpClient http, JsonSerializerOptions json)
 
     public Task<ForecastDto?> SendFeedbackAsync(FeedbackRequest request) =>
         SendAsync<ForecastDto>(HttpMethod.Post, "api/me/feedback", request);
+
+    // Answers kept only with permission. Each call returns what Salus may keep and would like to ask next.
+    public Task<AsksDto?> GetAsksAsync() => http.GetFromJsonAsync<AsksDto>("api/me/asks", json);
+    public Task<AsksDto?> KeepAnswersAsync(bool keep) => SendAsync<AsksDto>(HttpMethod.Put, "api/me/keep-answers", new KeepAnswersRequest(keep));
+    public Task<AsksDto?> SaveHungerAsync(PhysicalHunger answer) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/hunger", new HungerRequest(answer));
+    public Task<AsksDto?> SaveLoopAsync(LoopRequest loop) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/loops", loop);
+    public Task<AsksDto?> SaveFollowUpAsync(Guid loop, FollowUpAnswer answer) => SendAsync<AsksDto>(HttpMethod.Post, $"api/me/loops/{loop}/follow-up", new FollowUpRequest(answer));
+    public Task<AsksDto?> SaveNightAsync(NightRequest night) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/night", night);
 
     public async Task<IReadOnlyList<NudgeDto>> GetNudgesAsync(int days = 2) =>
         await http.GetFromJsonAsync<List<NudgeDto>>($"api/me/nudges?days={days}", json) ?? [];

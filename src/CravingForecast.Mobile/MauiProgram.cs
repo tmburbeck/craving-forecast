@@ -62,6 +62,7 @@ public static class MauiProgram
         builder.Services.AddTransient<OnboardingPage>();
         builder.Services.AddTransient<HomePage>();
         builder.Services.AddTransient<CheckInPage>();
+        builder.Services.AddTransient<DeleteAccountPage>();
         return builder.Build();
     }
 }

@@ -1,5 +1,4 @@
 using CravingForecast.Mobile.Services;
-using Microsoft.Maui.Controls.Shapes;
 
 namespace CravingForecast.Mobile.Pages;
 
@@ -12,8 +11,8 @@ public sealed class AccountPage : ContentPage
 
     private readonly Label _title = UI.Heading("");
     private readonly Label _intro = UI.Body("");
-    private readonly Entry _email = Field("you@example.com", Keyboard.Email);
-    private readonly Entry _password = Field("At least 10 characters", Keyboard.Default, password: true);
+    private readonly Entry _email = UI.Field("you@example.com", Keyboard.Email);
+    private readonly Entry _password = UI.Field("At least 10 characters", Keyboard.Default, password: true);
     private readonly Label _passwordHint = UI.Text("At least 10 characters. A short phrase is easy to remember.", 13, Weight.Regular, Theme.Muted);
     private readonly Label _error = UI.Text("", 14, Weight.SemiBold, Theme.DangerText);
     private readonly Button _submit;
@@ -51,8 +50,8 @@ public sealed class AccountPage : ContentPage
         var form = UI.Stack(22,
             UI.Brand(),
             UI.Stack(8, _title, _intro),
-            UI.Stack(8, UI.Text("Email", 15, Weight.SemiBold), Box(_email)),
-            UI.Stack(8, UI.Text("Password", 15, Weight.SemiBold), Box(_password), _passwordHint),
+            UI.Stack(8, UI.Text("Email", 15, Weight.SemiBold), UI.Box(_email)),
+            UI.Stack(8, UI.Text("Password", 15, Weight.SemiBold), UI.Box(_password), _passwordHint),
             _adultRow,
             _error,
             UI.Stack(8, _submit, _forgot, _switch),
@@ -69,31 +68,6 @@ public sealed class AccountPage : ContentPage
         get => _signingIn;
         set { _signingIn = value; ShowError(null); Update(); }
     }
-
-    private static Entry Field(string placeholder, Keyboard keyboard, bool password = false) => new()
-    {
-        Placeholder = placeholder,
-        PlaceholderColor = Theme.Muted,
-        Keyboard = keyboard,
-        IsPassword = password,
-        IsSpellCheckEnabled = false,
-        IsTextPredictionEnabled = false,
-        FontFamily = UI.Font(Weight.Regular),
-        FontSize = 16,
-        TextColor = Theme.Ink,
-        BackgroundColor = Colors.Transparent
-    };
-
-    private static Border Box(View field) => new()
-    {
-        Content = field,
-        Padding = new Thickness(18, 4),
-        MinimumHeightRequest = 52,
-        BackgroundColor = Theme.Card,
-        Stroke = Theme.Outline,
-        StrokeThickness = 1.5,
-        StrokeShape = new RoundRectangle { CornerRadius = 20 }
-    };
 
     private void Update()
     {

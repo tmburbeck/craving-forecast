@@ -163,4 +163,34 @@ public class PresentationTests
         for (var level = 1; level < 10; level += 2) Assert.Equal(CheckInScale.Word(level), CheckInScale.Word(level + 1));
         Assert.All(words, w => Assert.DoesNotMatch(@"\d", w));
     }
+
+    [Fact]
+    public void The_sea_breathes_for_four_seconds_each_way_and_never_jumps()
+    {
+        foreach (var swell in new[] { Swell.Back, Swell.Middle, Swell.Front })
+        {
+            var edge = swell.Crest(swell.Length * 2)[1..].Split('L').Select(p => p.Split(' ')[1]).ToArray();
+            var repeat = (int)swell.Length / 10;
+            Assert.Equal(edge[..repeat], edge[repeat..(repeat * 2)]);
+
+            Assert.Equal(0, swell.At(0).Up, 6);
+            Assert.True(swell.At(Swell.Breath).Up > swell.At(Swell.Breath / 2).Up);
+            Assert.Equal(0, swell.At(Swell.Breath * 2).Up, 6);
+            Assert.All(Enumerable.Range(0, 200), i => Assert.InRange(swell.At(i * .37).Left, 0, swell.Length));
+        }
+        Assert.True(Swell.BreathingIn(1));
+        Assert.False(Swell.BreathingIn(5));
+        Assert.True(Swell.BreathingIn(9));
+    }
+
+    [Fact]
+    public void The_hills_on_Insights_stay_inside_their_picture()
+    {
+        foreach (var pull in new[] { 0, .15, 1 })
+        {
+            var day = DayLandscape.Example with { Hours = [.. DayLandscape.Example.Hours.Select(h => h with { Risk = pull })] };
+            var heights = PatternLand.Ridge(new DayCurve(day))[1..].Split('L').Select(p => double.Parse(p.Split(' ')[1], System.Globalization.CultureInfo.InvariantCulture));
+            Assert.All(heights, y => Assert.InRange(y, 0, PatternLand.Height));
+        }
+    }
 }

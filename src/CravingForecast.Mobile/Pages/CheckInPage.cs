@@ -4,133 +4,461 @@ using CravingForecast.Mobile.Services;
 
 namespace CravingForecast.Mobile.Pages;
 
-/// <summary>The check-in sheet opened from the + button: a 1–10 rating with optional context.</summary>
+public enum CheckInStep { Hunger, Eat, Unsure, Pull, Wave, Picture, Choices, Done }
+
+/// <summary>
+/// The check-in, one question per screen. Hunger comes first, and "Yes" leads to eating and nowhere else.
+/// Then the pull, a few slow breaths and a choice. Hunger and the choice are kept only by someone who has said yes to that.
+/// </summary>
 public sealed class CheckInPage : ContentPage
 {
+    private static readonly string[] HungerAnswers = ["Yes", "No", "Not sure"]; // in the order of PhysicalHunger
+    private static readonly LoopChoice[] Picks = [LoopChoice.Ate, LoopChoice.Waited, LoopChoice.Skipped];
+
     private readonly ForecastStore _store;
-    private readonly HashSet<Trigger> _tags = [];
-    private int _level;
-    private bool _done;
+    private readonly HashSet<Cue> _cues = [];
+    private readonly HashSet<string> _unfolded = [];
+    private readonly Grid _screen = new() { SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None) };
+    private CheckInStep _step = CheckInStep.Hunger;
+    private Mood? _mood;
+    private bool? _ateLately; // only decides whether to suggest eating; never sent or kept
+    private int _level; // 0 until someone moves the flower, so nobody saves an answer they didn't give
+    private bool _later; // the question about keeping answers couldn't be saved, so it waits for another time
     private bool _busy;
+    private bool _closed;
+    private bool _error;
+    private SeaView? _sea;
+    private Action? _refreshDone;
 
     public CheckInPage(ForecastStore store)
     {
         _store = store;
-        Render();
+        Content = _screen;
+        Show(CheckInStep.Hunger);
     }
+
+    private bool Asking => _store.Asks is { KeepAnswers: null } && !_later;
+
+    protected override void OnAppearing()
+    {
+        base.OnAppearing();
+        _store.Changed += OnChanged;
+        SystemBars.UseDarkText(BackgroundColor.GetLuminosity() > .5f);
+    }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        _store.Changed -= OnChanged;
+        if (_sea is not null) _sea.Playing = false;
+    }
+
+    protected override bool OnBackButtonPressed()
+    {
+        if (_step is CheckInStep.Pull or CheckInStep.Unsure) Show(CheckInStep.Hunger);
+        else Close();
+        return true;
+    }
+
+#if DEBUG
+    /// <summary>Opens at one step, with a pull already given, for the simulator's pictures.</summary>
+    public void ShowExample(CheckInStep step)
+    {
+        _level = 7;
+        _mood = Mood.Stressed;
+        Show(step);
+    }
+#endif
+
+    private void OnChanged() => MainThread.BeginInvokeOnMainThread(() => _refreshDone?.Invoke());
 
     private async void Close()
     {
+        _closed = true;
         if (Navigation.ModalStack.Count > 0) await Navigation.PopModalAsync();
     }
 
-    private void Render()
+    private void Show(CheckInStep step)
     {
-        var header = new Grid { Padding = new Thickness(20, 16, 20, 8) };
-        header.Add(UI.IconButton(Icons.Close, "Close", Close).Also(b => b.HorizontalOptions = LayoutOptions.Start));
-        header.Add(UI.Text(DateTime.Now.ToString("h:mm tt"), 13, Weight.SemiBold, Theme.Muted).Also(l => { l.HorizontalOptions = LayoutOptions.Center; l.VerticalOptions = LayoutOptions.Center; }));
-
-        var grid = new Grid();
-        grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        grid.RowDefinitions.Add(new RowDefinition(GridLength.Star));
-        grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        grid.Add(header, 0, 0);
-
-        if (_done)
+        _step = step;
+        _error = false;
+        _refreshDone = null;
+        if (step is not (CheckInStep.Wave or CheckInStep.Picture or CheckInStep.Choices) && _sea is not null)
         {
-            var title = UI.Heading("Logged", 26);
-            var text = UI.Text("Your forecast just updated. Check-ins at this hour now count for more of your personal pattern.", 15, Weight.Regular, Theme.Body);
-            title.HorizontalTextAlignment = text.HorizontalTextAlignment = TextAlignment.Center;
-            text.MaximumWidthRequest = 280;
-            var back = UI.Primary("Back to today", Close, background: Theme.NightLeaf);
-            back.WidthRequest = 220;
-            var tile = UI.Tile(Icons.Check, Theme.Soft, Theme.Link, 72, 24, 34, 2.4);
-            var done = UI.Stack(14, tile, title, text, back);
-            foreach (var v in done.Children.OfType<View>()) v.HorizontalOptions = LayoutOptions.Center;
-            done.VerticalOptions = LayoutOptions.Center;
-            done.Padding = new Thickness(24, 0, 24, 60);
-            grid.Add(done, 0, 1);
-            Grid.SetRowSpan(done, 2);
-            Content = grid;
-            return;
+            _sea.Playing = false;
+            _sea = null;
         }
-
-        var levelColor = _level >= 7 ? Theme.DangerText : _level >= 4 ? Theme.WatchText : Theme.Link;
-        var number = UI.Text(_level > 0 ? _level.ToString() : "–", 72, Weight.Bold, levelColor);
-        var word = UI.Text(CheckInScale.Word(_level), 15, Weight.Bold, Theme.Body);
-        number.HorizontalTextAlignment = word.HorizontalTextAlignment = TextAlignment.Center;
-
-        var levels = new Grid { ColumnSpacing = 8, RowSpacing = 8 };
-        for (var c = 0; c < 5; c++) levels.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-        levels.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        levels.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        for (var n = 1; n <= 10; n++)
+        BackgroundColor = step switch
         {
-            var value = n;
-            var on = _level == n;
-            var b = new Button
+            CheckInStep.Eat or CheckInStep.Unsure => Theme.Leaf,
+            CheckInStep.Wave or CheckInStep.Picture or CheckInStep.Choices => Theme.WaveSky,
+            CheckInStep.Done => Theme.Soft,
+            _ => Theme.Page
+        };
+        SystemBars.UseDarkText(BackgroundColor.GetLuminosity() > .5f);
+        switch (step)
+        {
+            case CheckInStep.Hunger when Asking: Ask(); break;
+            case CheckInStep.Hunger: Hunger(); break;
+            case CheckInStep.Eat: Eat("Then eat.", "Salus won't ask you to resist physical hunger. Have whatever sounds good."); break;
+            case CheckInStep.Unsure:
+                Eat("Not sure is fine.", "If it's been a while since you ate, eating is a good answer.",
+                    UI.Primary("I ate recently, keep going", () => Show(CheckInStep.Pull), background: Theme.Stem));
+                break;
+            case CheckInStep.Pull: Pull(); break;
+            case CheckInStep.Done: Done(); break;
+            default: Wave(); break;
+        }
+    }
+
+    // ---------- Layout shared by the steps ----------
+
+    /// <summary>What scrolls, and what stays at the bottom. New screens drift in from the side.</summary>
+    private void Place(Label heading, View body, View? end = null, View? behind = null)
+    {
+        body.MaximumWidthRequest = 600;
+        var step = new Grid { RowDefinitions = { new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto) } };
+        step.Add(new ScrollView { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Never }, 0, 0);
+        if (end is not null)
+        {
+            end.MaximumWidthRequest = 600;
+            step.Add(end, 0, 1);
+        }
+        step.SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.Container);
+        foreach (var old in _screen.Children.Where(c => !ReferenceEquals(c, behind)).ToList()) _screen.Remove(old);
+        if (behind is not null && _screen.Count == 0) _screen.Add(behind); // otherwise the sea carries on from the step before
+        _screen.Add(step);
+
+        if (!Motion.Reduced)
+            step.Loaded += (_, _) => new Animation(v => { step.Opacity = v; step.TranslationX = 28 * (1 - v); }, 0, 1, Easing.CubicOut).Commit(step, "Arrive", 16, 320);
+        // The words change in place, so move a screen reader to the new heading, as a new page would.
+        heading.Loaded += (_, _) => heading.SetSemanticFocus();
+    }
+
+    private static VerticalStackLayout Column(params View[] views) => UI.Stack(14, views).WithPadding(new Thickness(24, 16, 24, 20));
+
+    private static View End(params View[] views) => UI.Stack(12, views).WithPadding(new Thickness(24, 8, 24, 16));
+
+    private static Label Lead(string text, Color? color = null)
+    {
+        var lead = UI.Body(text, 18);
+        lead.TextColor = color ?? Theme.Body;
+        lead.MaximumWidthRequest = 420;
+        lead.HorizontalOptions = LayoutOptions.Start;
+        return lead;
+    }
+
+    private static View Left(View view) => view.Also(v => v.HorizontalOptions = LayoutOptions.Start);
+
+    private static Button Light(string text, Action onTap)
+    {
+        var button = UI.Primary(text, onTap, background: Theme.OnDark);
+        button.TextColor = Theme.Ink;
+        return button;
+    }
+
+    private static View Support() => UI.WebLink("Find support", "support", 14);
+
+    // ---------- Permission, once ----------
+
+    private void Ask()
+    {
+        var heading = UI.Heading(LoopText.AskTitle, 36);
+        var words = Column(Left(UI.IconButton(Icons.Close, "Close", Close)), heading, Lead(LoopText.AskBody));
+        if (_store.Asks!.Again) words.Add(UI.Body(LoopText.AskAgain));
+        words.Add(UI.Body(LoopText.AskSmall));
+        words.Add(Left(UI.WebLink("Privacy policy", "privacy", 15, Theme.Link)));
+        words.Add(UI.Text(Notes.Hunger, 16, Weight.SemiBold));
+        Place(heading, words, _error
+            ? End(Problem("Couldn't save that. You can still check in, and Salus will ask another time."),
+                UI.Primary("Check in anyway", () => { _later = true; Show(CheckInStep.Hunger); }))
+            : End(UI.Primary("Yes, remember them", () => Decide(true)), UI.Primary("No, don't keep them", () => Decide(false))));
+    }
+
+    private async void Decide(bool keep)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            await _store.KeepAnswersAsync(keep);
+            Show(CheckInStep.Hunger);
+        }
+        catch (Exception)
+        {
+            _error = true;
+            Ask();
+        }
+        finally { _busy = false; }
+    }
+
+    private static Label Problem(string text)
+    {
+        SemanticScreenReader.Announce(text);
+        return UI.Text(text, 15, Weight.SemiBold, Theme.DangerText);
+    }
+
+    // ---------- Hunger first ----------
+
+    private void Hunger()
+    {
+        var heading = UI.Heading("Are you physically hungry?", 36);
+        var body = Column(Left(UI.IconButton(Icons.Close, "Close", Close)), heading, UI.Body("A growling stomach, low energy, or a while since you ate."),
+            ChoicesView.Leaves(HungerAnswers, i =>
             {
-                Text = n.ToString(),
-                HeightRequest = 52,
-                Padding = 0,
-                CornerRadius = 14,
-                FontSize = 18,
-                FontFamily = UI.Font(Weight.Bold),
-                BorderWidth = 1,
-                BorderColor = on ? Theme.Leaf : Theme.Border,
-                BackgroundColor = on ? Theme.Leaf : Theme.Card,
-                TextColor = on ? Colors.White : Theme.Ink
-            };
-            SemanticProperties.SetDescription(b, on ? $"Level {n}, selected" : $"Level {n}");
-            b.Clicked += (_, _) => { _level = value; Render(); };
-            levels.Add(b, (n - 1) % 5, (n - 1) / 5);
-        }
+                var answer = (PhysicalHunger)i;
+                _store.NoteHunger(answer);
+                Show(answer switch { PhysicalHunger.Yes => CheckInStep.Eat, PhysicalHunger.No => CheckInStep.Pull, _ => CheckInStep.Unsure });
+            }),
+            Support());
+        Place(heading, body);
+    }
 
-        var context = new Label
+    private void Eat(string title, string words, View? other = null)
+    {
+        var heading = UI.Heading(title, 36);
+        heading.TextColor = Theme.OnLeaf;
+        var sprout = UI.Icon(Icons.Sprout, Theme.OnDark, 76, 4);
+        sprout.HorizontalOptions = LayoutOptions.Start;
+        sprout.Margin = new Thickness(0, 64, 0, 8);
+        var eat = Light("I'll go eat", Close);
+        Place(heading, Column(sprout, heading, Lead(words, Theme.OnLeaf)), other is null ? End(eat) : End(eat, other));
+    }
+
+    // ---------- The pull ----------
+
+    private void Pull()
+    {
+        var heading = UI.Heading("What's the pull like?", 36);
+        var flower = new FlowerView(_level) { HeightRequest = 260 };
+        var word = UI.Heading("", 30);
+        SemanticProperties.SetHeadingLevel(word, SemanticHeadingLevel.None);
+        word.HorizontalTextAlignment = TextAlignment.Center;
+        AutomationProperties.SetIsInAccessibleTree(word, false); // the slider says it
+        var slider = new Slider { Maximum = 10, Value = _level, MinimumTrackColor = Theme.Stem, MaximumTrackColor = Theme.Chip, ThumbColor = Theme.Stem, Margin = new Thickness(6, 0) };
+
+        var note = UI.Primary("Just note it", () => Save(CheckInStep.Done));
+        var ride = UI.Primary("Ride the wave", Ride);
+        void Update()
+        {
+            var name = _level == 0 ? "Slide to open it" : CheckInScale.Word(_level);
+            word.Text = CheckInScale.ShowNumbers && _level > 0 ? $"{name} ({_level})" : name;
+            SemanticProperties.SetDescription(slider, $"Strength of the craving. {name}");
+            note.IsEnabled = _level > 0 && !_busy;
+            ride.IsEnabled = !_busy;
+            note.BackgroundColor = _level > 0 ? Theme.Chip : Theme.Disabled;
+            note.TextColor = Theme.Ink;
+        }
+        slider.ValueChanged += (_, e) =>
+        {
+            var level = (int)Math.Round(e.NewValue);
+            if (level == _level) return;
+            _level = level;
+            flower.Open(level);
+            Update();
+        };
+        slider.DragCompleted += (_, _) => slider.Value = _level;
+
+        var problem = UI.Text("Couldn't save that. Check your connection and try again, or ride the wave anyway.", 15, Weight.SemiBold, Theme.DangerText);
+        problem.IsVisible = false;
+        _afterSaving = () =>
+        {
+            Update();
+            problem.IsVisible = _error;
+            if (_error) SemanticScreenReader.Announce(problem.Text);
+        };
+
+        var questions = new ContentView();
+        void Ask() => questions.Content = Questions(Ask);
+        Ask();
+
+        var body = Column(Left(UI.IconButton(Icons.Back, "Back", () => Show(CheckInStep.Hunger))), heading, UI.Body("Slide, and let it open until it feels right."));
+        if (_store.Asks?.Glp is { QuietHunger: true } glp) body.Add(HungerHint(glp.Stage == GlpStage.Stopped ? GlpText.ReturningHint : GlpText.QuietHint));
+        body.Add(UI.Stack(8, flower, word, slider));
+        body.Add(questions);
+        body.Add(UI.Text(Notes.Hunger, 15, Weight.SemiBold));
+        body.Add(Support());
+
+        var pair = new Grid { ColumnSpacing = 10, ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) } };
+        pair.Add(note, 0);
+        pair.Add(ride, 1);
+        Update();
+        Place(heading, body, End(problem, pair));
+    }
+
+    private Action? _afterSaving;
+
+    /// <summary>The optional questions under the flower, drawn again after each answer while the flower stays put.</summary>
+    private View Questions(Action again)
+    {
+        // Without permission, only the tags Salus has always had.
+        IEnumerable<Mood> moods = _store.KeepsAnswers ? Enum.GetValues<Mood>() : [Mood.Stressed, Mood.Bored];
+        var feeling = new Label
         {
             FormattedText = new FormattedString
             {
                 Spans =
                 {
-                    new Span { Text = "What's going on? ", FontFamily = UI.Font(Weight.Bold), FontSize = 15, TextColor = Theme.Ink },
-                    new Span { Text = "Optional", FontFamily = UI.Font(Weight.Regular), FontSize = 15, TextColor = Theme.Muted }
+                    new Span { Text = "How are you feeling? ", FontFamily = UI.Font(Weight.SemiBold), FontSize = 16, TextColor = Theme.Ink },
+                    new Span { Text = "Optional", FontFamily = UI.Font(Weight.Regular), FontSize = 16, TextColor = Theme.Muted }
                 }
             }
         };
-        var tags = UI.Wrap(Labels.Triggers.Select(t => (View)UI.Pill(t.Value, _tags.Contains(t.Key), () =>
+        var all = UI.Stack(16, UI.Stack(10, feeling, UI.Wrap(moods.Select(mood => (View)UI.Pill(CueText.Of(mood), _mood == mood, () =>
         {
-            if (!_tags.Remove(t.Key)) _tags.Add(t.Key);
-            Render();
-        })));
-
-        var body = UI.Stack(24,
-            UI.Stack(6,
-                UI.Heading("How strong is the pull right now?"),
-                UI.Text("Hunger or craving, whichever you feel. 1 is none, 10 is hard to ignore.", 14, Weight.Regular, Theme.Muted)),
-            UI.Stack(4, number, word),
-            levels,
-            UI.Stack(10, context, tags));
-        body.Padding = new Thickness(20, 8, 20, 20);
-        grid.Add(new ScrollView { Content = body }, 0, 1);
-        grid.Add(UI.Footer(UI.Primary(_busy ? "Logging…" : "Log it", Log, _level > 0 && !_busy)), 0, 2);
-        Content = grid;
+            _mood = _mood == mood ? null : mood;
+            _ateLately = null;
+            again();
+        })))));
+        if (Cues.Unclear(_mood))
+        {
+            all.Add(UI.Stack(10, UI.Text(CueText.LastAte, 16, Weight.SemiBold), UI.Wrap(
+            [
+                UI.Pill("In the last couple of hours", _ateLately == true, () => { _ateLately = true; again(); }),
+                UI.Pill("Longer ago, or not sure", _ateLately == false, () => { _ateLately = false; again(); })
+            ])));
+            if (_ateLately == false && !Cues.SoundsLikeHunger(_cues)) all.Add(HungerHint(CueText.SoundsLikeHunger));
+        }
+        all.Add(UI.Stack(0, Line(), CueGroup("Anything around you?", Cues.Outside, again), Line(),
+            CueGroup("Anything in your body?", [.. Cues.Body.Where(c => _store.KeepsAnswers || !Cues.NeedsPermission(c))], again), Line()));
+        if (Cues.SoundsLikeHunger(_cues)) all.Add(HungerHint(CueText.SoundsLikeHunger));
+        return all;
     }
 
-    private async void Log()
+    private static BoxView Line() => new() { HeightRequest = 1, Color = Theme.Border };
+
+    /// <summary>Folded away until wanted, so the screen stays quiet. What's picked still shows when it's closed.</summary>
+    private View CueGroup(string title, IReadOnlyList<Cue> cues, Action again)
+    {
+        var open = _unfolded.Contains(title);
+        var picked = string.Join(", ", cues.Where(_cues.Contains).Select(CueText.Of));
+        var words = UI.Stack(2, UI.Text(title, 16, Weight.SemiBold));
+        if (picked.Length > 0) words.Add(UI.Text(picked, 15, Weight.Regular, Theme.Muted));
+        words.VerticalOptions = LayoutOptions.Center;
+        var arrow = UI.Icon(Icons.Back, Theme.Muted, 13, 2.2);
+        arrow.Rotation = open ? 90 : -90;
+        var row = new Grid
+        {
+            MinimumHeightRequest = 56, Padding = new Thickness(0, 10), BackgroundColor = Colors.Transparent, // so all of it can be tapped
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) }
+        };
+        row.Add(words, 0);
+        row.Add(arrow, 1);
+        SemanticProperties.SetDescription(row, $"{title} {(picked.Length > 0 ? picked + ". " : "")}{(open ? "Open" : "Closed")}");
+        row.GestureRecognizers.Add(new TapGestureRecognizer
+        {
+            Command = new Command(() =>
+            {
+                if (!_unfolded.Remove(title)) _unfolded.Add(title);
+                again();
+            })
+        });
+        if (!open) return row;
+        return UI.Stack(4, row, UI.Wrap(cues.Select(cue => (View)UI.Pill(CueText.Of(cue), _cues.Contains(cue), () =>
+        {
+            if (!_cues.Remove(cue)) _cues.Add(cue);
+            again();
+        }))).Also(w => w.Margin = new Thickness(0, 0, 0, 8)));
+    }
+
+    private View HungerHint(string words) => UI.Card(
+        UI.Stack(12, UI.Text(words, 16, Weight.SemiBold), Left(UI.Pill("I'll go eat", false, () => Show(CheckInStep.Eat)).Also(b => { b.Margin = 0; b.BorderWidth = 0; }))),
+        Theme.Sage, outline: false, radius: 22, padding: 18);
+
+    /// <summary>The wave is there for anyone who wants it: with nothing to save, or after saving has failed once.</summary>
+    private void Ride()
+    {
+        if (_level > 0 && !_error) Save(CheckInStep.Wave);
+        else if (!_busy) Show(CheckInStep.Wave);
+    }
+
+    private async void Save(CheckInStep next)
     {
         if (_busy || _level == 0) return;
         _busy = true;
-        Render();
-        try
+        _error = false;
+        _afterSaving?.Invoke();
+        try { await _store.CheckInAsync(_level, _cues, _mood); }
+        catch (Exception) { _error = true; }
+        _busy = false;
+        if (_closed || _step != CheckInStep.Pull) return; // they went back or closed it meanwhile
+        if (_error) _afterSaving?.Invoke();
+        else Show(next);
+    }
+
+    // ---------- The wave ----------
+
+    /// <summary>A few slow breaths, then picturing it, then a choice. Every choice ends the same way.</summary>
+    private void Wave()
+    {
+        _sea ??= new SeaView(playing: !Motion.Reduced);
+        var sea = _sea;
+        var top = new Grid { Children = { Chip("Leave", Close).Also(b => b.HorizontalOptions = LayoutOptions.Start) } };
+        var heading = UI.Heading("", 36);
+        if (!Motion.Reduced)
         {
-            await _store.CheckInAsync(_level, _tags);
-            _done = true;
+            var pause = Chip(sea.Playing || !sea.IsLoaded ? "Pause" : "Resume", () => { });
+            pause.HorizontalOptions = LayoutOptions.End;
+            pause.Clicked += (_, _) =>
+            {
+                sea.Playing = !sea.Playing;
+                pause.Text = sea.Playing ? "Pause" : "Resume";
+                if (!sea.Playing && _step == CheckInStep.Wave) { heading.Text = "Breathe slowly"; heading.Opacity = 1; }
+            };
+            top.Add(pause);
         }
-        catch (Exception ex) { await DisplayAlertAsync("Couldn't log that", ex.Message, "OK"); }
-        finally
+
+        sea.Moved = null;
+        var ready = End(Light("When you're ready", () => Show(_step == CheckInStep.Wave ? CheckInStep.Picture : CheckInStep.Choices)));
+        switch (_step)
         {
-            _busy = false;
-            Render();
+            case CheckInStep.Wave:
+                heading.Text = "Breathe slowly";
+                SemanticProperties.SetDescription(heading, "Breathe slowly, in and out");
+                sea.Moved = seconds =>
+                {
+                    if (!sea.Playing) return;
+                    heading.Text = Swell.BreathingIn(seconds) ? "Breathe in" : "Breathe out";
+                    var share = seconds % Swell.Breath / Swell.Breath;
+                    heading.Opacity = Math.Min(1, Math.Min(share, 1 - share) * 10);
+                };
+                Place(heading, Column(top, heading, Lead("Notice the craving. There's nothing to fix.", Theme.Ink)), ready, sea);
+                break;
+            case CheckInStep.Picture:
+                heading.Text = "Picture eating it";
+                Place(heading, Column(top, heading, Lead("The first bite. The last one. How do you feel a little later?", Theme.Ink)), ready, sea);
+                break;
+            default:
+                heading.Text = "What would you like?";
+                Place(heading, Column(top, heading, Lead("Every answer is a complete one. If you're hungry, eat.", Theme.Ink),
+                    ChoicesView.Clouds([.. Picks.Select(c => LoopText.Choices[c])], i =>
+                    {
+                        _store.NoteChoice(Picks[i], _level > 0 ? _level : null);
+                        Show(CheckInStep.Done);
+                    }).Also(c => c.Margin = new Thickness(-10, 20, -10, 0))), behind: sea);
+                break;
         }
+    }
+
+    private static Button Chip(string text, Action onTap)
+    {
+        var chip = UI.Pill(text, false, onTap);
+        chip.Margin = 0;
+        chip.BorderWidth = 0;
+        return chip;
+    }
+
+    // ---------- The end ----------
+
+    /// <summary>The same ending whatever someone chose: eating is as complete an answer as any other.</summary>
+    private void Done()
+    {
+        var heading = UI.Heading("Noticed.", 36);
+        var seedling = new GraphicsView { Drawable = new SeedlingDrawing(), BackgroundColor = Colors.Transparent, HeightRequest = 230, Margin = new Thickness(0, 56, 0, 12) };
+        AutomationProperties.SetIsInAccessibleTree(seedling, false);
+        var later = UI.Body("Open Salus again in a little while and it will ask one small question about how it felt.");
+        _refreshDone = () => later.IsVisible = _store.ChoiceKept;
+        _refreshDone();
+        Place(heading, Column(seedling, heading, Lead("That's all there is to do. Salus learns a little from each check-in."), later), End(UI.Primary("Back to my day", Close)));
     }
 }

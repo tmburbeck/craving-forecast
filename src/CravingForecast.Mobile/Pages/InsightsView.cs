@@ -1,189 +1,209 @@
+using System.Numerics;
 using CravingForecast.Core.Contracts;
+using CravingForecast.Core.Presentation;
 using CravingForecast.Mobile.Services;
 using Microsoft.Maui.Controls.Shapes;
+using Microsoft.Maui.Layouts;
 
 namespace CravingForecast.Mobile.Pages;
 
-/// <summary>The Insights tab: how much of today is personal, the archetypes, today's signals and rule trust.</summary>
+/// <summary>The Insights tab: what Salus is noticing, in sentences, then what it remembers and the account.</summary>
 public sealed class InsightsView : ContentView
 {
     private readonly ForecastStore _store;
     private readonly AuthService _auth;
     private readonly NudgeScheduler _nudges;
+    private readonly ContentView _noticing = new(); // drawn again when the forecast changes, so the rest holds still
+    private readonly ScrollView _scroll;
+    private ForecastDto? _drawn;
 
     public InsightsView(ForecastStore store, AuthService auth, NudgeScheduler nudges)
     {
         _store = store;
         _auth = auth;
         _nudges = nudges;
+        var page = UI.Stack(20, _noticing, new KeptAnswersView(store), UI.Stack(0,
+            UI.WebLink("Help & FAQ", "help", color: Theme.Link),
+            UI.WebLink("Find support", "support", color: Theme.Link),
+            Quiet("Sign out", SignOut, 16),
+            Quiet("Delete my account", async () => await Navigation.PushModalAsync(App.Instance.Create<DeleteAccountPage>()), 14),
+            UI.WebLink("Privacy policy", "privacy", 14)));
+        page.Padding = new Thickness(20, 16, 20, HomePage.BarSpace + 28);
+        Content = _scroll = new ScrollView { Content = page };
+        store.Changed += () => MainThread.BeginInvokeOnMainThread(Render);
+        Render();
+    }
+
+    private static Button Quiet(string text, Action onTap, double size) =>
+        UI.Plain(text, onTap, Theme.Muted).Also(b => { b.FontSize = size; b.HorizontalOptions = LayoutOptions.Center; });
+
+    private void Render()
+    {
+        var f = _store.Forecast;
+        _scroll.IsVisible = f is not null;
+        if (f is null || ReferenceEquals(f, _drawn)) return;
+        _drawn = f;
+
+        var noticing = Noticing.From(f);
+        var all = UI.Stack(20, UI.Stack(8, UI.Heading("What Salus is noticing"), UI.Body(noticing.Summary)), Found(f, noticing.Main));
+        for (var i = 0; i < noticing.More.Count; i++)
+            all.Add(UI.Card(UI.Stack(6, UI.Title(noticing.More[i].Title), UI.Body(noticing.More[i].Detail)), i % 2 == 0 ? Theme.Card : Theme.Sage, outline: false, padding: 22));
+
+        var today = UI.Stack(8, UI.Title("What's shaping today"));
+        if (f.ContextFactors.Count == 0)
+            today.Add(UI.Body(f.Sleep is null ? "Nothing yet. Answer \"How did you sleep?\" on Today to add something." : "Nothing unusual, so the forecast follows your usual days."));
+        foreach (var x in f.ContextFactors) today.Add(UI.Body($"•  {x.Label}"));
+        all.Add(UI.Card(today, Theme.Soft, outline: false, padding: 22));
+
+        if (f.Archetypes.Count > 0)
+        {
+            var quiz = UI.Stack(10, UI.Title("Your quiz gave Salus a starting point"), UI.Body("These are common patterns, not things it has noticed about you."));
+            foreach (var a in f.Archetypes)
+                quiz.Add(new Label
+                {
+                    LineHeight = 1.15,
+                    FormattedText = new FormattedString
+                    {
+                        Spans =
+                        {
+                            new Span { Text = $"{a.Name}. ", FontFamily = UI.Font(Weight.SemiBold), FontSize = 16, TextColor = Theme.Ink },
+                            new Span { Text = a.Description, FontFamily = UI.Font(Weight.Regular), FontSize = 16, TextColor = Theme.Body }
+                        }
+                    }
+                });
+            all.Add(UI.Card(quiz, outline: false, padding: 22));
+        }
+        _noticing.Content = all;
+    }
+
+    private static View Found(ForecastDto f, Noticed main)
+    {
+        var title = UI.Heading(main.Title, 28);
+        SemanticProperties.SetHeadingLevel(title, SemanticHeadingLevel.Level2);
+        title.TextColor = Theme.OnDark;
+        var detail = UI.Body(main.Detail);
+        detail.TextColor = Theme.OnDark;
+
+        var curve = Noticing.Hills(f);
+        var hills = new GraphicsView { Drawable = new PatternDrawing(curve), HeightRequest = 150, BackgroundColor = Colors.Transparent, InputTransparent = true };
+        AutomationProperties.SetIsInAccessibleTree(hills, false); // the words above say the same
+        var times = new AbsoluteLayout { HeightRequest = 32, BackgroundColor = Theme.NightLeafRaised };
+        foreach (var (name, hour) in PatternLand.Times)
+        {
+            var label = UI.Text(name, 14, Weight.Regular, Theme.OnDark);
+            label.HorizontalTextAlignment = TextAlignment.Center;
+            AutomationProperties.SetIsInAccessibleTree(label, false);
+            times.Add(label);
+            times.SizeChanged += (_, _) => times.SetLayoutBounds(label, new Rect(Math.Min(curve.Along(hour) * times.Width - 45, times.Width - 82), 8, 90, 24));
+        }
+        var note = UI.Text("Not quite right? Check-ins and your \"Was this accurate?\" answers on Today both change what Salus notices.", 14, Weight.Regular, Theme.OnDark);
+        note.LineHeight = 1.15;
+
+        return UI.Card(UI.Stack(0,
+                UI.Stack(8, title, detail).WithPadding(new Thickness(24, 24, 24, 12)),
+                hills, times,
+                new ContentView { Content = note, Padding = new Thickness(24, 16, 24, 20), BackgroundColor = Theme.NightLeafRaised }),
+            Theme.NightLeaf, outline: false, padding: 0);
+    }
+
+    private async void SignOut()
+    {
+        var page = Application.Current?.Windows.FirstOrDefault()?.Page;
+        if (page is not null && !await page.DisplayAlertAsync("Sign out?", "Your forecast stays saved to your account. Reminders stop on this phone until you sign in again.", "Sign out", "Cancel"))
+            return;
+        _nudges.CancelAll();
+        await _auth.SignOutAsync();
+    }
+}
+
+/// <summary>The hills under what Salus is noticing. The shapes come from <see cref="PatternLand"/>, which the web app draws too.</summary>
+internal sealed class PatternDrawing(DayCurve curve) : IDrawable
+{
+    private readonly string _ridge = PatternLand.Ridge(curve);
+
+    public void Draw(ICanvas canvas, RectF area)
+    {
+        var stretch = Matrix3x2.CreateScale(area.Width / 1000, area.Height / (float)PatternLand.Height);
+        PathF Shape(string path, float down = 0) => LandscapeDrawing.Shape(path, Matrix3x2.CreateTranslation(0, down) * stretch);
+
+        canvas.FillColor = Theme.NightLeafRaised;
+        canvas.FillPath(Shape(PatternLand.Closed(PatternLand.BackHill)));
+        canvas.SetFillPaint(new LinearGradientPaint([new PaintGradientStop(0, Theme.Watch), new PaintGradientStop(1, Theme.Leaf3)], new Point(0, .1), new Point(0, .9)), area);
+        canvas.FillPath(Shape(PatternLand.Closed(_ridge)));
+        canvas.SaveState();
+        canvas.ClipRectangle(area);
+        canvas.StrokeSize = 1;
+        for (var i = 0; i < 7; i++)
+        {
+            canvas.StrokeColor = Theme.Sunlit.WithAlpha(.5f - i * .06f);
+            canvas.DrawPath(Shape(_ridge, 9 + i * 14));
+        }
+        canvas.RestoreState();
+    }
+}
+
+/// <summary>Where someone changes their mind about what Salus remembers.</summary>
+internal sealed class KeptAnswersView : ContentView
+{
+    private readonly ForecastStore _store;
+    private bool _busy, _confirming, _error;
+
+    public KeptAnswersView(ForecastStore store)
+    {
+        _store = store;
         store.Changed += () => MainThread.BeginInvokeOnMainThread(Render);
         Render();
     }
 
     private void Render()
     {
-        var f = _store.Forecast;
-        if (f is null) { Content = null; return; }
+        IsVisible = _store.Asks is not null;
+        if (_store.Asks is not { } asks) { _confirming = _error = false; return; }
 
-        var page = UI.Stack(16,
-            UI.Stack(4, UI.Heading("How it learns you", 30), UI.Text("What today's forecast is built from.", 14, Weight.Regular, Theme.Muted)),
-            PersonalShare(f),
-            Section("Your archetypes", Archetypes(f.Archetypes)),
-            Section("Today's signals", Signals(f.ContextFactors)),
-            Section("Rules and how much I trust them", Rules(f.Rules)),
-            UI.Text("Rules below 40% trust are phased out. Your \"Was this accurate?\" answers move these.", 12, Weight.Regular, Theme.Muted),
-            UI.Plain("Help & FAQ", async () => await Launcher.OpenAsync(new Uri(new Uri(ApiConfig.BaseUrl), "help")))
-                .Also(b => b.HorizontalOptions = LayoutOptions.Center),
-            UI.Plain("Privacy policy", async () => await Launcher.OpenAsync(new Uri(new Uri(ApiConfig.BaseUrl), "privacy")), Theme.Muted)
-                .Also(b => { b.HorizontalOptions = LayoutOptions.Center; b.FontSize = 13; }),
-            UI.Plain("Sign out", SignOut, Theme.Muted).Also(b => b.HorizontalOptions = LayoutOptions.Center),
-            UI.Plain("Delete my account", DeleteAccount, Theme.Muted).Also(b => { b.HorizontalOptions = LayoutOptions.Center; b.FontSize = 13; }));
-        page.Padding = new Thickness(20, 16, 20, HomePage.BarSpace + 28);
-        Content = new ScrollView { Content = page };
-    }
+        var card = UI.Stack(12);
+        void Say(string text) => card.Add(UI.Body(text).Also(l => l.TextColor = Theme.Ink));
+        void Offer(params View[] answers) => card.Add(UI.Wrap(answers));
+        View Set(string text, bool keep) => UI.Pill(text, false, () => Keep(keep));
 
-    private async void SignOut()
-    {
-        var page = Application.Current?.Windows.FirstOrDefault()?.Page;
-        if (page is not null && !await page.DisplayAlertAsync("Sign out?", "Your forecast stays saved to your account. Nudges stop on this device until you sign in again.", "Sign out", "Cancel"))
-            return;
-        _nudges.CancelAll();
-        await _auth.SignOutAsync();
-    }
-
-    private async void DeleteAccount()
-    {
-        var page = Application.Current?.Windows.FirstOrDefault()?.Page;
-        if (page is null) return;
-        if (!await page.DisplayAlertAsync("Delete your account?",
-                "This erases your account, check-ins, quiz answers and everything Salus learned about you, for good. It can't be undone.",
-                "Continue", "Keep my account"))
-            return;
-        var password = await page.DisplayPromptAsync("Confirm with your password", "Enter your password to delete your account.",
-            "Delete my account", "Cancel", keyboard: Keyboard.Default);
-        if (string.IsNullOrEmpty(password)) return;
-
-        if (await _auth.DeleteAccountAsync(password) is { } error)
+        if (asks.Again)
         {
-            await page.DisplayAlertAsync("Couldn't delete the account", error, "OK");
-            return;
+            Say("Salus still has your earlier answers. It has two new things to ask about, feelings and the evening question, so it isn't keeping anything new until you decide.");
+            Offer(Set("Remember all of it", true), Set("Stop and erase", false));
         }
-        _nudges.CancelAll();
-        await page.DisplayAlertAsync("Your account is deleted", "Everything Salus kept about you is gone. Take good care of yourself.", "OK");
-    }
-
-    private static View Section(string title, View content) => UI.Stack(10, UI.Caps(title), content);
-
-    private static View PersonalShare(ForecastDto f)
-    {
-        var ring = new Grid { WidthRequest = 84, HeightRequest = 84, VerticalOptions = LayoutOptions.Center };
-        ring.Add(new GraphicsView { Drawable = new RingDrawable(f.PersonalShare), WidthRequest = 84, HeightRequest = 84 });
-        ring.Add(UI.Text($"{f.PersonalShare:P0}", 20, Weight.Bold).Also(l => { l.HorizontalOptions = LayoutOptions.Center; l.VerticalOptions = LayoutOptions.Center; }));
-        SemanticProperties.SetDescription(ring, $"{f.PersonalShare:P0} of today's forecast comes from your own data");
-
-        var top = new Grid { ColumnSpacing = 16 };
-        top.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
-        top.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-        top.Add(ring, 0);
-        top.Add(UI.Stack(4,
-            UI.Text("Personal today", 16, Weight.Bold),
-            UI.Text("The rest comes from your archetypes. Your own check-ins take over fully by day 14.", 13, Weight.Regular, Theme.Body))
-            .Also(s => s.VerticalOptions = LayoutOptions.Center), 1);
-
-        var day = Math.Clamp(f.Day, 1, 14);
-        var days = new Grid();
-        days.Add(UI.Text("Day 1", 12, Weight.Regular, Theme.Muted));
-        days.Add(UI.Text($"Day {f.Day}", 12, Weight.Bold).Also(l => l.HorizontalOptions = LayoutOptions.Center));
-        days.Add(UI.Text("Day 14", 12, Weight.Regular, Theme.Muted).Also(l => l.HorizontalOptions = LayoutOptions.End));
-
-        return UI.Card(UI.Stack(14,
-            top,
-            UI.Stack(6, days, UI.Bar((day - 1) / 13.0, Theme.Leaf, Theme.Chip)),
-            UI.Text($"Today's ceiling is {f.Ceiling:P0}. Each hour only reaches it once it has enough of your check-ins.", 12, Weight.Regular, Theme.Muted)));
-    }
-
-    private static View Archetypes(IReadOnlyList<ArchetypeDto> archetypes)
-    {
-        var list = UI.Stack(10);
-        foreach (var a in archetypes)
+        else if (asks.KeepAnswers == true)
         {
-            var (match, color) = a.Strength >= 0.66 ? ("Strong match", Theme.Link) : a.Strength >= 0.33 ? ("Partial match", Theme.Muted) : ("Light match", Theme.Muted);
-            var head = new Grid { ColumnSpacing = 8 };
-            head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-            head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
-            head.Add(UI.Text(a.Name, 15, Weight.Bold), 0);
-            head.Add(UI.Text(match, 12, Weight.Bold, color).Also(l => l.VerticalOptions = LayoutOptions.Center), 1);
-            list.Children.Add(UI.Card(UI.Stack(4, head, UI.Text(a.Description, 13, Weight.Regular, Theme.Body)), radius: 18, padding: new Thickness(16, 14)));
-        }
-        return list;
-    }
-
-    private static View Signals(IReadOnlyList<FactorDto> factors)
-    {
-        if (factors.Count == 0)
-            return UI.Text("No signals yet today. They arrive with your morning sync.", 14, Weight.Regular, Theme.Muted);
-
-        var list = UI.Stack(8);
-        foreach (var x in factors)
-        {
-            var (dot, background, text) = x.Multiplier > 1.001 ? (Theme.Danger, Theme.Soft, Theme.DangerText)
-                : x.Multiplier < 0.999 ? (Theme.Leaf, Theme.Soft, Theme.Link)
-                : (Theme.Muted, Theme.Chip, Theme.Ink);
-            var row = new Grid { ColumnSpacing = 10 };
-            row.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
-            row.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-            row.Add(new Ellipse { WidthRequest = 8, HeightRequest = 8, Fill = new SolidColorBrush(dot), VerticalOptions = LayoutOptions.Center }, 0);
-            row.Add(UI.Text(x.Label, 13, Weight.SemiBold, text), 1);
-            list.Children.Add(UI.Card(row, background, outline: false, radius: 14, padding: new Thickness(14, 10)));
-        }
-        return list;
-    }
-
-    private static View Rules(IReadOnlyList<RuleDto> rules)
-    {
-        var list = UI.Stack(0);
-        for (var i = 0; i < rules.Count; i++)
-        {
-            var r = rules[i];
-            var nameColor = r.PhasedOut ? Theme.Muted : Theme.Ink;
-            var head = new Grid { ColumnSpacing = 8 };
-            head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-            head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
-            head.Add(new Label
+            Say("Salus remembers whether you were hungry, how you were feeling, what you chose after the wave, how it felt later, and your evening answer.");
+            if (_confirming)
             {
-                FormattedText = new FormattedString
-                {
-                    Spans =
-                    {
-                        new Span { Text = r.Name, FontFamily = UI.Font(Weight.Bold), FontSize = 14, TextColor = nameColor },
-                        new Span { Text = $" · {r.StartsAt}", FontFamily = UI.Font(Weight.Regular), FontSize = 14, TextColor = Theme.Muted }
-                    }
-                }
-            }, 0);
-            head.Add(UI.Text(r.PhasedOut ? "Phased out" : $"{r.Trust:P0}", 13, Weight.Bold, nameColor), 1);
-            var fill = r.PhasedOut ? Theme.Chip : r.Trust >= 0.6 ? Theme.Leaf : Theme.Watch;
-            list.Children.Add(UI.Stack(8, head, UI.Bar(r.Trust, fill, Theme.Chip, 6)).WithPadding(new Thickness(0, 12)));
-            if (i < rules.Count - 1) list.Children.Add(new BoxView { HeightRequest = 1, Color = Theme.Border });
+                card.Add(UI.Text("Erase them for good? Your craving check-ins and forecast stay.", 16, Weight.SemiBold));
+                Offer(Set("Stop and erase", false), UI.Pill("Keep them", false, () => { _confirming = false; Render(); }));
+            }
+            else Offer(UI.Pill("Stop remembering", false, () => { _confirming = true; Render(); }));
         }
-        return UI.Card(list, radius: 18, padding: new Thickness(16, 6));
+        else
+        {
+            Say("Salus isn't keeping your hunger answers, how you're feeling, what you choose after the wave, how it felt later, or an evening answer. Stressed and bored are still saved as tags if you pick them.");
+            Offer(Set("Start remembering", true));
+        }
+        if (_error) card.Add(UI.Text(Replies.Failed, 15, Weight.SemiBold, Theme.DangerText));
+        Content = UI.Stack(10, UI.Caps("Your check-in answers"), UI.Card(card, outline: false, padding: 20));
     }
-}
 
-/// <summary>A progress ring for the personal share of the forecast.</summary>
-internal sealed class RingDrawable(double value) : IDrawable
-{
-    public void Draw(ICanvas canvas, RectF bounds)
+    private async void Keep(bool keep)
     {
-        const float width = 10;
-        var rect = new RectF(bounds.X + width / 2, bounds.Y + width / 2, bounds.Width - width, bounds.Height - width);
-        canvas.StrokeSize = width;
-        canvas.StrokeColor = Theme.Chip;
-        canvas.DrawEllipse(rect);
-        if (value <= 0) return;
-
-        canvas.StrokeColor = Theme.Leaf;
-        canvas.StrokeLineCap = LineCap.Round;
-        if (value >= 0.999) canvas.DrawEllipse(rect);
-        else canvas.DrawArc(rect, 90, 90 - (float)(value * 360), true, false); // clockwise from 12 o'clock
+        if (_busy) return;
+        _busy = true;
+        _error = false;
+        try
+        {
+            await _store.KeepAnswersAsync(keep);
+            _confirming = false;
+        }
+        catch (Exception) { _error = true; }
+        finally
+        {
+            _busy = false;
+            Render();
+        }
     }
 }
