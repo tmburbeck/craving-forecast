@@ -49,7 +49,14 @@ public sealed class AppState(Api api)
     public async Task RefreshAsksAsync()
     {
         if (_askedAt is { } at && Environment.TickCount64 - at < 30_000) return; // just asked, so nothing new is due
-        try { Asks = await api.GetAsksAsync(); _askedAt = Environment.TickCount64; }
+        var before = Asks;
+        try
+        {
+            var asks = await api.GetAsksAsync();
+            _askedAt = Environment.TickCount64;
+            if (!ReferenceEquals(Asks, before)) return; // something was answered meanwhile, so this is already old
+            Asks = asks;
+        }
         catch (Exception e) when (e is not SignedOutException) { return; }
         Changed?.Invoke();
     }
@@ -57,6 +64,7 @@ public sealed class AppState(Api api)
     public async Task KeepAnswersAsync(bool keep)
     {
         Asks = await api.KeepAnswersAsync(keep);
+        ChoiceKept = false;
         Changed?.Invoke();
     }
 
@@ -75,6 +83,13 @@ public sealed class AppState(Api api)
     {
         Asks = await api.SaveFollowUpAsync(ask.LoopId, answer);
         Notice = LoopText.Thanks(answer);
+        Changed?.Invoke();
+    }
+
+    public async Task NightAsync(DateOnly day, NightAnswer answer)
+    {
+        Asks = await api.SaveNightAsync(new NightRequest(day, answer));
+        Notice = NightText.Thanks(answer);
         Changed?.Invoke();
     }
 
@@ -110,8 +125,11 @@ public sealed class AppState(Api api)
         ApplyAsync(() => api.PutContextAsync(DateOnly.FromDateTime(DateTime.Now), new ContextRequest(q, null, null)),
             q == SleepQuality.Poor ? "Thanks. Cravings may feel stronger today, so go easy on yourself." : "Thanks. Forecast updated.");
 
-    public Task CheckInAsync(int level, IEnumerable<Trigger> context) =>
-        ApplyAsync(() => api.CheckInAsync(new CheckInRequest(level, [.. context], null)), null);
+    public Task CheckInAsync(int level, IReadOnlyCollection<Cue> cues, Mood? mood)
+    {
+        ChoiceKept = false; // an earlier wave's question isn't about this one
+        return ApplyAsync(() => api.CheckInAsync(new CheckInRequest(level, [.. Cues.Context(cues, mood, DateTime.Now.Hour)], null, [.. cues], KeepsAnswers ? mood : null)), null);
+    }
 
     public Task FeedbackAsync(ZoneDto zone, FeedbackVerdict verdict, int? hour) =>
         ApplyAsync(() => api.SendFeedbackAsync(new FeedbackRequest(DateOnly.FromDateTime(DateTime.Now), zone.StartHour, verdict, hour)),

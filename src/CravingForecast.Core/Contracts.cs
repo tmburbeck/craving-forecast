@@ -17,7 +17,7 @@ public sealed record OnboardingRequest(
     NudgeStyle NudgeStyle,
     string? TimeZoneId);
 
-public sealed record CheckInRequest(int Level, List<Trigger>? Context, DateTimeOffset? At);
+public sealed record CheckInRequest(int Level, List<Trigger>? Context, DateTimeOffset? At, List<Cue>? Cues = null, Mood? Mood = null);
 
 /// <summary>Any field left null keeps its current value, so the app can send sleep and calendar separately.</summary>
 public sealed record ContextRequest(SleepQuality? Sleep, bool? BackToBackMeetings, ActivityLevel? Activity);
@@ -29,13 +29,17 @@ public sealed record KeepAnswersRequest(bool Keep);
 public sealed record HungerRequest(PhysicalHunger Answer);
 public sealed record LoopRequest(LoopChoice Choice, int? Level);
 public sealed record FollowUpRequest(FollowUpAnswer Answer);
+public sealed record NightRequest(DateOnly Date, NightAnswer Answer);
 
 // ---------- Responses ----------
 
 public sealed record FollowUpDto(Guid LoopId, LoopChoice Choice);
 
-/// <summary>What Salus may keep (null: not asked yet) and the small question to ask now, if there is one.</summary>
-public sealed record AsksDto(bool? KeepAnswers, FollowUpDto? FollowUp);
+/// <summary>
+/// What Salus may keep (null: needs asking) and the small question to ask now, if there is one.
+/// Again: they said yes to a shorter list before. Night: the day the evening question is about.
+/// </summary>
+public sealed record AsksDto(bool? KeepAnswers, FollowUpDto? FollowUp, DateOnly? Night = null, bool Again = false);
 
 public sealed record ArchetypeDto(string Id, string Name, string Description, double Strength);
 public sealed record RuleDto(string Id, string Name, string StartsAt, double Trust, bool PhasedOut);
