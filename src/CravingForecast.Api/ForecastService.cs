@@ -28,6 +28,13 @@ public sealed class ForecastService(TimeProvider clock)
             .ToList();
     }
 
+    /// <summary>When the next week's evening checkouts should send their notification, leaving out any that's already done.</summary>
+    private IReadOnlyList<DateTimeOffset> UpcomingCheckouts(UserState u) =>
+        [.. Enumerable.Range(0, 7).Select(Today(u.Profile).AddDays)
+            .Where(day => !u.Checkouts.Contains(UserState.Key(day)))
+            .Select(day => Checkout.SendAt(u.Profile, day))
+            .Where(at => at > Now)];
+
     /// <summary>Zones from today that have ended and haven't been rated yet.</summary>
     public IReadOnlyList<DangerZone> PendingFeedback(UserState u)
     {
@@ -49,14 +56,15 @@ public sealed class ForecastService(TimeProvider clock)
         var checkout = Checkout.DayFor(u.Profile, now) is { } evening && !u.Checkouts.Contains(UserState.Key(evening))
             ? new CheckoutDto(evening, Checkout.Parts(u.Profile, evening, now))
             : null;
-        if (u.Consent?.Now is not true) return new(u.Consent?.Now, null, Again: u.Consent is { Now: null }, Glp: glp, Checkout: checkout);
+        var evenings = UpcomingCheckouts(u);
+        if (u.Consent?.Now is not true) return new(u.Consent?.Now, null, Again: u.Consent is { Now: null }, Glp: glp, Checkout: checkout, Evenings: evenings);
         var night = NightQuestion.DayFor(u.Profile, now);
         var followUp = FollowUps.Due(u.Loops, Now) is { } loop ? new FollowUpDto(loop.Id, loop.Choice) : null;
         return new(true, followUp,
             night is { } day && !u.Nights.ContainsKey(UserState.Key(day)) ? day : null, Glp: glp,
             // One question about eating at a time: how a choice felt, or how eating feels with a medicine, comes first.
             Fullness: followUp is null && glp?.AskComfort != true ? FullnessQuestion.Due(u.Profile, u.Hunger, u.Fullness, Now) : null,
-            Checkout: checkout);
+            Checkout: checkout, Evenings: evenings);
     }
 
     public ForecastDto Dto(UserState u, DateOnly date)

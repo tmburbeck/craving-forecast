@@ -119,6 +119,13 @@ public static class MealReminders
     public const string Title = "Time for something to eat?";
     public const string Body = "Hungry or not, food helps you through the day. Small is fine.";
 
+    /// <summary>The hours to pick from: the ones the forecast treats as awake, starting from the morning.</summary>
+    public static IReadOnlyList<int> Choices(Contracts.ForecastDto f)
+    {
+        var awake = f.Hours.Where(h => h.Baseline > 0).Select(h => h.Hour).ToHashSet();
+        return [.. Enumerable.Range(4, 24).Select(h => h % 24).Where(awake.Contains)];
+    }
+
     public static IReadOnlyList<MealReminder> Plan(OnboardingProfile p, IReadOnlyList<int> hours, DateOnly date) =>
         [.. hours.Select(h =>
         {

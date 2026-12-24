@@ -60,6 +60,14 @@ public static class Theme
     public static readonly Color WaveDeep = Color.FromArgb("#101A16");
     public static readonly Color WaveLine = Color.FromArgb("#FBF8F0");
 
+    // The sleep dot. A word always sits beside it, and none of these is red.
+    public static Color Sleep(SleepQuality sleep) => sleep switch
+    {
+        SleepQuality.Good => Color.FromArgb("#7F9A4A"),
+        SleepQuality.Ok => Color.FromArgb("#D6A743"),
+        _ => Color.FromArgb("#A5652C")
+    };
+
     // Plants and soil
     public static readonly Color Stem = Color.FromArgb("#3F4F2E");
     public static readonly Color Leaf1 = Color.FromArgb("#56693A");
@@ -103,7 +111,6 @@ public enum Weight { Regular, SemiBold, Bold }
 public static class Icons
 {
     public const string Sprout = "M12 21V11 M12 11C12 7 9 4 4 4c0 4 3 7 8 7z M12 14c0-3 2.5-6 7-6 0 3.5-2.5 6-7 6z";
-    public const string Chart = "M3 3v18h18 M7 15l4-4 3 3 5-6";
     public const string Close = "M6 6l12 12 M18 6 6 18";
     public const string Back = "M15 18l-6-6 6-6";
     public const string Check = "M20 6 9 17l-5-5";
@@ -218,6 +225,22 @@ internal static class UI
                 Icon(Icons.Sprout, Theme.OnDark, size * .43, size >= 60 ? size * .04 : 1.5)
             }
         };
+    }
+
+    /// <summary>A few ideas or signs, one to a line, wrapping beside their dots.</summary>
+    public static View List(IEnumerable<string> items, double size = 16)
+    {
+        var list = Stack(6);
+        foreach (var item in items)
+        {
+            var row = new Grid { ColumnSpacing = 10, ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) } };
+            var dot = Body("•", size);
+            AutomationProperties.SetIsInAccessibleTree(dot, false);
+            row.Add(dot, 0);
+            row.Add(Body(item, size), 1);
+            list.Children.Add(row);
+        }
+        return list;
     }
 
     /// <summary>The logo and name at the top of signed-out screens.</summary>

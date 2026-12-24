@@ -1,3 +1,5 @@
+using CravingForecast.Core;
+using CravingForecast.Core.Contracts;
 using CravingForecast.Mobile.Pages;
 using CravingForecast.Mobile.Services;
 
@@ -17,6 +19,7 @@ public class App : Application
         services.GetRequiredService<AuthService>().SignedOut += deleted => MainThread.BeginInvokeOnMainThread(async () =>
         {
             services.GetRequiredService<ForecastStore>().Reset();
+            services.GetRequiredService<NudgeScheduler>().CancelAll(); // meal reminders would repeat for good
             if (Windows.Count == 0 || Windows[0].Page is SplashPage or AccountPage) return;
             var open = Windows[0].Page!.Navigation;
             if (deleted && open.ModalStack.Any(page => page is DeleteAccountPage)) return; // it says so itself
@@ -69,9 +72,16 @@ public class App : Application
             case "today" or "today-night":
                 _services.GetRequiredService<ForecastStore>().ShowExample();
                 return _services.GetRequiredService<HomePage>().Also(page => page.Look(screen == "today" ? 13.5 : 21));
-            case "today-question" or "insights":
-                _services.GetRequiredService<ForecastStore>().ShowExample(asking: screen == "today-question");
-                return _services.GetRequiredService<HomePage>().Also(page => { if (screen == "insights") page.ShowInsights(); });
+            case "today-question": return Home(new AsksDto(true, new FollowUpDto(Guid.Empty, LoopChoice.Ate)));
+            case "today-checkout": return Home(new AsksDto(true, null, Checkout: new CheckoutDto(DateOnly.FromDateTime(DateTime.Now), [DayPart.Morning, DayPart.Afternoon, DayPart.Evening, DayPart.LateEvening])));
+            case "today-fullness": return Home(checkoutBody: true);
+            case "today-comfort": return Home(new AsksDto(true, null, Glp: ExampleGlp));
+            case "today-lower": return Home(new AsksDto(true, null, Glp: ExampleGlp with { AskComfort = false })).Also(page => page.ShowLower());
+            case "today-sleep": return Home().Also(page => page.ShowSleep());
+            case "insights": return Home().Also(page => page.ShowInsights());
+            case "glp-off" or "glp-on" or "glp-care":
+                _services.GetRequiredService<ForecastStore>().ShowExample(new AsksDto(true, null, Glp: screen == "glp-off" ? null : ExampleGlp));
+                return _services.GetRequiredService<GlpPage>().Also(page => page.ToCare = screen == "glp-care");
             case "check-in-ask": return CheckIn(CheckInStep.Hunger, keep: null);
             case "check-in-hunger": return CheckIn(CheckInStep.Hunger);
             case "check-in-eat": return CheckIn(CheckInStep.Eat);
@@ -88,9 +98,17 @@ public class App : Application
     }
 
 #if DEBUG
+    private static readonly GlpDto ExampleGlp = new(GlpStage.Starting, [8, 13], AskComfort: true, AskChange: false, QuietHunger: true, Relearning: true, WorthACall: false);
+
+    private HomePage Home(AsksDto? asks = null, bool checkoutBody = false)
+    {
+        _services.GetRequiredService<ForecastStore>().ShowExample(asks, checkoutBody);
+        return _services.GetRequiredService<HomePage>();
+    }
+
     private Page CheckIn(CheckInStep step, bool? keep = true)
     {
-        _services.GetRequiredService<ForecastStore>().ShowExample(keep);
+        _services.GetRequiredService<ForecastStore>().ShowExample(new AsksDto(keep, null));
         return _services.GetRequiredService<CheckInPage>().Also(page => page.ShowExample(step));
     }
 #endif

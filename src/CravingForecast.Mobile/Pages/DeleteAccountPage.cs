@@ -19,12 +19,11 @@ public sealed class DeleteAccountPage : ContentPage
         _nudges = nudges;
         _error.IsVisible = false;
         _delete = UI.Primary("Delete my account", Delete, background: Theme.Danger);
-        var gone = UI.Stack(6);
-        foreach (var item in new[]
-        {
-            "your sign-in and email address", "your quiz answers, check-ins and \"Was this accurate?\" ratings", "what Salus has learned about your craving windows",
+        var gone = UI.List(
+        [
+            "your sign-in and email address", "your quiz answers, check-ins and evening checkouts", "what Salus has learned about your craving windows",
             "your hunger answers and anything kept by GLP-1 mode", "notifications on every device"
-        }) gone.Add(UI.Body($"•  {item}"));
+        ]);
         Show(
             UI.Brand(),
             UI.Heading("Delete your account?"),

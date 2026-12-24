@@ -9,11 +9,11 @@ public sealed class WelcomePage : ContentPage
     private static readonly (string Title, string Body)[] Slides =
     [
         ("Know your cravings before they arrive",
-            "For people who are tired of counting and tracking. Check in now and then, and Salus learns when cravings tend to show up, like a weather forecast."),
+            "For people who are tired of logging what they eat. No food diary, nothing to count. Check in now and then, and Salus learns when cravings tend to show up."),
         ("A gentle heads-up, right on time",
-            "Before each craving window you get one idea that fits. If you're hungry, it always says to eat."),
+            "Salus watches the clock so you don't have to. Before each craving window you get one idea that fits. If you're hungry, it always says to eat."),
         ("It learns you, privately",
-            "Start with a one-minute quiz. Your own check-ins take over from there, and your details stay coarse or on your phone.")
+            "Start with a one-minute quiz, then check in when you like. Each check-in makes the forecast more yours, and your details stay coarse or on your phone.")
     ];
 
     private int _slide;
@@ -119,7 +119,7 @@ public sealed class WelcomePage : ContentPage
             UI.Text("Afternoon slump in 30 minutes", 16, Weight.SemiBold),
             UI.Text("If you're hungry, eat. One idea: yogurt with berries.", 14, Weight.Regular, Theme.Body)), 1);
         var notification = UI.Card(row, outline: false, radius: 22, padding: new Thickness(16));
-        var behind = UI.Card(UI.Text("Was last night accurate? One tap helps.", 14, Weight.Regular, Theme.Body), outline: false, radius: 22, padding: new Thickness(16));
+        var behind = UI.Card(UI.Text("How was today? A few taps, or skip it.", 14, Weight.Regular, Theme.Body), outline: false, radius: 22, padding: new Thickness(16));
         behind.Opacity = 0.75;
         behind.Margin = new Thickness(14, 0);
         var stack = UI.Stack(10, notification, behind);
@@ -141,7 +141,7 @@ public sealed class WelcomePage : ContentPage
         var stack = UI.Stack(10,
             Row(Icons.Moon, "Sleep saved only as good, okay or poor"),
             Row(Icons.Calendar, "Calendar details stay on your phone"),
-            Row(Icons.Chart, "Fully personal by day 14"));
+            Row(Icons.Check, "Nothing to catch up on if you miss a day"));
         stack.VerticalOptions = LayoutOptions.Center;
         return stack;
     }

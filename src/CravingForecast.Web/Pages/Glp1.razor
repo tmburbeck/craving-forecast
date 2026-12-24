@@ -4,8 +4,6 @@
 @inject AppState State
 @inject NavigationManager Nav
 
-@* "When to call someone" follows the official guides for Zepbound (revised November 2026) and Wegovy. Check it against the
-   current ones before changing it: pi.lilly.com/us/zepbound-us-mg.pdf and wegovy.com/obesity/wegovy-side-effects.html. *@
 <PageTitle>With your medicine · Salus</PageTitle>
 @if (State.Forecast is { } forecast)
 {
@@ -29,10 +27,10 @@
                     <section class="card stack" style="--gap:12px" aria-labelledby="meals-title">
                         <div class="stack" style="--gap:4px">
                             <h2 class="title" id="meals-title">Meal reminders</h2>
-                            <p class="body">Pick any times that suit you. The reminder doesn't mention your medicine.</p>
+                            <p class="body">@GlpText.Meals</p>
                         </div>
                         <div class="wrap" role="group" aria-labelledby="meals-title">
-                            @foreach (var hour in Hours(forecast))
+                            @foreach (var hour in MealReminders.Choices(forecast))
                             {
                                 var on = mode.MealHours.Contains(hour);
                                 <button class="pill" aria-pressed="@(on ? "true" : "false")" disabled="@(_busy || !on && mode.MealHours.Count >= GlpMode.MostMeals)"
@@ -55,7 +53,7 @@
                         </div>
                         @if (_confirming)
                         {
-                            <p style="font-weight:600">Turn this off and erase what it kept? Your check-ins and ratings stay, and your forecast goes back to using all of them.</p>
+                            <p style="font-weight:600">@GlpText.TurnOff</p>
                             <div class="wrap">
                                 <button class="pill" disabled="@_busy" @onclick="() => Run(TurnOff)">Turn off and erase</button>
                                 <button class="pill" disabled="@_busy" @onclick="() => _confirming = false">Keep it on</button>
@@ -69,19 +67,14 @@
         else
         {
             <div class="stack" style="--gap:8px">
-                <h1 class="heading">When hunger goes quiet</h1>
-                <p class="body">GLP-1 medicines, such as Wegovy, Ozempic, Zepbound and Mounjaro, can turn hunger down. Then hunger alone can't tell you when to eat, so Salus can help in other ways.</p>
+                <h1 class="heading">@GlpText.StartTitle</h1>
+                <p class="body">@GlpText.StartLead</p>
             </div>
             <div class="columns">
                 <div class="col">
                     <section class="card sprig stack" style="--gap:8px" aria-labelledby="what-title">
                         <h2 class="title" id="what-title">What changes</h2>
-                        <ul class="ideas body">
-                            <li>Meal reminders at times you pick</li>
-                            <li>One tap for how eating feels</li>
-                            <li>Ideas for starting, changing dose, pausing, stopping or starting again</li>
-                            <li>A forecast that keeps up as your appetite changes</li>
-                        </ul>
+                        <ul class="ideas body">@foreach (var change in GlpText.WhatChanges) { <li>@change</li> }</ul>
                     </section>
                     <section class="card soft stack" style="--gap:12px" aria-labelledby="start-title">
                         <h2 class="title" id="start-title">Where are you with it?</h2>
@@ -91,7 +84,7 @@
                                 <button class="pill" aria-pressed="@(_picked == stage ? "true" : "false")" disabled="@_busy" @onclick="() => _picked = stage">@GlpText.Label(stage)</button>
                             }
                         </div>
-                        <p class="body">If you turn this on, Salus keeps where you are with your medicine, how eating feels, and your reminder times. It doesn't ask which medicine or dose you take. None of it is sold or used for ads, and turning the mode off erases it. <a href="privacy">Privacy policy</a></p>
+                        <p class="body">@GlpText.Keeps <a href="privacy">Privacy policy</a></p>
                         <button class="btn btn-primary" disabled="@(_busy || _picked is null)" @onclick="() => Run(() => State.SetGlpAsync(_picked))">Turn on GLP-1 mode</button>
                     </section>
                 </div>
@@ -106,13 +99,6 @@
     private GlpDto? Mode => State.Asks?.Glp;
     private GlpStage? _picked;
     private bool _busy, _confirming, _error;
-
-    /// <summary>The hours the forecast treats as awake, starting from the morning.</summary>
-    private static IEnumerable<int> Hours(ForecastDto f)
-    {
-        var awake = f.Hours.Where(h => h.Baseline > 0).Select(h => h.Hour).ToHashSet();
-        return Enumerable.Range(4, 24).Select(h => h % 24).Where(h => awake.Contains(h));
-    }
 
     protected override void OnInitialized() => State.Changed += OnChanged;
 

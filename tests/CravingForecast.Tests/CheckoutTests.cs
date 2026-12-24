@@ -151,6 +151,20 @@ public class CheckoutTests
     }
 
     [Fact]
+    public async Task A_phone_gets_a_week_of_evenings_to_schedule_without_the_ones_already_done()
+    {
+        using var api = new PushApi();
+        await Setup(api);
+        var c = await SignInAt(api, 21, 30);
+        async Task<IReadOnlyList<DateTimeOffset>> Evenings() => (await c.GetFromJsonAsync<AsksDto>("/api/me/asks", Json))!.Evenings!;
+
+        var before = await Evenings();
+        Assert.Equal(Enumerable.Range(0, 7).Select(i => Checkout.SendAt(Profile(), Day.AddDays(i))), before);
+        await Send(c, Day, null, passed: true);
+        Assert.Equal(before.Skip(1), await Evenings());
+    }
+
+    [Fact]
     public async Task Other_days_and_unknown_times_are_refused()
     {
         using var api = new PushApi();

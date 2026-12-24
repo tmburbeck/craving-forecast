@@ -125,7 +125,6 @@ public class WordingTests
 
         string[] texts =
         [
-            TriggerLabels.FeedbackPrompt(zone),
             .. outlooks.SelectMany(o => new[] { o.Status, o.Headline, o.Detail }),
             .. EveryNudge().SelectMany(n => new[] { n.Title, n.Body }),
             .. factors,
@@ -164,7 +163,7 @@ public class WordingTests
             .. Directory.EnumerateFiles(web, "*.razor", SearchOption.AllDirectories),
             .. Directory.EnumerateFiles(Path.Combine(web, "Services"), "*.cs"),
             // The phone app's other screens join this list as they get the new wording.
-            .. new[] { "SplashPage.cs", "WelcomePage.cs", "AccountPage.cs", "OnboardingPage.cs", "HomePage.cs", "TodayView.cs", "LandscapeView.cs", "CheckInPage.cs", "ChoicesView.cs", "FlowerView.cs", "SeaView.cs", "InsightsView.cs", "DeleteAccountPage.cs" }.Select(f => Path.Combine(RepoRoot(), "src", "CravingForecast.Mobile", "Pages", f)),
+            .. new[] { "SplashPage.cs", "WelcomePage.cs", "AccountPage.cs", "OnboardingPage.cs", "HomePage.cs", "TodayView.cs", "LandscapeView.cs", "CheckInPage.cs", "ChoicesView.cs", "FlowerView.cs", "SeaView.cs", "InsightsView.cs", "DeleteAccountPage.cs", "GlpPage.cs" }.Select(f => Path.Combine(RepoRoot(), "src", "CravingForecast.Mobile", "Pages", f)),
             Path.Combine(web, "wwwroot", "index.html"),
             Path.Combine(web, "wwwroot", "manifest.webmanifest"),
             Path.Combine(RepoRoot(), "src", "CravingForecast.Api", "Program.cs"),
