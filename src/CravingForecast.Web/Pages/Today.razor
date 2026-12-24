@@ -27,13 +27,13 @@
                 <p class="body">@o.Detail</p>
             </div>
 
-            <section class="card" aria-label="Today's craving risk by hour" style="padding:18px 16px 14px">
+            <section class="card" aria-label="Today's craving forecast by hour" style="padding:18px 16px 14px">
                 <RiskChart Forecast="f" IsToday="State.IsToday" />
             </section>
 
             <section class="stack" style="--gap:10px" aria-labelledby="zones-title">
-                <h2 class="label" id="zones-title">Danger zones today</h2>
-                @if (f.Zones.Count == 0) { <div class="card compact muted">No danger zones forecast today.</div> }
+                <h2 class="label" id="zones-title">Craving windows today</h2>
+                @if (f.Zones.Count == 0) { <div class="card compact muted">No craving windows forecast today.</div> }
                 @foreach (var z in f.Zones)
                 {
                     <div class="card compact row">
@@ -113,17 +113,21 @@
                     </div>
                     <p style="font-size:14px;color:var(--on-forest-body)">@n.Body</p>
                     @foreach (var tip in n.Tips) { <div class="tip" style="font-size:14px">@tip</div> }
+                    <p class="tiny" style="color:var(--on-forest-muted)">@Notes.Hunger</p>
                 </section>
             }
             else
             {
                 <section class="card forest stack" style="--gap:6px">
-                    <h2 class="title">No more danger zones today</h2>
-                    <p style="font-size:14px;color:var(--on-forest-body)">Check in any time.</p>
+                    <h2 class="title">@OutlookBuilder.WithoutNudge(f, DateTime.Now)</h2>
+                    <p style="font-size:14px;color:var(--on-forest-body)">@Notes.Hunger Check in any time.</p>
                 </section>
             }
 
-            <p class="tiny muted center">General patterns, not medical advice.</p>
+            <div class="stack center" style="--gap:0">
+                <a class="btn btn-plain" href="support">Eating feels harder lately</a>
+                <p class="tiny muted">General patterns, not medical advice.</p>
+            </div>
         </div>
     </div>
 }

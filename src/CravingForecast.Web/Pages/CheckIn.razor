@@ -14,6 +14,7 @@
     <div class="stack" style="--gap:6px">
         <h1 class="heading">How strong is the pull right now?</h1>
         <p class="muted" style="font-size:14px">Hunger or craving, whichever you feel. 1 is none, 10 is hard to ignore.</p>
+        <p class="small" style="color:var(--green-text);font-weight:600">@Notes.Hunger</p>
     </div>
 
     <div class="stack center" style="--gap:4px" aria-live="polite">
@@ -42,6 +43,7 @@
 
     @if (_error is not null) { <p class="error" role="alert">@_error</p> }
     <button class="btn btn-primary" disabled="@(_level == 0 || _busy)" @onclick="Log">@(_busy ? "Logging…" : "Log it")</button>
+    <a class="btn btn-plain muted small" style="align-self:center;margin-top:-10px" href="support">Find support</a>
 </div>
 
 @code {

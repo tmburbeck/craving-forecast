@@ -6,35 +6,37 @@ public static class NudgePlanner
 {
     public static readonly TimeSpan LeadTime = TimeSpan.FromMinutes(30);
 
+    // Ideas, never rules: no amounts, no limits, no food ranked above another, and nothing that puts off real hunger.
+    // WordingTests checks every one of them.
     private static readonly Dictionary<CravingType, string[]> Snacks = new()
     {
-        [CravingType.Sweet] = ["Greek yogurt with frozen berries", "Frozen grapes and a protein shake", "Cottage cheese with cinnamon and apple"],
-        [CravingType.Salty] = ["3 cups air-popped popcorn", "Cucumber spears with salt and tzatziki", "Jerky with a pickle or two"],
-        [CravingType.Both] = ["Greek yogurt with berries", "Air-popped popcorn, pre-portioned", "Edamame with sea salt"]
+        [CravingType.Sweet] = ["Yogurt with frozen berries", "Apple slices with peanut butter", "Dates or dried mango with nuts"],
+        [CravingType.Salty] = ["Popcorn with any seasoning you like", "Crackers and cheese", "Edamame with sea salt"],
+        [CravingType.Both] = ["Trail mix with a bit of everything", "Yogurt with granola", "Toast with your favorite topping"]
     };
 
     private static readonly Dictionary<Trigger, string[]> Actions = new()
     {
-        [Trigger.Slump] = ["10-minute walk outside for light and movement", "Water and a protein snack instead of a second coffee"],
-        [Trigger.Stress] = ["5-minute walk before you walk in the door", "Box breathing: 4 in, 4 hold, 4 out, 4 hold"],
-        [Trigger.Tv] = ["Pour the snack into a bowl, put the bag away", "Keep hands busy: tea, sparkling water, a puzzle"],
-        [Trigger.Sleep] = ["Eat a protein-forward lunch a little earlier", "A 10-minute daylight walk"],
-        [Trigger.Bored] = ["Change rooms or step outside for 10 minutes", "Start one small task you've been putting off"],
-        [Trigger.Gap] = ["Eat your planned snack now, before you're starving", "Set a 3–4 hour meal reminder"],
-        [Trigger.Social] = ["Decide on one treat in advance and enjoy it", "Eat a protein snack before you go"],
-        [Trigger.Late] = ["Decide tonight's snack at dinner, not at 9 PM", "Brush your teeth to close the kitchen, then herbal tea"]
+        [Trigger.Slump] = ["A few minutes of daylight or fresh air", "Something to eat, if lunch feels like a while ago"],
+        [Trigger.Stress] = ["A few slow breaths before the next thing", "A quiet moment that's just for you"],
+        [Trigger.Tv] = ["Something you really enjoy eating, if you want it", "Something for your hands: tea, a puzzle, some knitting"],
+        [Trigger.Sleep] = ["An easy meal you don't have to think about", "A little daylight, or a rest if you can get one"],
+        [Trigger.Bored] = ["A change of room or a step outside", "Music, a call, or something you've been meaning to start"],
+        [Trigger.Gap] = ["Something to eat now, with no need to wait", "Something easy to eat within reach"],
+        [Trigger.Social] = ["Whatever looks good to you, at your own pace", "A bite before you go, if you're already hungry"],
+        [Trigger.Late] = ["A bedtime snack, if you're hungry", "Something restful: a shower, a book, the lights down low"]
     };
 
     private static readonly Dictionary<Trigger, string> Titles = new()
     {
         [Trigger.Slump] = "Afternoon slump ahead",
         [Trigger.Stress] = "Stress window coming up",
-        [Trigger.Tv] = "Screen-time snacking window",
+        [Trigger.Tv] = "Screen-time window ahead",
         [Trigger.Sleep] = "Short-sleep day: heads up",
         [Trigger.Bored] = "Boredom window ahead",
         [Trigger.Gap] = "Long gap coming: eat first",
         [Trigger.Social] = "Social eating window",
-        [Trigger.Late] = "Decision-fatigue window tonight"
+        [Trigger.Late] = "Late-evening window ahead"
     };
 
     public static IReadOnlyList<string> TipsFor(OnboardingProfile p, Trigger ctx)
@@ -60,12 +62,12 @@ public static class NudgePlanner
             var start = new DateTimeOffset(local, tz.GetUtcOffset(local));
             var tips = TipsFor(p, z.Context);
             return new Nudge(start - LeadTime, z, Titles[z.Context],
-                $"Your {z.Label} window starts in 30 minutes. Try: {tips[0]}.", tips);
+                $"Your {z.Label} window starts in 30 minutes. If you're hungry, eat. One idea: {tips[0]}.", tips);
         }).ToList();
     }
 }
 
-/// <summary>A notification tied to one danger zone, sent at a set time in the person's own time zone.</summary>
+/// <summary>A notification tied to one craving window, sent at a set time in the person's own time zone.</summary>
 public sealed record ZonePrompt(DateTimeOffset SendAt, DangerZone Zone, string Title, string Body);
 
 /// <summary>
@@ -102,7 +104,7 @@ public static class FeedbackReminders
 }
 
 /// <summary>
-/// A gentle "How are you doing?" halfway through a longer danger zone, when the pull is strongest
+/// A gentle "How are you doing?" halfway through a longer craving window, when the pull is strongest
 /// and a check-in tells Salus the most. One-hour zones are skipped: the heads-up before and the
 /// "Was this accurate?" after are already close together.
 /// </summary>
@@ -126,7 +128,7 @@ public static class MidZoneCheckIns
             .Select(x => new ZonePrompt(
                 new DateTimeOffset(x.local, tz.GetUtcOffset(x.local)), x.z,
                 $"Halfway through {x.z.Label}",
-                "How are you doing? A quick check-in helps Salus learn this window."))
+                "How are you doing? If you're hungry, eat. A quick check-in helps Salus learn this window."))
             .ToList();
     }
 }

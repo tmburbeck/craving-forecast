@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/tmburbeck/craving-forecast/actions/workflows/ci.yml/badge.svg)](https://github.com/tmburbeck/craving-forecast/actions/workflows/ci.yml)
 
-A satiety and craving pattern predictor, named for the Roman goddess of health and well-being. (The code still uses the `CravingForecast` working name.) Instead of logging food, users rate their hunger or craving (1–10) and tag the context. The app learns their personal "danger zones" and sends a nudge 30 minutes before each one, matched to the trigger: a high-volume, high-protein snack or a quick distraction. It checks in halfway through longer zones and asks "Was this accurate?" afterwards, and those answers are what personalize the forecast.
+A hunger and craving forecaster for people who are tired of counting and tracking, named for the Roman goddess of health and well-being. (The code still uses the `CravingForecast` working name.) Instead of logging food, users rate their hunger or craving (1–10) and tag the context. The app learns their personal "craving windows" and sends a nudge 30 minutes before each one, matched to the trigger: something to eat or something to do, and always to eat if they're hungry. It checks in halfway through longer windows and asks "Was this accurate?" afterwards, and those answers are what personalize the forecast.
 
-**Use it:** https://salus-tmburbeck.pages.dev works on phones, iPads and computers. On an iPhone, open it in Safari and choose **Share → Add to Home Screen** to use it like an app. It has a [Help & FAQ](https://salus-tmburbeck.pages.dev/help) and a [privacy policy](https://salus-tmburbeck.pages.dev/privacy).
+**Use it:** https://salus-tmburbeck.pages.dev works on phones, iPads and computers. On an iPhone, open it in Safari and choose **Share → Add to Home Screen** to use it like an app. It has a [Help & FAQ](https://salus-tmburbeck.pages.dev/help), a [privacy policy](https://salus-tmburbeck.pages.dev/privacy) and a [Find support](https://salus-tmburbeck.pages.dev/support) page.
 
 ## Screens
 
@@ -27,7 +27,7 @@ I built Salus with [Claude Code](https://claude.com/claude-code), Anthropic's AI
 
 **What the AI did, with me reviewing**
 - Wrote the code across four projects (engine, API, web app, phone and Windows app) and moved everything to .NET 10.
-- Wrote the tests (79 unit and API tests) and a browser walk-through that signs up, takes the quiz, checks in, resets a password and deletes the account on every change.
+- Wrote the tests (90 unit and API tests) and a browser walk-through that signs up, takes the quiz, checks in, resets a password and deletes the account on every change.
 - Set up CI that builds the web, Android and Windows apps, posts phone, iPad and desktop screenshots on each pull request, and deploys on merge.
 - Diagnosed production problems, like a deploy that served Azure's placeholder page (two runtime config files) and iPhone notifications failing (Apple needs a newer encryption standard). When Azure disabled the original hosting, rebuilt it on Cloudflare, Render and Supabase, all on free plans.
 
@@ -37,8 +37,8 @@ I built Salus with [Claude Code](https://claude.com/claude-code), Anthropic's AI
 
 | Layer | When it leads | What it does |
 |---|---|---|
-| **1. Archetypes** | Day 1 | A 9-question, ~60 second quiz scores six rule-based archetypes (Afternoon Slumper, Revenge Bedtime Snacker, Post-Work Decompressor, Backloader, Boredom Grazer, Weekend Drifter). Each one adds risk windows based on the user's own wake time, bedtime and shift. |
-| **2. Daily context** | Days 2–7 | Passive signals adjust each day: sleep (HealthKit or a one-tap morning question), steps, back-to-back meetings from the calendar, plus Friday-evening and Sunday-afternoon rules. Poor sleep raises risk across the whole day (higher ghrelin, lower leptin). |
+| **1. Archetypes** | Day 1 | A 9-question, ~60 second quiz scores six rule-based archetypes (Afternoon dip, Late-evening wind-down, After-work unwind, Hunger later in the day, Quiet time at home, Weekends). Each one adds craving windows based on the user's own wake time, bedtime and shift. |
+| **2. Daily context** | Days 2–7 | Passive signals adjust each day: sleep (HealthKit or a one-tap morning question), steps, back-to-back meetings from the calendar, plus Friday-evening and Sunday-afternoon rules. Poor sleep raises the forecast across the whole day. |
 | **3. Bayesian personalization** | Day 7 onward | Each hour blends baseline and personal data: `risk = (1 − w) · baseline + w · personal`, where `w = ceiling(day) × n / (n + 2)`. The ceiling is 0% on day 1, 50% on day 7 and 100% on day 14. The `n / (n + 2)` term is confidence weighting: an hour only moves to personal data once it has enough check-ins. |
 
 **"Was this accurate?" loop.** After each window, the user confirms or corrects the prediction. Every rule covering that window has a trust score, modeled as Beta(3 + accurate, 1 + 1.5 × missed). Misses count more because they carry more information. A rule whose trust drops below 40% is phased out. Answers also become weighted check-ins (×3 for a confirmed or relocated craving, ×2 for a miss), so the personal layer learns faster than it would from routine check-ins alone.
@@ -67,7 +67,7 @@ cd src/CravingForecast.Api && dotnet run           # API and web app at http://l
 
 Open http://localhost:5077 for the web app, or `CravingForecast.Api.http` in Rider, Visual Studio or VS Code (REST Client extension) to call the API directly.
 
-To run the browser walk-through against it (from `tests/e2e`, with Node 22): `npm ci`, `npx playwright install chromium`, then `node walkthrough.mjs http://localhost:5077 shots`.
+To run the browser walk-through against it (from `tests/e2e`, with Node 22): `npm ci`, `npx playwright install chromium`, then `node walkthrough.mjs http://localhost:5077 shots`. It skips the password-reset step unless the server writes its emails to a folder: start the server with `Email__PickupDirectory` set to that folder, and the walk-through with `MAIL_DIR` set to the same one.
 
 ### Mobile
 
@@ -141,7 +141,7 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 
 ## Design notes
 
-- **Three notifications per danger zone, at most:** a heads-up 30 minutes before, a check-in halfway through zones of 2+ hours (skipped if the person already checked in), and "Was this accurate?" 15 minutes after (skipped once answered). Nothing but the heads-up after 11 PM.
+- **Three notifications per craving window (a "zone" in the code), at most:** a heads-up 30 minutes before, a check-in halfway through zones of 2+ hours (skipped if the person already checked in), and "Was this accurate?" 15 minutes after (skipped once answered). Nothing but the heads-up after 11 PM.
 - **They reach the web app as Web Push notifications.** The API keeps each device's subscription and, once a minute, pushes whatever is due (catching up on any missed in the last 20 minutes, each sent once). It uses the current standard (RFC 8291 `aes128gcm`, RFC 8292 VAPID), which Apple requires; on iPhone and iPad, notifications work once Salus is added to the Home Screen (iOS 16.4+). The VAPID keys are made on first use and stored in the database. On Render's free plan the server visits its own address every 10 minutes so it doesn't sleep through a nudge.
 - **In the MAUI app, nudges are local notifications** scheduled on the device from `/nudges`, so they fire when the app is closed and no APNs or FCM server is needed. The app reschedules after each sync, check-in or feedback answer. iOS allows 64 pending notifications per app, which is plenty for 2 days.
 - **Health data stays coarse.** The phone sends only `Poor / Ok / Good` and `Low / Normal / High`, never raw sleep or step counts. Calendar event details never leave the device; only a back-to-back yes/no is sent.
@@ -163,3 +163,5 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 - [ ] Tune context factors per user the same way rule trust is tuned
 
 Baseline rules describe general patterns and are not medical advice.
+
+Salus doesn't screen anyone or lock anyone out. A Find support page is one tap away, and opening it isn't recorded. The wording rules are in [docs/step-1-plan.md](docs/step-1-plan.md), and `WordingTests` checks the ones a test can.

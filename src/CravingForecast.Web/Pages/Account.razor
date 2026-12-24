@@ -28,6 +28,10 @@
                    aria-describedby="@(_signingIn ? null : "password-hint")" />
             @if (!_signingIn) { <span id="password-hint" class="tiny muted">At least 10 characters. A short phrase is easy to remember.</span> }
         </div>
+        @if (!_signingIn)
+        {
+            <label class="check"><input type="checkbox" @bind="_isAdult" @bind:after="() => _error = null" /> I'm 18 or older</label>
+        }
         @if (_error is not null) { <p class="error" role="alert">@_error</p> }
         <button class="btn btn-primary" type="submit" disabled="@_busy">
             @(_busy ? (_signingIn ? "Signing in…" : "Creating your account…") : (_signingIn ? "Sign in" : "Create account"))
@@ -40,6 +44,7 @@
     }
     <a class="btn btn-plain muted" href="help" style="margin-top:-12px">Help & FAQ</a>
     <a class="btn btn-plain muted small" href="privacy" style="margin-top:-20px">Privacy policy</a>
+    <a class="btn btn-plain muted small" href="support" style="margin-top:-20px">Find support</a>
     <button class="btn btn-plain" type="button" @onclick="SwitchMode">
         @(_signingIn ? "New here? Create an account" : "Already have an account? Sign in")
     </button>
@@ -49,6 +54,7 @@
     private bool _signingIn;
     private string _email = "";
     private string _password = "";
+    private bool _isAdult;
     private string? _error;
     private bool _busy;
 
@@ -86,6 +92,7 @@
         var email = _email.Trim();
         if (!email.Contains('@')) { _error = "Enter your email address."; return; }
         if (_password.Length == 0) { _error = "Enter your password."; return; }
+        if (!_signingIn && !_isAdult) { _error = "Salus is for adults. Tick the box to confirm you're 18 or older."; return; }
 
         _busy = true;
         _error = null;

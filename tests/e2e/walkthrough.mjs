@@ -7,6 +7,8 @@ import { chromium } from 'playwright';
 import { mkdir, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
+const hungerNote = "Salus won't ask you to resist physical hunger. If you're hungry, eat.";
+
 const [base = 'http://127.0.0.1:5080', out = 'shots'] = process.argv.slice(2);
 const sizes = {
   phone: { width: 390, height: 844 },
@@ -78,11 +80,41 @@ try {
     await page.screenshot({ path: `${out}/welcome-phone.png` });
   });
 
-  await step('create an account', async () => {
+  await step('Find support opens before sign-up, asks nothing and sends nothing to the server', async () => {
+    const calls = [];
+    const record = r => { if (r.url().includes('/api/')) calls.push(r.url()); };
+    page.on('request', record);
+    await page.getByRole('link', { name: 'Find support' }).click();
+    await page.waitForURL('**/support');
+    const call = page.getByRole('link', { name: 'Call 866-662-1235' });
+    await call.waitFor();
+    // Someone who needs these shouldn't have to scroll for them on a phone.
+    for (const link of [call, page.getByRole('link', { name: 'Call 988' }), page.getByRole('link', { name: 'Text 988' })]) {
+      const box = await link.boundingBox();
+      if (!box || box.y + box.height > sizes.phone.height) throw new Error('a support number is below the first screen');
+    }
+    if (await call.getAttribute('href') !== 'tel:+18666621235') throw new Error('the support number does not dial');
+    if (await page.locator('main input, .narrow input, form').count()) throw new Error('the support page should ask nothing');
+    await page.screenshot({ path: `${out}/support-phone.png` });
+    page.off('request', record);
+    if (calls.length) throw new Error(`opening support called the server: ${calls.join(', ')}`);
+    // A link straight to the page works too, signed out.
+    await page.goto(`${base}/support`);
+    await page.getByRole('link', { name: 'Call 866-662-1235' }).waitFor();
+    await page.goto(`${base}/welcome`);
+    await introGone(page);
+  });
+
+  await step('create an account, after confirming 18 or older', async () => {
     await page.getByRole('link', { name: 'Skip' }).click();
     await page.waitForURL('**/signup');
+    await page.getByRole('link', { name: 'Find support' }).waitFor();
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password').fill(password);
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.getByText("Tick the box to confirm you're 18 or older.").waitFor();
+    if (!page.url().endsWith('/signup')) throw new Error('sign-up went ahead without the 18+ box');
+    await page.getByLabel("I'm 18 or older").check();
     await page.screenshot({ path: `${out}/signup-phone.png` });
     await page.getByRole('button', { name: 'Create account' }).click();
     await page.waitForURL('**/quiz');
@@ -112,12 +144,25 @@ try {
   await step('check in', async () => {
     await page.getByRole('link', { name: 'Check in' }).first().click();
     await page.waitForURL('**/checkin');
+    await page.getByText(hungerNote).waitFor();
+    await page.getByRole('link', { name: 'Find support' }).waitFor();
     await page.getByRole('button', { name: 'Level 7' }).click();
     await page.getByRole('button', { name: 'Stressed after work' }).click();
     await page.screenshot({ path: `${out}/checkin-phone.png` });
     await page.getByRole('button', { name: 'Log it' }).click();
     await page.waitForURL('**/today');
     await page.getByText('Logged. Your forecast just updated.').waitFor();
+  });
+
+  await step('"Eating feels harder lately" opens support and changes nothing', async () => {
+    const forecast = () => page.evaluate(async () => (await fetch('/api/me/forecast')).text());
+    const before = await forecast();
+    await page.getByRole('link', { name: 'Eating feels harder lately' }).click();
+    await page.waitForURL('**/support');
+    await page.getByRole('heading', { name: 'Some things deserve a person' }).waitFor();
+    await page.getByRole('link', { name: 'Back to Salus' }).click();
+    await page.waitForURL('**/today');
+    if (await forecast() !== before) throw new Error('opening support changed the forecast');
   });
 
   await step('a mid-zone notification opens the check-in straight away', async () => {
@@ -142,7 +187,7 @@ try {
     const registrationId = await registered;
     await cdp.send('ServiceWorker.deliverPushMessage', {
       origin: new URL(base).origin, registrationId,
-      data: JSON.stringify({ title: 'Afternoon slump in 30 minutes', body: 'Greek yogurt with berries now.', url: '/today', tag: 'walkthrough' })
+      data: JSON.stringify({ title: 'Afternoon slump in 30 minutes', body: "If you're hungry, eat. One idea: yogurt with berries.", url: '/today', tag: 'walkthrough' })
     });
     await page.waitForFunction(async () =>
       (await (await navigator.serviceWorker.ready).getNotifications()).some(n => n.title === 'Afternoon slump in 30 minutes'), null, { timeout: 10000 });
@@ -160,6 +205,9 @@ try {
         await p.goto(`${base}/${route}`);
         await introGone(p);
         await p.getByRole('heading', { level: 1 }).waitFor();
+        const words = await p.locator('main').innerText();
+        if (/danger|at risk/i.test(words)) throw new Error(`${route} still says "danger" or "at risk"`);
+        if (route === 'insights') await p.getByRole('link', { name: 'Find support' }).waitFor();
         await p.screenshot({ path: `${out}/${route}-${size}.png` });
       }
       await c.close();
@@ -175,6 +223,7 @@ try {
     if (await answer.isVisible()) throw new Error('answers should start closed');
     await page.getByText('How do I get notifications on an iPhone or iPad?').click();
     await answer.waitFor();
+    await page.getByRole('link', { name: 'Find support' }).last().waitFor();
     await page.screenshot({ path: `${out}/help-phone.png`, fullPage: true });
   });
 

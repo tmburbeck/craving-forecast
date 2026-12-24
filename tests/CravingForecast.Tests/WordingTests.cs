@@ -1,0 +1,158 @@
+using System.Text.RegularExpressions;
+using CravingForecast.Core;
+using CravingForecast.Core.Contracts;
+using CravingForecast.Core.Presentation;
+
+namespace CravingForecast.Tests;
+
+/// <summary>
+/// Salus is for people who are tired of counting and tracking, so its words can't count, limit, scare or label.
+/// These tests hold that line where a test can. Limits and amounts are checked in tips only, so read page text yourself. Code names such as RiskLevel.Danger are fine.
+/// </summary>
+public class WordingTests
+{
+    private static readonly DateOnly Day = new(2026, 11, 20);
+
+    private static OnboardingProfile Profile(CravingType type, NudgeStyle style) => new(7, 23, WorkSchedule.Office, MealTime.Dinner,
+        GrazeDriver.Boredom, SkippedMeal.None, [Trigger.Slump], type, style, Day, "UTC");
+
+    private static IEnumerable<OnboardingProfile> EveryProfile() =>
+        from type in Enum.GetValues<CravingType>() from style in Enum.GetValues<NudgeStyle>() select Profile(type, style);
+
+    private static IEnumerable<string> EveryTip() =>
+        (from p in EveryProfile() from t in Enum.GetValues<Trigger>() from tip in NudgePlanner.TipsFor(p, t) select tip).Distinct();
+
+    private static IEnumerable<Nudge> EveryNudge() =>
+        from p in EveryProfile()
+        from t in Enum.GetValues<Trigger>()
+        let zone = new DangerZone(15, 16, t, 0.7, [15, 16])
+        from n in NudgePlanner.Plan(p, new Forecast(Day, 5, "Learning", 0.3, 0.2, [], [], [], [], [zone]))
+        select n;
+
+    private static IEnumerable<ZonePrompt> EveryPrompt()
+    {
+        var p = Profile(CravingType.Both, NudgeStyle.Mix);
+        var f = new Forecast(Day, 5, "Learning", 0.3, 0.2, [], [], [], [], [new DangerZone(15, 16, Trigger.Slump, 0.7, [15, 16])]);
+        return [.. MidZoneCheckIns.Plan(p, f), .. FeedbackReminders.Plan(p, f)];
+    }
+
+    [Fact]
+    public void Patterns_name_a_time_of_day_never_the_person()
+    {
+        // "Boredom Grazer" or "Weekend Drifter" says who you are; "Quiet time at home" says when.
+        foreach (var name in ArchetypeCatalog.All.Select(a => a.Name))
+            Assert.DoesNotMatch(@"(?i)\b(?!hunger|later|after)\w+(er|or)\b", name);
+    }
+
+    [Fact]
+    public void Someone_inside_a_craving_window_is_told_to_eat_if_hungry()
+    {
+        var zone = new ZoneDto(15, 16, "3–5 PM", Trigger.Slump, 0.7);
+        var o = OutlookBuilder.For(new ForecastDto(Day, 5, "Learning", 0.3, 0.2, [], [], [], [zone], [], null), Day.ToDateTime(new TimeOnly(15, 0)));
+        Assert.Contains("If you're hungry, eat.", o.Detail);
+
+        var p = Profile(CravingType.Both, NudgeStyle.Mix);
+        var f = new Forecast(Day, 5, "Learning", 0.3, 0.2, [], [], [], [], [new DangerZone(15, 16, Trigger.Slump, 0.7, [15, 16])]);
+        Assert.Contains("If you're hungry, eat.", Assert.Single(MidZoneCheckIns.Plan(p, f)).Body);
+    }
+
+    [Theory]
+    [InlineData(14, "Next craving window at 3\u00A0PM")] // 2:30 PM: the nudge has gone out, the window hasn't started
+    [InlineData(15, "No more craving windows after this one")]
+    [InlineData(18, "No more craving windows today")]
+    public void Today_never_says_the_windows_are_over_when_one_is_about_to_start(int hour, string title)
+    {
+        var f = new ForecastDto(Day, 5, "Learning", 0.3, 0.2, [], [], [], [new ZoneDto(15, 16, "3–5 PM", Trigger.Slump, 0.7)], [], null);
+        Assert.Equal(title, OutlookBuilder.WithoutNudge(f, Day.ToDateTime(new TimeOnly(hour, 30))));
+    }
+
+    [Fact]
+    public void Tips_never_set_a_portion_or_limit_food()
+    {
+        Assert.NotEmpty(EveryTip());
+        foreach (var tip in EveryTip())
+        {
+            Assert.DoesNotMatch(@"\d", tip);
+            Assert.DoesNotMatch(new Regex(@"\b(cups?|portion\w*|calorie\w*|instead|wait it out|distract\w*|limit|only|one treat|put the bag away|close the kitchen|brush your teeth|resist|avoid|guilt\w*|healthy|better)\b", RegexOptions.IgnoreCase), tip);
+        }
+    }
+
+    [Fact]
+    public void Every_nudge_tells_a_hungry_person_to_eat_before_it_offers_anything_else()
+    {
+        Assert.NotEmpty(EveryNudge());
+        foreach (var n in EveryNudge())
+        {
+            var eat = n.Body.IndexOf("If you're hungry, eat.", StringComparison.Ordinal);
+            Assert.True(eat >= 0, n.Body);
+            Assert.True(eat < n.Body.IndexOf(n.Tips[0], StringComparison.Ordinal), n.Body);
+        }
+    }
+
+    [Fact]
+    public void The_hunger_note_is_worded_exactly() =>
+        Assert.Equal("Salus won't ask you to resist physical hunger. If you're hungry, eat.", Notes.Hunger);
+
+    [Fact]
+    public void Shared_wording_never_scares_or_labels()
+    {
+        var zone = new ZoneDto(15, 16, "3–5 PM", Trigger.Slump, 0.7);
+        ForecastDto Dto(params ZoneDto[] zones) => new(Day, 5, "Learning", 0.3, 0.2, [], [], [], zones, [], null);
+        var outlooks = new[] { 9, 15, 21 }.Select(h => OutlookBuilder.For(Dto(zone), Day.ToDateTime(new TimeOnly(h, 0))));
+        var factors = from day in Enum.GetValues<DayOfWeek>()
+                      from sleep in Enum.GetValues<SleepQuality>()
+                      from activity in Enum.GetValues<ActivityLevel>()
+                      from f in ContextSignals.For(Profile(CravingType.Both, NudgeStyle.Mix), day, new DailyContext(Day, sleep, true, activity))
+                      select f.Label;
+
+        string[] texts =
+        [
+            TriggerLabels.FeedbackPrompt(zone),
+            .. outlooks.SelectMany(o => new[] { o.Status, o.Headline, o.Detail }),
+            .. EveryNudge().SelectMany(n => new[] { n.Title, n.Body }),
+            .. factors,
+            .. ArchetypeCatalog.All.SelectMany(a => a.Windows(Profile(CravingType.Both, NudgeStyle.Mix)).Select(w => w.Name).Append(a.Name).Append(a.Description)),
+            .. new[] { 1, 5, 10, 20 }.Select(PersonalizationSchedule.Phase),
+            .. EveryPrompt().SelectMany(p => new[] { p.Title, p.Body }),
+            .. OnboardingQuiz.Questions.SelectMany(q => q.Options.Select(o => o.Label).Append(q.Text))
+        ];
+        foreach (var text in texts) AssertCalm(text);
+    }
+
+    /// <summary>Reads the web app's source, since most of its wording lives in the pages themselves.</summary>
+    [Fact]
+    public void Web_pages_never_scare_or_label()
+    {
+        var web = Path.Combine(RepoRoot(), "src", "CravingForecast.Web");
+        string[] files =
+        [
+            .. Directory.EnumerateFiles(web, "*.razor", SearchOption.AllDirectories),
+            .. Directory.EnumerateFiles(Path.Combine(web, "Services"), "*.cs"),
+            Path.Combine(web, "wwwroot", "index.html"),
+            Path.Combine(web, "wwwroot", "manifest.webmanifest"),
+            Path.Combine(RepoRoot(), "src", "CravingForecast.Api", "Program.cs"),
+            Path.Combine(RepoRoot(), "src", "CravingForecast.Api", "Email.cs")
+        ];
+        Assert.True(files.Length > 20);
+        foreach (var file in files.Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")))
+            foreach (var line in File.ReadLines(file))
+            {
+                var words = CodeNames.Replace(line, "");
+                Assert.False(Scary.IsMatch(words), $"{Path.GetFileName(file)}: {line.Trim()}");
+            }
+    }
+
+    private static readonly Regex Scary = new(@"\b(danger\w*|risk\w*|flagged|disorder\w*|symptom\w*|patients?|diagnosed|impulse control|willpower|decision fatigue|ghrelin|leptin)\b", RegexOptions.IgnoreCase);
+
+    /// <summary>Names only the code uses (types, properties, style classes and colours), and the helpline's own name.</summary>
+    private static readonly Regex CodeNames = new(@"RiskLevel\.Danger|RiskLevel|RiskChart|Risk\.\w+|\w+\.Risk\b|_risk\b|--danger(-text)?|""danger-text""|class=""[^""]*""|National Alliance for Eating Disorders");
+
+    private static void AssertCalm(string text) => Assert.False(Scary.IsMatch(text), text);
+
+    private static string RepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "CravingForecast.sln"))) dir = dir.Parent;
+        return dir?.FullName ?? throw new InvalidOperationException("Couldn't find the repository folder.");
+    }
+}

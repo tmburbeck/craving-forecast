@@ -28,7 +28,7 @@
     }
 
     <p class="small muted center">Still stuck? Sign out and back in from Insights, ask for a password reset from the sign-in screen, or send a message.</p>
-    <p class="small muted center"><a href="contact">Contact Salus</a> · <a href="privacy">Privacy policy</a></p>
+    <p class="small muted center"><a href="support">Find support</a> · <a href="contact">Contact Salus</a> · <a href="privacy">Privacy policy</a></p>
 </div>
 
 @code {
@@ -39,31 +39,35 @@
         ("Getting started",
         [
             ("What does Salus do?",
-             "<p>Instead of logging food, you tell Salus how hungry or tempted you feel now and then. It learns the hours when cravings tend to hit you, your <b>danger zones</b>, and gives you a heads-up before each one with an idea that fits.</p>"),
-            ("What is a danger zone?",
-             "<p>A stretch of the day when your craving risk is high: 55% or more. On <b>Today</b> they're the dark walnut bars in the chart and they're listed under <b>Danger zones today</b>. Calm (sage) and Watch (honey) hours are lower risk.</p>"),
+             "<p>Instead of logging food, you tell Salus how hungry or tempted you feel now and then. It learns the hours when cravings tend to hit you, your <b>craving windows</b>, and gives you a heads-up before each one with an idea that fits.</p>"),
+            ("What is a craving window?",
+             "<p>A stretch of the day when cravings look most likely: usually 55% or more in the forecast or, on a quieter day, just the strongest hour. They're listed on <b>Today</b> under <b>Craving windows today</b>. In the chart, hours at 55% or more are dark walnut. Cravings are less likely in Watch (honey) hours, and least likely in Calm (sage) ones. A window isn't a warning. It's a heads-up, so you can decide what sounds good.</p>"),
             ("How can Salus predict anything on day one?",
-             "<p>The quiz matches you to one or more craving patterns, such as the <i>Afternoon Slumper</i>, and Salus starts from those. As you check in, your own data takes over: about half of the forecast by day 7 and all of it by day 14. <b>Insights</b> shows how personal today's forecast is.</p>"),
+             "<p>The quiz matches you to one or more craving patterns, such as an <i>Afternoon dip</i>, and Salus starts from those. As you check in, your own data takes over: up to half of the forecast by day 7 and up to all of it by day 14. <b>Insights</b> shows how personal today's forecast is.</p>"),
             ("Do I need to log what I eat?",
-             "<p>No. Salus never asks what you ate. It only asks how strong the pull is, from 1 to 10, and optionally what's going on.</p>")
+             "<p>No. Salus never asks what you ate. It only asks how strong the pull is, from 1 to 10, and optionally what's going on. There's nothing to count, weigh or add up.</p>"),
+            ("Who is Salus for?",
+             "<p>Adults, 18 or older, who are tired of counting and tracking.</p>"),
+            ("What if I'm actually hungry?",
+             $"<p>{Notes.Hunger} Eating is never a slip, a miss or something to make up for.</p>")
         ]),
         ("Daily use",
         [
             ("How do I check in?",
-             "<p>Tap <b>+</b> (or <b>Check in</b> on a computer), pick a number from 1 to 10 and, if you like, tag what's going on. It takes a few seconds. Check in whenever you notice hunger or a craving, especially around your danger zones. The more you check in, the faster the forecast becomes yours.</p>"),
+             "<p>Tap <b>+</b> (or <b>Check in</b> on a computer), pick a number from 1 to 10 and, if you like, tag what's going on. It takes a few seconds. Check in whenever you notice hunger or a craving, especially around your craving windows. The more you check in, the faster the forecast becomes yours.</p>"),
             ("What does \"Was this accurate?\" do?",
-             "<p>After a danger zone has passed, Today asks whether it was right. <b>Yes, it hit</b> and <b>I was fine</b> tell Salus which predictions to trust; <b>Different time</b> moves the zone. A miss teaches it more than a regular check-in, so even a quick \"I was fine\" helps. You can see each rule's trust in <b>Insights</b>.</p>"),
+             "<p>After a craving window has passed, Today asks whether it was right. <b>Yes, it hit</b> and <b>I was fine</b> tell Salus which predictions to trust; <b>Different time</b> moves the window. A miss teaches it more than a regular check-in, so even a quick \"I was fine\" helps. You can see each rule's trust in <b>Insights</b>.</p>"),
             ("Why does it ask how I slept?",
-             "<p>A poor night's sleep raises craving risk across the whole next day, so one tap each morning makes the forecast more accurate. Only <i>well</i>, <i>okay</i> or <i>poorly</i> is saved.</p>"),
-            ("Why did my danger zones change?",
+             "<p>Cravings often feel stronger after a poor night's sleep, so one tap each morning makes the forecast more accurate. Only <i>well</i>, <i>okay</i> or <i>poorly</i> is saved.</p>"),
+            ("Why did my craving windows change?",
              "<p>That's Salus learning. Your check-ins, your sleep answer and your \"Was this accurate?\" answers all move the forecast, and Friday evenings and Sunday afternoons have their own patterns.</p>")
         ]),
         ("Notifications",
         [
             ("When will Salus notify me?",
-             "<p>Up to three times for each danger zone:</p>"
-           + "<ul><li><b>30 minutes before it starts</b>, with a short message and one idea: a filling snack or a quick distraction, depending on your quiz answers.</li>"
-           + "<li><b>Halfway through</b>, for zones of two hours or more, asking how you're doing. Tapping it opens a check-in. Skipped if you've already checked in during the zone.</li>"
+             "<p>Up to three times for each craving window:</p>"
+           + "<ul><li><b>30 minutes before it starts</b>, with a short message and one idea: something to eat or something to do, depending on your quiz answers.</li>"
+           + "<li><b>Halfway through</b>, for windows of two hours or more, asking how you're doing. Tapping it opens a check-in. Skipped if you've already checked in during the window.</li>"
            + "<li><b>15 minutes after it ends</b>, asking \"Was this accurate?\" Skipped if you've already answered.</li></ul>"
            + "<p>Nothing after 11 PM except the heads-up, and Salus doesn't send anything else.</p>"),
             ("How do I turn notifications on?",
@@ -88,10 +92,12 @@
            + "Your account, check-ins, quiz answers and everything Salus learned about you are erased for good, and notifications stop on every device. "
            + "It can't be undone, but you're welcome to sign up again and start fresh.</p>")
         ]),
-        ("Health and safety",
+        ("Support",
         [
             ("Is Salus medical advice?",
-             "<p>No. Salus describes general patterns in hunger and cravings to help you plan ahead. It isn't a diagnosis or treatment. If eating feels out of your control or is causing you distress, please talk to a doctor or another qualified professional.</p>")
+             "<p>No. Salus describes general patterns in hunger and cravings to help you plan ahead. It isn't medical care, and it doesn't promise a health result.</p>"),
+            ("What if I'd like to talk to someone?",
+             "<p>If food or eating has started to feel harder, talking to a person can help. <a href=\"support\">Find support</a> lists people you can call. Opening it changes nothing in Salus, and Salus doesn't record that you looked.</p>")
         ])
     ];
 }

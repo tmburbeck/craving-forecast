@@ -36,51 +36,54 @@ public sealed record Archetype(
 
 public sealed record ArchetypeMatch(Archetype Archetype, double Score, double Strength);
 
-/// <summary>Layer 1: rule-based archetypes built from patterns seen in counseling sessions.</summary>
+/// <summary>
+/// Layer 1: rule-based archetypes built from patterns seen in counseling sessions. Names describe a time of day,
+/// never the person. The ids are saved with each account's rule trust, so they don't change when a name does.
+/// </summary>
 public static class ArchetypeCatalog
 {
     private static int B(bool x) => x ? 1 : 0;
 
     public static readonly IReadOnlyList<Archetype> All =
     [
-        new("slump", "Afternoon Slumper",
-            "Energy dips 2–3 hours after lunch; reaches for quick sugar or caffeine.",
+        new("slump", "Afternoon dip",
+            "Energy dips 2–3 hours after lunch, and something sweet or a coffee sounds good.",
             p => 1 + B(p.LargestMeal == MealTime.Lunch) + B(p.Skip == SkippedMeal.Breakfast) + 2 * B(p.Has(Trigger.Slump)) + B(p.Has(Trigger.Sleep)),
-            p => [new("slump", "Afternoon Slumper", Hours.Range(p.WakeHour + 7, p.WakeHour + 8), 0.40, Trigger.Slump)]),
+            p => [new("slump", "Afternoon dip", Hours.Range(p.WakeHour + 7, p.WakeHour + 8), 0.40, Trigger.Slump)]),
 
-        new("revenge", "Revenge Bedtime Snacker",
-            "Decision fatigue peaks in the last two hours before bed; snacking feels like reclaimed time.",
+        new("revenge", "Late-evening wind-down",
+            "The last two hours before bed are finally yours, and a snack is part of winding down.",
             p => 1 + 2 * B(p.Graze == GrazeDriver.Fatigue) + 2 * B(p.Has(Trigger.Late)) + B(p.Has(Trigger.Tv)) + 2 * B(p.LargestMeal == MealTime.Late),
-            p => [new("revenge", "Revenge Bedtime Snacker", Hours.Range(p.BedHourExtended - 2, p.BedHourExtended - 1), 0.44, Trigger.Late)]),
+            p => [new("revenge", "Late-evening wind-down", Hours.Range(p.BedHourExtended - 2, p.BedHourExtended - 1), 0.44, Trigger.Late)]),
 
-        new("decompress", "Post-Work Decompressor",
-            "The commute home or end of shift is when stress turns into eating.",
+        new("decompress", "After-work unwind",
+            "The end of the workday is when stress and cravings often show up together.",
             p => 2 * B(p.Graze == GrazeDriver.Stress) + 2 * B(p.Has(Trigger.Stress))
                  + B(p.Schedule is WorkSchedule.Office or WorkSchedule.Early or WorkSchedule.Evening),
-            p => [new("decompress", "Post-Work Decompressor", Hours.Range(p.WorkEndHour, p.WorkEndHour + 2), 0.40, Trigger.Stress)]),
+            p => [new("decompress", "After-work unwind", Hours.Range(p.WorkEndHour, p.WorkEndHour + 2), 0.40, Trigger.Stress)]),
 
-        new("backload", "Backloader",
+        new("backload", "Hunger later in the day",
             "Light or skipped early meals push hunger into the afternoon and evening.",
             p => 2 * B(p.Skip == SkippedMeal.Breakfast) + B(p.LargestMeal is MealTime.Dinner or MealTime.Late) + 2 * B(p.Has(Trigger.Gap)),
             p =>
             [
-                new("backload-gap", "Backloader: midday gap", Hours.Range(p.WakeHour + 4, p.WakeHour + 6), 0.32, Trigger.Gap),
-                new("backload-eve", "Backloader: evening", Hours.Range(p.BedHourExtended - 5, p.BedHourExtended - 4), 0.22, Trigger.Gap)
+                new("backload-gap", "Hunger later in the day: midday gap", Hours.Range(p.WakeHour + 4, p.WakeHour + 6), 0.32, Trigger.Gap),
+                new("backload-eve", "Hunger later in the day: evening", Hours.Range(p.BedHourExtended - 5, p.BedHourExtended - 4), 0.22, Trigger.Gap)
             ]),
 
-        new("grazer", "Boredom Grazer",
-            "Unstructured time at home leads to repeated small trips to the kitchen.",
+        new("grazer", "Quiet time at home",
+            "Unstructured time at home makes the kitchen more tempting.",
             p => 2 * B(p.Graze == GrazeDriver.Boredom) + 2 * B(p.Has(Trigger.Bored)) + 2 * B(p.Schedule == WorkSchedule.Remote) + 0.5 * B(p.Has(Trigger.Tv)),
             p =>
             [
-                new("graze-pm", "Boredom Grazer: afternoon", Hours.Range(p.WakeHour + 8, p.WakeHour + 10), 0.30, Trigger.Bored),
-                new("graze-eve", "Boredom Grazer: evening", Hours.Range(p.BedHourExtended - 4, p.BedHourExtended - 3), 0.24, Trigger.Tv)
+                new("graze-pm", "Quiet time at home: afternoon", Hours.Range(p.WakeHour + 8, p.WakeHour + 10), 0.30, Trigger.Bored),
+                new("graze-eve", "Quiet time at home: evening", Hours.Range(p.BedHourExtended - 4, p.BedHourExtended - 3), 0.24, Trigger.Tv)
             ]),
 
-        new("weekend", "Weekend Drifter",
-            "Structure loosens Friday to Sunday; social meals and long afternoons add up.",
+        new("weekend", "Weekends",
+            "Structure loosens Friday to Sunday; social meals and long afternoons bring more cravings.",
             p => 0.5 + 2 * B(p.Has(Trigger.Social)),
-            p => [new("weekend", "Weekend Drifter", Hours.Range(12, 21), 0.24, Trigger.Social,
+            p => [new("weekend", "Weekends", Hours.Range(12, 21), 0.24, Trigger.Social,
                       [DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday])])
     ];
 

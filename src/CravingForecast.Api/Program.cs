@@ -395,7 +395,7 @@ me.MapPost("/push/test", async (ClaimsPrincipal user, AppDbContext db, IPushSend
     var sent = 0;
     foreach (var s in await db.PushSubscriptions.Where(s => s.UserId == id).ToListAsync())
         if (await sender.SendAsync(s, new PushMessage("Notifications are on",
-                "Salus will give you a heads-up 30 minutes before each danger zone.", "/today", "salus-test")) == PushResult.Sent)
+                "Salus will give you a heads-up 30 minutes before each craving window.", "/today", "salus-test")) == PushResult.Sent)
             sent++;
     return Results.Ok(new PushTestResponse(sent));
 });
