@@ -150,11 +150,11 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
     }
 
     /// <summary>The weekly look back, asked for only by the screen that shows it.</summary>
-    public Task<ReflectionDto?> GetReflectionAsync() =>
+    public Task<StoryDto?> GetWeekAsync() =>
 #if DEBUG
-        _example ? Task.FromResult<ReflectionDto?>(new([WeeklyText.Mostly([DayPart.Afternoon]), WeeklyText.Around(Cue.LongGap)])) :
+        _example ? Task.FromResult<StoryDto?>(ExampleWeek()) :
 #endif
-        api.GetReflectionAsync();
+        api.GetWeekAsync();
 
     private readonly SemaphoreSlim _reminding = new(1, 1);
 
@@ -206,6 +206,22 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
 
 #if DEBUG
     private bool _example;
+
+    /// <summary>A made-up week with every kind of slide.</summary>
+    public static StoryDto ExampleWeek()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var monday = WeeklyStory.Week(today).From;
+        DateTimeOffset At(int day, int hour) => new(monday.AddDays(day).ToDateTime(new TimeOnly(hour, 0)), TimeSpan.Zero);
+        CheckIn[] checkIns =
+        [
+            new(At(0, 15), 9, [], Cues: [Cue.LongGap, Cue.Tv]), new(At(1, 15), 9, [], Cues: [Cue.LongGap, Cue.Tv], Mood: Mood.Stressed), new(At(2, 15), 6, [], Cues: [Cue.LongGap], Mood: Mood.Stressed),
+            new(At(3, 14), 6, [], Cues: [Cue.LongGap, Cue.ClockTime]), new(At(3, 19), 5, []), new(At(5, 19), 5, [])
+        ];
+        return WeeklyStory.For(new(checkIns, [new(monday, SleepQuality.Poor), new(monday.AddDays(1), SleepQuality.Poor)],
+            [new(At(0, 12), PhysicalHunger.Yes), new(At(1, 12), PhysicalHunger.Yes)],
+            [new(Guid.Empty, At(0, 15), LoopChoice.Ate, 9, FollowUpAnswer.Better), new(Guid.Empty, At(1, 15), LoopChoice.Ate, 9, FollowUpAnswer.Better)]), TimeZoneInfo.Utc, today);
+    }
 
     /// <summary>An example day, so the simulator can show Today without an account.</summary>
     public void ShowExample(AsksDto? asks = null, bool checkoutBody = false)

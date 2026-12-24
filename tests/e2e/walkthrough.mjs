@@ -473,20 +473,58 @@ try {
     await answer('Start remembering').waitFor();
   });
 
-  await step('Insights sums up last week in a few words, and says nothing when there is nothing to say', async () => {
-    const weekly = page.getByRole('heading', { name: 'Last week, in a few words' });
-    const asked = page.waitForResponse('**/api/me/reflection');
+  await step('the weekly story: nothing for a new account, then a few slides moved by tap, button and arrow keys', async () => {
+    const open = page.getByRole('link', { name: 'See your week' });
+    const asked = page.waitForResponse('**/api/me/week');
     await page.goto(`${base}/insights`);
-    if ((await (await asked).json()).sentences.length) throw new Error('a new account already has a last week');
+    if ((await (await asked).json()).slides.length) throw new Error('a new account already has a last week');
     await settled(page);
-    if (await weekly.count()) throw new Error('an empty week is on the screen');
-    await page.route('**/api/me/reflection', r => r.fulfill({ json: { sentences: ['Last week, cravings showed up mostly in the afternoon.', "They often came when it had been a while since you ate. That can be hunger. If you're hungry, eat."] } }));
+    if (await open.count()) throw new Error('an empty week is offered');
+
+    const hungry = "If you're hungry, eat.";
+    const slides = [
+      { scene: 'Opening', title: 'Your week', lines: ['A short look back, from your own answers.'] },
+      { scene: 'When', title: 'When cravings came', lines: ['Mostly in the afternoon.', 'The pull often felt lighter than the week before.'], hills: [0.25, 1, 0.5, 0.25] },
+      { scene: 'Around', title: 'What was around them', lines: [`It had often been a while since you ate. That can be hunger. ${hungry}`],
+        clouds: [{ text: 'A while since eating', size: 3 }, { text: 'TV or scrolling', size: 2 }, { text: 'Stressed', size: 2 }, { text: 'The usual time', size: 1 }] },
+      { scene: 'Sleep', title: 'Sleep made a difference', lines: ['The pull was often stronger on days after a short night.'] },
+      { scene: 'Working', title: "What's working", lines: ['You noticed when you were hungry. Listening to that is a real skill.', 'Eating what you wanted often felt better than you expected.', "You checked in with yourself, and that's what makes the forecast yours."] },
+      { scene: 'Focus', title: 'Eat before the pull gets loud', lines: ["Signs of hunger were often there. Try eating something you like a little earlier in the afternoon. Any time you're hungry, eat."] },
+    ];
+    await page.route('**/api/me/week', r => r.fulfill({ json: { from: '2026-12-14', to: '2026-12-20', slides } }));
     await page.reload();
-    await page.getByText('That can be hunger.').evaluate(x => x.scrollIntoView({ block: 'center' }));
-    await weekly.waitFor();
+    await open.scrollIntoViewIfNeeded();
     await settled(page);
-    await page.screenshot({ path: `${out}/weekly-phone.png` });
-    await page.unroute('**/api/me/reflection');
+    await page.screenshot({ path: `${out}/week-card-phone.png` });
+    await open.click();
+    const heading = n => page.getByRole('heading', { level: 1, name: slides[n].title, exact: true });
+    for (let i = 0; i < slides.length; i++) {
+      await heading(i).waitFor();
+      for (const line of slides[i].lines) await page.getByText(line, { exact: true }).waitFor();
+      await settled(page);
+      // The words have to end above the buttons on a small phone too.
+      for (const [name, size] of [['phone', sizes.phone], ['small', { width: 375, height: 667 }]]) {
+        await page.setViewportSize(size);
+        const words = await page.locator('.story-words').evaluate(x => x.getBoundingClientRect().top + x.scrollHeight);
+        const foot = (await page.locator('.story-foot').boundingBox()).y;
+        if (words > foot) throw new Error(`slide ${i + 1} runs under the buttons on a ${name} screen`);
+        await page.screenshot({ path: `${out}/week-${i + 1}-${name}.png` });
+      }
+      await page.setViewportSize(sizes.phone);
+      if (i === 0) await page.getByRole('button', { name: 'Next' }).click();
+      else if (i === 1) await page.mouse.click(340, 380);
+      else if (i < slides.length - 1) await page.keyboard.press('ArrowRight');
+    }
+    await page.setViewportSize(sizes.desktop);
+    await settled(page);
+    await page.screenshot({ path: `${out}/week-desktop.png` });
+    await page.setViewportSize(sizes.phone);
+    await page.mouse.click(40, 380);
+    await heading(slides.length - 2).waitFor();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('link', { name: 'Done' }).click();
+    await page.waitForURL('**/insights');
+    await page.unroute('**/api/me/week');
   });
 
   await step('a check-in that cannot be saved says so, and the wave is still there', async () => {

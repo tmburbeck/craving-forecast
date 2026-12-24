@@ -1,15 +1,16 @@
 using CravingForecast.Core.Contracts;
 using CravingForecast.Core.Presentation;
 using CravingForecast.Mobile.Services;
+using Microsoft.Maui.Controls.Shapes;
 
 namespace CravingForecast.Mobile.Pages;
 
-/// <summary>The weekly look back. It's an extra, so it stays hidden until it has something to say, and when it can't be fetched.</summary>
+/// <summary>The way in to the weekly story. It's an extra, so it stays hidden until there's a week to show, and when it can't be fetched.</summary>
 internal sealed class WeeklyView : ContentView
 {
     private readonly ForecastStore _store;
     private ForecastDto? _forecast;
-    private bool _kept;
+    private bool _kept, _opening;
 
     public WeeklyView(ForecastStore store)
     {
@@ -25,16 +26,42 @@ internal sealed class WeeklyView : ContentView
         var (forecast, kept) = (_store.Forecast, _store.KeepsAnswers);
         if (ReferenceEquals(forecast, _forecast) && kept == _kept) return;
         (_forecast, _kept) = (forecast, kept);
-        IReadOnlyList<string> said = [];
+        StoryDto? story = null;
         if (forecast is not null)
         {
-            try { said = (await _store.GetReflectionAsync())?.Sentences ?? []; }
+            try { story = await _store.GetWeekAsync(); }
             catch (Exception) { /* nothing to show this time */ }
             if (!ReferenceEquals(forecast, _forecast) || kept != _kept) return; // a newer one is on its way
         }
-        var words = UI.Stack(8, UI.Title(WeeklyText.Title));
-        foreach (var x in said) words.Add(UI.Body(x));
-        Content = UI.Card(words, Theme.Soft, outline: false, padding: 22);
-        IsVisible = said.Count > 0;
+        IsVisible = story is { Slides.Count: > 0 };
+        Content = IsVisible ? Card(story!) : null;
+    }
+
+    private View Card(StoryDto story)
+    {
+        var picture = new GraphicsView { Drawable = new StoryDrawing(below: 60), BackgroundColor = Colors.Transparent, InputTransparent = true };
+        AutomationProperties.SetIsInAccessibleTree(picture, false);
+        var words = UI.Stack(6, UI.Title(WeeklyText.CardTitle), UI.Text(WeeklyText.CardLine, 16).Also(l => l.LineHeight = 1.15));
+        words.HorizontalOptions = LayoutOptions.Start;
+        words.MaximumWidthRequest = 200; // clear of the sun
+        words.Margin = new Thickness(22);
+        var open = UI.Primary(WeeklyText.Open, () => Open(story));
+        open.Margin = new Thickness(22);
+        open.VerticalOptions = LayoutOptions.End;
+        return new Border
+        {
+            Content = new Grid { Children = { picture, words, open } },
+            HeightRequest = 320,
+            StrokeThickness = 0,
+            StrokeShape = new RoundRectangle { CornerRadius = 28 }
+        };
+    }
+
+    private async void Open(StoryDto story)
+    {
+        if (_opening) return; // a double tap opens it once
+        _opening = true;
+        try { await Navigation.PushModalAsync(new StoryPage(story)); }
+        finally { _opening = false; }
     }
 }

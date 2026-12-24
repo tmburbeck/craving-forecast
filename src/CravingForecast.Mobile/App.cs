@@ -79,6 +79,7 @@ public class App : Application
             case "today-lower": return Home(new AsksDto(true, null, Glp: ExampleGlp with { AskComfort = false })).Also(page => page.ShowLower());
             case "today-sleep": return Home().Also(page => page.ShowSleep());
             case "insights": return Home().Also(page => page.ShowInsights());
+            case "week-1" or "week-2" or "week-3" or "week-4" or "week-5" or "week-6": return new StoryPage(ForecastStore.ExampleWeek(), screen[^1] - '1');
             case "glp-off" or "glp-on" or "glp-care":
                 _services.GetRequiredService<ForecastStore>().ShowExample(new AsksDto(true, null, Glp: screen == "glp-off" ? null : ExampleGlp));
                 return _services.GetRequiredService<GlpPage>().Also(page => page.ToCare = screen == "glp-care");

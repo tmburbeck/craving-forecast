@@ -1,3 +1,4 @@
+using System.Globalization;
 using CravingForecast.Core.Contracts;
 
 namespace CravingForecast.Core.Presentation;
@@ -46,6 +47,13 @@ public static class TimeText
     {
         var h = ((hour % 24) + 24) % 24;
         return $"{(h % 12 == 0 ? 12 : h % 12)}\u00A0{(h < 12 ? "AM" : "PM")}";
+    }
+
+    /// <summary>"December 14–20", or "December 28 – January 3" across two months.</summary>
+    public static string Days(DateOnly from, DateOnly to)
+    {
+        static string Day(DateOnly d) => d.ToString("MMMM d", CultureInfo.InvariantCulture);
+        return from.Month == to.Month ? $"{Day(from)}–{to.Day}" : $"{Day(from)} – {Day(to)}";
     }
 
     /// <summary>"3p", "12a": for chart axes.</summary>
@@ -311,15 +319,37 @@ public static class CueText
     public static string Of(Mood mood) => mood.ToString();
 }
 
-/// <summary>The weekly look back's sentences. They say what was there, never how well someone did.</summary>
+/// <summary>The words of the weekly look back. Every focus ends by saying to eat when hungry, and none asks anyone to eat less.</summary>
 public static class WeeklyText
 {
-    public const string Title = "Last week, in a few words";
-    public const string Quiet = "Your answers showed little pull last week. Some weeks are like that.";
-    public const string AnyTime = "Cravings came at different times of day last week, with no clear pattern.";
-    public const string PoorSleep = "The pull was often stronger on days after a short night.";
+    public const string CardTitle = "Your week is ready";
+    public const string CardLine = "A short look back, from your own answers.";
+    public const string Open = "See your week";
 
-    public static string Mostly(IReadOnlyList<DayPart> parts) => $"Last week, cravings showed up mostly {string.Join(" and ", parts.Select(During))}.";
+    public const string OpeningTitle = "Your week";
+    public const string OpeningLine = "A short look back, from your own answers.";
+
+    public const string WhenTitle = "When cravings came";
+    public const string Quiet = "Your answers showed little pull last week. Some weeks are like that.";
+    public const string AnyTime = "They came at different times of day, with no clear pattern.";
+    public const string Lighter = "The pull often felt lighter than the week before.";
+    public const string Louder = "The pull often felt stronger than the week before. That happens, and it can mean you need more food or rest.";
+
+    public const string AroundTitle = "What was around them";
+    public const string SleepTitle = "Sleep made a difference";
+    public const string ShortNights = "The pull was often stronger on days after a short night.";
+
+    public const string WorkingTitle = "What's working";
+    public const string HeardHunger = "You noticed when you were hungry. Listening to that is a real skill.";
+    public const string EatingFeltGood = "Eating what you wanted often felt better than you expected.";
+    public const string CravingEased = "When you gave a craving a moment, it often eased.";
+    public const string Paused = "You paused with your cravings, then chose for yourself.";
+    public const string Noticed = "You checked in with yourself, and that's what makes the forecast yours.";
+    public const string LookedBack = "You looked back on your days, and that's what makes the forecast yours.";
+
+    public const string FocusCaption = "One thing for this week";
+
+    public static string Mostly(IReadOnlyList<DayPart> parts) => $"Mostly {string.Join(" and ", parts.Select(During))}.";
 
     private static string During(DayPart part) => part switch
     {
@@ -334,22 +364,51 @@ public static class WeeklyText
 
     public static string Around(Cue cue) => cue switch
     {
-        Cue.Growling => "Your stomach was often growling when they came. That can be hunger. If you're hungry, eat.",
-        Cue.LongGap => "They often came when it had been a while since you ate. That can be hunger. If you're hungry, eat.",
-        Cue.LowEnergy => "Your energy was often low when they came. That can be hunger. If you're hungry, eat.",
+        Cue.Growling => "Your stomach was often growling. That can be hunger. If you're hungry, eat.",
+        Cue.LongGap => "It had often been a while since you ate. That can be hunger. If you're hungry, eat.",
+        Cue.LowEnergy => "Your energy was often low. That can be hunger. If you're hungry, eat.",
         Cue.SeeingFood => "Seeing or smelling food was often part of it.",
         Cue.Tv => "TV or scrolling was often part of it.",
-        Cue.Social => "Other people were often around when they came.",
+        Cue.Social => "Other people were often there.",
         Cue.ClockTime => "They often came at a usual time.",
-        Cue.PoorSleep => "They often came when you had slept poorly.",
-        _ => "They often came when you were up late."
+        Cue.PoorSleep => "You had often slept poorly.",
+        _ => "You were often up late."
     };
 
     public static string Around(Mood mood) => mood switch
     {
-        Mood.Irritable or Mood.Restless => $"You often felt {mood.ToString().ToLowerInvariant()} when they came. That can be hunger. If you're hungry, eat.",
-        _ => $"You often felt {mood.ToString().ToLowerInvariant()} when they came."
+        Mood.Irritable or Mood.Restless => $"You often felt {mood.ToString().ToLowerInvariant()}. That can be hunger. If you're hungry, eat.",
+        _ => $"You often felt {mood.ToString().ToLowerInvariant()}."
     };
+
+    public static readonly (string Title, string How) QuietFocus =
+        ("Keep listening", "There's nothing to change. Check in when something comes up. If you're hungry, eat.");
+
+    public static readonly (string Title, string How) QuietHungerFocus = ("Keep meals coming", GlpText.QuietHint);
+
+    public static readonly (string Title, string How) SleepFocus =
+        ("Go gently after a short night", "On those days, eat regular meals and rest where you can. If you're hungry, eat.");
+
+    public static (string Title, string How) HungerFocus(IReadOnlyList<DayPart> when) =>
+        ("Eat before the pull gets loud", $"Signs of hunger were often there. Try eating something you like a little earlier{(when.Count == 1 ? $" {During(when[0])}" : "")}. Any time you're hungry, eat.");
+
+    public static (string Title, string How) TimeFocus(IReadOnlyList<DayPart> when) =>
+        ("Ask about hunger first", $"When the pull shows up{(when.Count == 1 ? $" {During(when[0])}" : "")}, ask whether your body wants food. If you're hungry, eat.");
+
+    public static (string Title, string How) Focus(Cue cue) => cue switch
+    {
+        Cue.SeeingFood => ("Notice what catches your eye", "When food looks or smells good, ask whether you're hungry too. If you're hungry, eat."),
+        Cue.Tv => ("Check in before the screen", "Before you settle in, ask whether you want a meal or a snack. If you're hungry, eat."),
+        Cue.Social => ("Keep yourself in the picture", "With other people around, take a second to ask what you'd like. If you're hungry, eat."),
+        Cue.ClockTime => ("Get curious about the usual time", "It may be a habit, or your body asking for food at the time it knows. If you're hungry, eat."),
+        Cue.PoorSleep => SleepFocus,
+        Cue.UpLate => ("Plan for the late hours", "Being up late can mean needing more food. Have something you like at hand. If you're hungry, eat."),
+        _ => HungerFocus([])
+    };
+
+    public static (string Title, string How) Focus(Mood mood) => Cues.Unclear(mood)
+        ? HungerFocus([])
+        : ("Give the feeling a name", $"When you feel {mood.ToString().ToLowerInvariant()}, say so to yourself first. A few slow breaths can help you hear what you need. If you're hungry, eat.");
 }
 
 /// <summary>The hunger and fullness scale. Words only, in order, with no answer better than another.</summary>

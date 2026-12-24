@@ -2,18 +2,24 @@
 @inject AppState State
 @inject Api Api
 
-@* The weekly look back. It's an extra, so it stays off the page until it has something to say, and when it can't be fetched. *@
-@if (_said.Count > 0)
+@* The way in to the weekly story. It's an extra, so it stays off the page until there's a week to show, and when it can't be fetched. *@
+@if (_ready)
 {
-    <section class="card soft stack" style="--gap:8px" aria-labelledby="weekly-title">
-        <h2 class="title" id="weekly-title">@WeeklyText.Title</h2>
-        @foreach (var x in _said) { <p class="body">@x</p> }
+    <section class="card weekly light-dawn" aria-labelledby="weekly-title">
+        <StoryPicture Art="Opening" />
+        <div class="stack" style="--gap:6px">
+            <h2 class="title" id="weekly-title">@WeeklyText.CardTitle</h2>
+            <p>@WeeklyText.CardLine</p>
+        </div>
+        <a class="btn btn-primary" href="week">@WeeklyText.Open</a>
     </section>
 }
 
 @code {
-    private IReadOnlyList<string> _said = [];
-    private bool? _kept;
+    private static readonly StoryArt Opening = StoryArt.For(new(StoryScene.Opening, "", []));
+
+    private bool _ready;
+    private ForecastDto? _forecast;
 
     protected override Task OnInitializedAsync()
     {
@@ -23,15 +29,15 @@
 
     private async Task LoadAsync()
     {
-        _kept = State.Asks?.KeepAnswers;
-        try { _said = (await Api.GetReflectionAsync()).Sentences; }
-        catch (Exception) { _said = []; }
+        _forecast = State.Forecast;
+        try { _ready = (await Api.GetWeekAsync()).Slides.Count > 0; }
+        catch (Exception) { _ready = false; }
     }
 
-    // Erased answers can't stay in the words, so it asks again when that permission changes.
+    // A new day can bring a new week.
     private void OnChanged() => InvokeAsync(async () =>
     {
-        if (State.Asks?.KeepAnswers == _kept) return;
+        if (ReferenceEquals(State.Forecast, _forecast)) return;
         await LoadAsync();
         StateHasChanged();
     });

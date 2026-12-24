@@ -52,8 +52,17 @@ public sealed record AsksDto(bool? KeepAnswers, FollowUpDto? FollowUp, bool Agai
 /// <summary>The day to look back on, and the parts of it to choose from.</summary>
 public sealed record CheckoutDto(DateOnly Date, IReadOnlyList<DayPart> Parts);
 
-/// <summary>The weekly look back (see <see cref="WeeklyReflection"/>). No sentences: that week holds too little to say.</summary>
-public sealed record ReflectionDto(IReadOnlyList<string> Sentences);
+/// <summary>The weekly look back (see <see cref="WeeklyStory"/>). No slides: that week holds too little to say.</summary>
+public sealed record StoryDto(DateOnly From, DateOnly To, IReadOnlyList<StorySlide> Slides);
+
+public enum StoryScene { Opening, When, Around, Sleep, Working, Focus }
+
+/// <param name="Hills">For When: how high the hills stand in the morning, afternoon, evening and late, each from 0 to 1.</param>
+/// <param name="Clouds">For Around: what was there.</param>
+public sealed record StorySlide(StoryScene Scene, string Title, IReadOnlyList<string> Lines, IReadOnlyList<double>? Hills = null, IReadOnlyList<StoryCloud>? Clouds = null);
+
+/// <param name="Size">1 to 3, the biggest for what was there most.</param>
+public sealed record StoryCloud(string Text, int Size);
 
 /// <summary>The GLP-1 mode as the screens need it. QuietHunger, Relearning and WorthACall are explained on <see cref="GlpMode"/>.</summary>
 public sealed record GlpDto(GlpStage Stage, IReadOnlyList<int> MealHours, bool AskComfort, bool AskChange, bool QuietHunger, bool Relearning, bool WorthACall);
