@@ -1,4 +1,4 @@
-@* One plant, drawn by Landscape.Draw and placed by whoever uses it. Its flower opens past the halfway point. *@
+@* One plant, drawn by Plant.Draw in Core and placed by whoever uses it. Its flower opens past the halfway point. *@
 @using System.Globalization
 
 <svg class="plant @(Plant.Roomy ? "roomy" : "")" style="@Place;--green:var(--plant-@(Plant.Shade))" aria-hidden="true">
@@ -15,7 +15,7 @@
 </svg>
 
 @code {
-    [Parameter, EditorRequired] public Landscape.Plant Plant { get; set; } = default!;
+    [Parameter, EditorRequired] public Plant Plant { get; set; } = default!;
 
     /// <summary>0 is just sprouting, 1 is fully grown.</summary>
     [Parameter] public double Open { get; set; } = 1;

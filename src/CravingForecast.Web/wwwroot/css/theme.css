@@ -1,5 +1,5 @@
 /* The Salus theme: every color, font and texture, and nothing about layout. Screens and artwork only use these names,
-   so another theme would be another copy of this file. The phone app has its own older palette in Pages/UI.cs. */
+   so another theme would be another copy of this file. The phone app's Theme in Pages/UI.cs copies these names and values. */
 
 @font-face { font-family: "Newsreader"; font-weight: 500; font-display: swap; src: url("../fonts/Newsreader-Medium.woff2") format("woff2"); }
 @font-face { font-family: "Instrument Sans"; font-weight: 400 700; font-display: swap; src: url("../fonts/InstrumentSans.woff2") format("woff2"); }

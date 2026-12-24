@@ -10,7 +10,7 @@ namespace CravingForecast.Mobile.Pages;
 public sealed class TodayView : ContentView
 {
     private readonly ForecastStore _store;
-    private readonly RefreshView _refresh = new() { RefreshColor = Theme.Green };
+    private readonly RefreshView _refresh = new() { RefreshColor = Theme.Leaf };
     private bool _pickingHour;
     private bool _busy;
     private string? _thanks;
@@ -95,7 +95,7 @@ public sealed class TodayView : ContentView
     private static View Outlook(ForecastDto f)
     {
         var o = OutlookBuilder.For(f, DateTime.Now);
-        var color = o.Now switch { RiskLevel.Danger => Theme.DangerText, RiskLevel.Watch => Theme.WatchText, _ => Theme.GreenText };
+        var color = o.Now switch { RiskLevel.Danger => Theme.DangerText, RiskLevel.Watch => Theme.WatchText, _ => Theme.Link };
         return UI.Stack(4,
             UI.Text(o.Status, 14, Weight.SemiBold, color),
             UI.Heading(o.Headline, 34),
@@ -173,21 +173,21 @@ public sealed class TodayView : ContentView
         if (n is null)
             return UI.Card(UI.Stack(6,
                 UI.Text("No more danger zones today", 16, Weight.Bold, Colors.White),
-                UI.Text("Check in anytime. Tomorrow's nudges are already scheduled.", 14, Weight.Regular, Theme.OnForestBody)),
-                Theme.Forest, outline: false);
+                UI.Text("Check in anytime. Tomorrow's nudges are already scheduled.", 14, Weight.Regular, Theme.OnDark)),
+                Theme.NightLeaf, outline: false);
 
         var head = new Grid { ColumnSpacing = 10 };
         head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
         head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-        head.Add(UI.Tile(Icons.Bell, Theme.ForestIcon, Colors.White, 36, 12, 18), 0);
+        head.Add(UI.Tile(Icons.Bell, Theme.Leaf, Colors.White, 36, 12, 18), 0);
         head.Add(UI.Stack(0,
-            UI.Text($"Next nudge · {n.SendAt.LocalDateTime:h:mm tt}", 12, Weight.Regular, Theme.OnForestMuted),
+            UI.Text($"Next nudge · {n.SendAt.LocalDateTime:h:mm tt}", 12, Weight.Regular, Theme.OnDarkMuted),
             UI.Text($"{Labels.Triggers[n.Zone.Context]}, {n.Zone.Label}", 16, Weight.Bold, Colors.White)), 1);
 
-        var card = UI.Stack(12, head, UI.Text(n.Body, 14, Weight.Regular, Theme.OnForestBody));
+        var card = UI.Stack(12, head, UI.Text(n.Body, 14, Weight.Regular, Theme.OnDark));
         foreach (var tip in n.Tips)
-            card.Children.Add(UI.Card(UI.Text(tip, 14, Weight.Regular, Colors.White), Theme.ForestRaised, outline: false, radius: 12, padding: new Thickness(12, 10)));
-        return UI.Card(card, Theme.Forest, outline: false);
+            card.Children.Add(UI.Card(UI.Text(tip, 14, Weight.Regular, Colors.White), Theme.NightLeafRaised, outline: false, radius: 12, padding: new Thickness(12, 10)));
+        return UI.Card(card, Theme.NightLeaf, outline: false);
     }
 
     private View SleepPrompt() => UI.Card(UI.Stack(12,
@@ -197,7 +197,7 @@ public sealed class TodayView : ContentView
         UI.Wrap(new[] { (SleepQuality.Good, "Well"), (SleepQuality.Ok, "Okay"), (SleepQuality.Poor, "Poorly") }
             .Select(o => (View)UI.Pill(o.Item2, false, () => Run(() => _store.SetSleepAsync(o.Item1),
                 o.Item1 == SleepQuality.Poor ? "Flagged as a higher-risk day. Nudges adjusted." : "Thanks. Forecast updated."))))),
-        Theme.Wood, outline: false);
+        Theme.Soft, outline: false);
 
     private View FeedbackPrompt(ZoneDto z)
     {
@@ -218,7 +218,7 @@ public sealed class TodayView : ContentView
                 () => Feedback(z, FeedbackVerdict.DifferentTime, h % 24)))));
         }
         card.Children.Add(UI.Text("A missed prediction teaches the forecast more than a regular check-in.", 12, Weight.Regular, Theme.Muted));
-        return UI.Card(card, Theme.Wood, outline: false);
+        return UI.Card(card, Theme.Soft, outline: false);
     }
 
     private void Feedback(ZoneDto z, FeedbackVerdict verdict, int? hour)
@@ -237,9 +237,9 @@ public sealed class TodayView : ContentView
         var g = new Grid { ColumnSpacing = 10 };
         g.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
         g.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-        g.Add(UI.Icon(Icons.Check, Theme.GreenText, 20, 2.2), 0);
-        g.Add(UI.Text(text, 14, Weight.SemiBold, Theme.GreenText).Also(l => l.VerticalOptions = LayoutOptions.Center), 1);
-        return UI.Card(g, Theme.GreenSoft, outline: false, padding: new Thickness(18, 16));
+        g.Add(UI.Icon(Icons.Check, Theme.Link, 20, 2.2), 0);
+        g.Add(UI.Text(text, 14, Weight.SemiBold, Theme.Link).Also(l => l.VerticalOptions = LayoutOptions.Center), 1);
+        return UI.Card(g, Theme.Soft, outline: false, padding: new Thickness(18, 16));
     }
 
     private static View Zones(IReadOnlyList<ZoneDto> zones)

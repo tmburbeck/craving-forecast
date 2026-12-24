@@ -14,11 +14,11 @@ public sealed class SplashPage : ContentPage
     private readonly ForecastStore _store;
     private readonly AuthService _auth;
     private readonly ApiClient _api;
-    private readonly Border _logo;
+    private readonly Grid _logo;
     private readonly VerticalStackLayout _words;
-    private readonly Label _greeting = UI.Text("", 17, Weight.SemiBold, Theme.GreenText);
+    private readonly Label _greeting = UI.Text("", 17, Weight.SemiBold, Theme.Link);
     private readonly Label _status = UI.Text("Getting today's forecast", 12, Weight.SemiBold, Theme.Muted);
-    private readonly BoxView _sweep = new() { Color = Theme.Green, CornerRadius = 2, WidthRequest = 60, HorizontalOptions = LayoutOptions.Start };
+    private readonly BoxView _sweep = new() { Color = Theme.Leaf, CornerRadius = 2, WidthRequest = 60, HorizontalOptions = LayoutOptions.Start };
     private readonly VerticalStackLayout _footer;
     private readonly Grid _root;
     private bool _running;
@@ -28,21 +28,21 @@ public sealed class SplashPage : ContentPage
         _store = store;
         _auth = auth;
         _api = api;
-        BackgroundColor = Theme.Oak;
+        BackgroundColor = Theme.Page;
 
-        _logo = UI.Tile(Icons.Sprout, Theme.Green, Theme.Ground, 104, 32, 54, 1.6);
+        _logo = UI.Logo(104);
         _logo.HorizontalOptions = LayoutOptions.Center;
-        _logo.Shadow = new Shadow { Brush = new SolidColorBrush(Theme.GreenText), Opacity = 0.28f, Radius = 30, Offset = new Point(0, 14) };
+        _logo.Shadow = new Shadow { Brush = new SolidColorBrush(Theme.Link), Opacity = 0.28f, Radius = 30, Offset = new Point(0, 14) };
 
-        var name = UI.Text("Salus", 46, Weight.ExtraBold);
-        var tagline = UI.Text("Know your cravings before they arrive.", 16, Weight.Regular, Theme.Body);
+        var name = UI.Heading("Salus", 58);
+        var tagline = UI.Body("Know your cravings before they arrive.");
         foreach (var l in new[] { _greeting, name, tagline, _status }) l.HorizontalTextAlignment = TextAlignment.Center;
         _words = UI.Stack(8, _greeting, name, tagline);
 
         var track = new Grid
         {
             WidthRequest = 160, HeightRequest = 4, IsClippedToBounds = true,
-            Children = { new BoxView { Color = Theme.Track, CornerRadius = 2 }, _sweep }
+            Children = { new BoxView { Color = Theme.Chip, CornerRadius = 2 }, _sweep }
         };
         _footer = UI.Stack(12, track, _status);
         _footer.HorizontalOptions = LayoutOptions.Center;
@@ -121,14 +121,14 @@ public sealed class SplashPage : ContentPage
         {
             // The server no longer accepts the saved sign-in.
             await minimum;
-            await LeaveAsync<AccountPage>();
+            await LeaveAsync<AccountPage>(page => page.SigningIn = true);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
             await minimum;
             _running = false;
             this.AbortAnimation("sweep");
-            _status.Text = $"Couldn't reach the server at {ApiConfig.BaseUrl}.\n{ex.Message}";
+            _status.Text = "Couldn't reach Salus. Check your connection and try again.";
             if (_footer.Children.Count == 2)
                 _footer.Children.Add(UI.Primary("Try again", async () =>
                 {
@@ -141,11 +141,11 @@ public sealed class SplashPage : ContentPage
     }
 
     /// <summary>A soft fade out so the hand-off to the next screen isn't a hard cut.</summary>
-    private async Task LeaveAsync<T>() where T : Page
+    private async Task LeaveAsync<T>(Action<T>? prepare = null) where T : Page
     {
         _running = false;
         await _root.FadeToAsync(0, 350, Easing.CubicIn);
-        App.Instance.Show<T>();
+        App.Instance.Show<T>(prepare ?? (_ => { }));
     }
 
     /// <summary>An indeterminate loading bar: a short segment sliding across the track.</summary>

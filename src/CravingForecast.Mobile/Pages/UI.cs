@@ -1,3 +1,4 @@
+using System.Globalization;
 using CravingForecast.Core;
 using CravingForecast.Core.Presentation;
 using Microsoft.Maui.Controls.Shapes;
@@ -5,40 +6,65 @@ using ShapePath = Microsoft.Maui.Controls.Shapes.Path;
 
 namespace CravingForecast.Mobile.Pages;
 
-/// <summary>Salus palette: light oak, warm wood and forest green. Risk runs sage → honey → walnut.</summary>
+/// <summary>
+/// The Salus colors, with the same names and values as the web app's wwwroot/css/theme.css. Change them together.
+/// Screens and artwork only use these names, so another theme would be another set of values.
+/// </summary>
 public static class Theme
 {
-    public static readonly Color Ground = Color.FromArgb("#F4EDE2");   // page background, light oak
-    public static readonly Color Oak = Color.FromArgb("#E9DCC6");      // splash, illustration panels
-    public static readonly Color Card = Color.FromArgb("#FFFCF7");
-    public static readonly Color Border = Color.FromArgb("#E4D8C6");
-    public static readonly Color Chip = Color.FromArgb("#E8DCCB");
-    public static readonly Color Wood = Color.FromArgb("#EBDFCB");     // prompt cards
-    public static readonly Color WoodBorder = Color.FromArgb("#D6C4A8");
-    public static readonly Color Track = Color.FromArgb("#D8C7AA");
-    public static readonly Color Disabled = Color.FromArgb("#BDB3A4");
+    // Paper
+    public static readonly Color Page = Color.FromArgb("#EFE9DB");
+    public static readonly Color Card = Color.FromArgb("#FBF8F0");
+    public static readonly Color Sage = Color.FromArgb("#C9C99B");
+    public static readonly Color Chip = Color.FromArgb("#DCD8BF");
+    public static readonly Color Soft = Color.FromArgb("#E2E0C8");
+    public static readonly Color Border = Color.FromArgb("#D6CFB9");
+    public static readonly Color Outline = Color.FromArgb("#858167");
 
-    public static readonly Color Ink = Color.FromArgb("#1E2A24");
-    public static readonly Color Body = Color.FromArgb("#4A4238");
-    public static readonly Color Muted = Color.FromArgb("#5E5448");
+    // Words
+    public static readonly Color Ink = Color.FromArgb("#26291F");
+    public static readonly Color Body = Color.FromArgb("#4B4C38");
+    public static readonly Color Muted = Color.FromArgb("#5C5B45");
+    public static readonly Color Link = Color.FromArgb("#3F4F2E");
+    public static readonly Color OnDark = Color.FromArgb("#EFE9DB");
+    public static readonly Color OnDarkMuted = Color.FromArgb("#D3D3BC");
 
-    public static readonly Color Green = Color.FromArgb("#3F6B4E");    // buttons, highlights
-    public static readonly Color GreenText = Color.FromArgb("#2F5A3E");
-    public static readonly Color GreenSoft = Color.FromArgb("#E3EDE1");
-    public static readonly Color Forest = Color.FromArgb("#24382D");   // dark nudge card
-    public static readonly Color ForestRaised = Color.FromArgb("#31483B");
-    public static readonly Color ForestIcon = Color.FromArgb("#4F7D5D");
-    public static readonly Color OnForestMuted = Color.FromArgb("#C9D6C8");
-    public static readonly Color OnForestBody = Color.FromArgb("#E4EBE2");
+    // Things to press
+    public static readonly Color Leaf = Color.FromArgb("#4A5D34");
+    public static readonly Color OnLeaf = Color.FromArgb("#FFFFFF");
+    public static readonly Color NightLeaf = Color.FromArgb("#2F3B29");
+    public static readonly Color NightLeafRaised = Color.FromArgb("#3E4C36");
+    public static readonly Color Disabled = Color.FromArgb("#A19F86");
 
-    public static readonly Color Calm = Color.FromArgb("#BCD0BA");
-    public static readonly Color Watch = Color.FromArgb("#D4A95A");
-    public static readonly Color Danger = Color.FromArgb("#8A5A34");
-    public static readonly Color WatchText = Color.FromArgb("#8A6A2A");
-    public static readonly Color DangerText = Color.FromArgb("#7A4B26");
+    // Calm, some pull, craving window
+    public static readonly Color Calm = Color.FromArgb("#A9B47A");
+    public static readonly Color Watch = Color.FromArgb("#C8A05A");
+    public static readonly Color Danger = Color.FromArgb("#7E4356");
+    public static readonly Color WatchText = Color.FromArgb("#6F5216");
+    public static readonly Color DangerText = Color.FromArgb("#7E4356");
+
+    // Plants and soil
+    public static readonly Color Bloom = Color.FromArgb("#8A4B5C");
+    public static readonly Color BloomHeart = Color.FromArgb("#E2BE6A");
+    public static readonly Color Sunlit = Color.FromArgb("#F4EBC8");
+    public static readonly Color Shade = Color.FromArgb("#1E2413");
+    public static readonly Color Root = Color.FromArgb("#B89A78");
+    public static readonly Color SoilLine = Color.FromArgb("#D8C3A0");
+    public static readonly Color SoilShade = Color.FromArgb("#1D130C");
+
+    /// <summary>The landscape in the middle of the day.</summary>
+    public static readonly Light Day = new("#DDE2D6", "#26291F", "#B9C2A8", "#7F9160", "#C8A05A", "#4F3828", "#DDA63A", "#4E612F", "#A3AC62", "#F4EBC8");
 }
 
-public enum Weight { Regular, SemiBold, Bold, ExtraBold }
+/// <summary>The colors of the land at one time of day.</summary>
+public sealed record Light(Color Sky, Color SkyInk, Color FarHill, Color HillLow, Color HillHigh, Color Soil, Color Sun, Color Plant1, Color Plant2, Color Contour)
+{
+    public Light(string sky, string skyInk, string farHill, string hillLow, string hillHigh, string soil, string sun, string plant1, string plant2, string contour)
+        : this(Color.FromArgb(sky), Color.FromArgb(skyInk), Color.FromArgb(farHill), Color.FromArgb(hillLow), Color.FromArgb(hillHigh),
+            Color.FromArgb(soil), Color.FromArgb(sun), Color.FromArgb(plant1), Color.FromArgb(plant2), Color.FromArgb(contour)) { }
+}
+
+public enum Weight { Regular, SemiBold, Bold }
 
 /// <summary>Stroke icons on a 24-unit grid, drawn as MAUI paths.</summary>
 public static class Icons
@@ -60,12 +86,13 @@ internal static class UI
 {
     public const double WatchThreshold = Risk.WatchThreshold;
 
+    public const string HeadingFont = "Newsreader";
+
     public static string Font(Weight w) => w switch
     {
-        Weight.SemiBold => "JakartaSemiBold",
-        Weight.Bold => "JakartaBold",
-        Weight.ExtraBold => "JakartaExtraBold",
-        _ => "Jakarta"
+        Weight.SemiBold => "InstrumentSansSemiBold",
+        Weight.Bold => "InstrumentSansBold",
+        _ => "InstrumentSans"
     };
 
     public static Label Text(string text, double size = 15, Weight weight = Weight.Regular, Color? color = null) => new()
@@ -77,7 +104,23 @@ internal static class UI
         LineBreakMode = LineBreakMode.WordWrap
     };
 
-    public static Label Heading(string text, double size = 28) => Text(text, size, Weight.ExtraBold);
+    public static Label Heading(string text, double size = 34)
+    {
+        var heading = Text(text, size);
+        heading.FontFamily = HeadingFont;
+        heading.CharacterSpacing = size * -0.02;
+        heading.LineHeight = 1.1;
+        SemanticProperties.SetHeadingLevel(heading, SemanticHeadingLevel.Level1);
+        return heading;
+    }
+
+    /// <summary>A paragraph.</summary>
+    public static Label Body(string text, double size = 16)
+    {
+        var body = Text(text, size, Weight.Regular, Theme.Body);
+        body.LineHeight = 1.15;
+        return body;
+    }
 
     public static Label Caps(string text) => Text(text.ToUpperInvariant(), 13, Weight.Bold, Theme.Muted);
 
@@ -88,7 +131,7 @@ internal static class UI
         return s;
     }
 
-    public static Border Card(View content, Color? background = null, bool outline = true, double radius = 22, Thickness? padding = null) => new()
+    public static Border Card(View content, Color? background = null, bool outline = true, double radius = 28, Thickness? padding = null) => new()
     {
         Content = content,
         Padding = padding ?? new Thickness(18),
@@ -112,7 +155,7 @@ internal static class UI
         VerticalOptions = LayoutOptions.Center
     };
 
-    /// <summary>A rounded square holding an icon, like the app's logo.</summary>
+    /// <summary>A rounded square holding an icon.</summary>
     public static Border Tile(string icon, Color background, Color foreground, double size, double radius, double iconSize, double stroke = 2) => new()
     {
         WidthRequest = size,
@@ -122,6 +165,47 @@ internal static class UI
         StrokeShape = new RoundRectangle { CornerRadius = radius },
         Content = Icon(icon, foreground, iconSize, stroke)
     };
+
+    /// <summary>The sprout on its uneven leaf-green pebble. The same shape as the web app's logo.</summary>
+    public static Grid Logo(double size)
+    {
+        // An ellipse arc through each corner, so no two corners match.
+        string N(double share) => (share * size).ToString("0.##", CultureInfo.InvariantCulture);
+        var pebble = $"M0 {N(.54)}A{N(.48)} {N(.54)} 0 0 1 {N(.48)} 0A{N(.52)} {N(.48)} 0 0 1 {N(1)} {N(.48)}A{N(.46)} {N(.52)} 0 0 1 {N(.54)} {N(1)}A{N(.54)} {N(.46)} 0 0 1 0 {N(.54)}Z";
+        return new Grid
+        {
+            WidthRequest = size,
+            HeightRequest = size,
+            Children =
+            {
+                new ShapePath { Data = (Geometry)new PathGeometryConverter().ConvertFromInvariantString(pebble)!, Fill = new SolidColorBrush(Theme.Leaf), StrokeThickness = 0 },
+                Icon(Icons.Sprout, Theme.OnDark, size * .43, size >= 60 ? size * .04 : 1.5)
+            }
+        };
+    }
+
+    /// <summary>The logo and name at the top of signed-out screens.</summary>
+    public static View Brand()
+    {
+        var name = Heading("Salus", 25);
+        SemanticProperties.SetHeadingLevel(name, SemanticHeadingLevel.None);
+        name.VerticalOptions = LayoutOptions.Center;
+        return new HorizontalStackLayout { Spacing = 8, VerticalOptions = LayoutOptions.Center, Children = { Logo(30), name } };
+    }
+
+    /// <summary>A link to a page of the web app. Nothing about the person goes with it.</summary>
+    public static Button WebLink(string text, string page, double size = 16, Color? color = null)
+    {
+        var link = Plain(text, async () =>
+        {
+            var address = new Uri(new Uri(ApiConfig.BaseUrl), page);
+            try { await Launcher.OpenAsync(address); }
+            catch (Exception) { await Alert("Couldn't open the page", $"You can find it at {address}"); }
+        }, color ?? Theme.Muted);
+        link.FontSize = size;
+        link.HorizontalOptions = LayoutOptions.Center;
+        return link;
+    }
 
     public static Button Pill(string text, bool selected, Action onTap)
     {
@@ -135,9 +219,9 @@ internal static class UI
             Margin = new Thickness(0, 0, 8, 8),
             MinimumHeightRequest = 44,
             BorderWidth = 1,
-            BorderColor = selected ? Theme.Green : Theme.WoodBorder,
-            BackgroundColor = selected ? Theme.GreenSoft : Theme.Card,
-            TextColor = Theme.Ink
+            BorderColor = selected ? Theme.NightLeaf : Theme.Outline,
+            BackgroundColor = selected ? Theme.NightLeaf : Theme.Card,
+            TextColor = selected ? Theme.OnDark : Theme.Ink
         };
         b.Clicked += (_, _) => onTap();
         return b;
@@ -148,12 +232,12 @@ internal static class UI
         var b = new Button
         {
             Text = text,
-            FontSize = 16,
-            FontFamily = Font(Weight.Bold),
-            CornerRadius = 16,
-            HeightRequest = 54,
-            BackgroundColor = enabled ? background ?? Theme.Green : Theme.Disabled,
-            TextColor = Colors.White,
+            FontSize = 17,
+            FontFamily = Font(Weight.SemiBold),
+            CornerRadius = 29,
+            HeightRequest = 58,
+            BackgroundColor = enabled ? background ?? Theme.Leaf : Theme.Disabled,
+            TextColor = enabled ? Theme.OnLeaf : Theme.Ink,
             IsEnabled = enabled
         };
         b.Clicked += (_, _) => onTap();
@@ -165,10 +249,10 @@ internal static class UI
         var b = new Button
         {
             Text = text,
-            FontSize = 15,
+            FontSize = 16,
             FontFamily = Font(Weight.SemiBold),
             BackgroundColor = Colors.Transparent,
-            TextColor = color ?? Theme.GreenText,
+            TextColor = color ?? Theme.Link,
             Padding = new Thickness(8, 0),
             MinimumHeightRequest = 44
         };
@@ -176,10 +260,10 @@ internal static class UI
         return b;
     }
 
-    /// <summary>A square icon button (close, back) with a spoken label.</summary>
+    /// <summary>A round icon button (close, back) with a spoken label.</summary>
     public static Border IconButton(string icon, string label, Action onTap, Color? background = null)
     {
-        var b = Tile(icon, background ?? Theme.Chip, Theme.Ink, 44, 14, 18, 2.2);
+        var b = Tile(icon, background ?? Theme.Chip, Theme.Ink, 48, 24, 16, 2.2);
         SemanticProperties.SetDescription(b, label);
         b.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(onTap) });
         return b;
@@ -188,7 +272,7 @@ internal static class UI
     /// <summary>A bottom action area with a hairline above it.</summary>
     public static View Footer(View content, Color? background = null) => new VerticalStackLayout
     {
-        BackgroundColor = background ?? Theme.Ground,
+        BackgroundColor = background ?? Theme.Page,
         Children =
         {
             new BoxView { HeightRequest = 1, Color = Theme.Border },
@@ -235,9 +319,9 @@ internal static class UI
     public static ResourceDictionary Styles()
     {
         var r = new ResourceDictionary();
-        r.Add(new Style(typeof(Label)) { Setters = { new Setter { Property = Label.FontFamilyProperty, Value = "Jakarta" }, new Setter { Property = Label.TextColorProperty, Value = Theme.Ink } } });
-        r.Add(new Style(typeof(Button)) { Setters = { new Setter { Property = Button.FontFamilyProperty, Value = "JakartaSemiBold" } } });
-        r.Add(new Style(typeof(ContentPage)) { ApplyToDerivedTypes = true, Setters = { new Setter { Property = VisualElement.BackgroundColorProperty, Value = Theme.Ground } } });
+        r.Add(new Style(typeof(Label)) { Setters = { new Setter { Property = Label.FontFamilyProperty, Value = Font(Weight.Regular) }, new Setter { Property = Label.TextColorProperty, Value = Theme.Ink } } });
+        r.Add(new Style(typeof(Button)) { Setters = { new Setter { Property = Button.FontFamilyProperty, Value = Font(Weight.SemiBold) } } });
+        r.Add(new Style(typeof(ContentPage)) { ApplyToDerivedTypes = true, Setters = { new Setter { Property = VisualElement.BackgroundColorProperty, Value = Theme.Page } } });
         return r;
     }
 }

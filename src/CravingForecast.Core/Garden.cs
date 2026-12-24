@@ -1,0 +1,110 @@
+using System.Globalization;
+using CravingForecast.Core.Contracts;
+
+namespace CravingForecast.Core.Presentation;
+
+/// <summary>
+/// The shapes of the day landscape, as SVG path text that the web app and the phone app both draw.
+/// Everything is laid out on a 1000 by 300 sheet that stretches sideways to fit the screen. Colors belong to each app's theme.
+/// </summary>
+public sealed class DayLandscape
+{
+    public const double Width = 1000, Height = 300;
+
+    private readonly double _tall;
+
+    public DayLandscape(ForecastDto forecast)
+    {
+        Curve = new DayCurve(forecast);
+        // Quiet days keep low hills. Very strong ones stop short of the words above.
+        _tall = Math.Min(165, 103 / Math.Max(.01, Enumerable.Range(0, (Curve.LastHour - DayCurve.FirstHour) * 2).Max(i => Curve.Height(DayCurve.FirstHour + i / 2.0))));
+        Ridge = Line(x => Y(DayCurve.FirstHour + x * (Curve.LastHour - DayCurve.FirstHour)));
+    }
+
+    public DayCurve Curve { get; }
+
+    /// <summary>The line of the main hills, which rise where cravings tend to show up.</summary>
+    public string Ridge { get; }
+
+    /// <summary>The ridge's height on the sheet at an hour, measured down from the top.</summary>
+    public double Y(double hour) => 188 - Curve.Height(hour) * _tall;
+
+    /// <summary>How far a plant has opened, 0 to 1, as its part of the day comes around.</summary>
+    public double Opened(double hour, double x)
+    {
+        var t = Math.Clamp((Curve.Place(hour) - DayCurve.FirstHour - x * 18 + 1.6) / 1.8, 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
+    /// <summary>The top of the soil, <paramref name="x"/> being 0 to 1 across the sheet.</summary>
+    public static double Ground(double x) => 232 + 12 * Math.Sin(x * 5.2 + 2.2);
+
+    /// <summary>A hill's line, filled down to the bottom of the sheet.</summary>
+    public static string Closed(string line) => line + "V300H0Z";
+
+    public static readonly string FarHill = Line(x => 118 + 20 * Math.Sin(x * 10.5 + 3.4));
+    public static readonly string BackHill = Line(x => 136 + 26 * Math.Sin(x * 6.6 + 1.1));
+    public static readonly string FrontHill = Line(Ground);
+
+    /// <summary>A clump of far trees, 60 by 40.</summary>
+    public const string TreeShape = "M14 38C5 31 8 14 14 6C20 14 23 31 14 38ZM28 39C17 31 20 11 28 0C36 11 39 31 28 39ZM42 39C35 34 37 21 42 14C47 21 49 34 42 39ZM52 40C47 36 48 28 52 23C56 28 57 36 52 40Z";
+
+    /// <summary>A plant's roots, growing down from 0,0.</summary>
+    public const string RootShape = "M0 0Q-4 5 3 14M0 5Q9 12 17 14M0 8Q-10 14 -15 15";
+
+    /// <summary>Where the trees stand. The roomy ones only fit on wide screens.</summary>
+    public static readonly IReadOnlyList<(double X, bool Roomy)> Trees = [(.145, false), (.33, true), (.61, false), (.9, false)];
+
+    public static readonly IReadOnlyList<Plant> Plants = new (double X, PlantKind Kind, double Height)[]
+    {
+        (.049, PlantKind.Leafy, 70), (.104, PlantKind.Grass, 50), (.174, PlantKind.Flower, 96), (.236, PlantKind.Leafy, 84), (.299, PlantKind.Grass, 60),
+        (.375, PlantKind.Leafy, 110), (.444, PlantKind.Flower, 130), (.5, PlantKind.Flower, 118), (.556, PlantKind.Leafy, 90), (.625, PlantKind.Grass, 60),
+        (.694, PlantKind.Leafy, 100), (.75, PlantKind.Flower, 112), (.819, PlantKind.Leafy, 76), (.896, PlantKind.Grass, 56), (.958, PlantKind.Leafy, 70)
+    }.Select((p, i) => Plant.Draw(p.X, p.Kind, p.Height, i % 2 + 1, i is 1 or 3 or 6 or 8 or 12)).ToArray();
+
+    /// <summary>An example day for the welcome screen: quiet, then an afternoon and an evening rise.</summary>
+    public static readonly ForecastDto Example = new(default, 1, "", 0, 0, [], [], [], [],
+        [.. new[] { .1, .12, .15, .2, .25, .28, .3, .35, .6, .85, .8, .45, .4, .6, .7, .4, .2, .1 }.Select((pull, i) => new HourDto(DayCurve.FirstHour + i, pull, pull, 0, Trigger.Slump))], null);
+
+    private static string N(double n) => n.ToString("0.###", CultureInfo.InvariantCulture);
+
+    private static string Line(Func<double, double> y) =>
+        "M" + string.Join("L", Enumerable.Range(0, 121).Select(i => $"{N(i / 120.0 * 1000)} {N(Math.Round(y(i / 120.0), 1))}"));
+}
+
+public enum PlantKind { Leafy, Flower, Grass }
+
+/// <summary>One plant, rooted at 0,0 and growing up. <paramref name="Lit"/> is the sunny side of its leaves.</summary>
+public sealed record Plant(double X, int Shade, bool Roomy, double Height, string Stem, string Leaves, string Lit, string Head)
+{
+    public static Plant Draw(double x, PlantKind kind, double h, int shade, bool roomy = false)
+    {
+        if (kind == PlantKind.Grass)
+        {
+            var blades = string.Concat(new[] { -20, -9, 4, 15, 24 }.Select(a =>
+                $"M-2 0Q{N(a * .2)} {N(-h * .6)} {a} {N(-h * (1 - Math.Abs(a) / 60.0))}Q{N(a * .5 + 3)} {N(-h * .5)} 3 0Z"));
+            return new(x, shade, roomy, h, "", blades, "", "");
+        }
+
+        string leaves = "", lit = "";
+        var pairs = Math.Max(2, (int)Math.Round(h / 20));
+        for (var i = 0; i < pairs; i++)
+        {
+            double y = -h * (.18 + .62 * i / pairs), z = 1 - .5 * i / pairs;
+            string Leaf(int side) => $"M0 {N(y)}Q{N(side * 8 * z)} {N(y - 13 * z)} {N(side * 21 * z)} {N(y - 12 * z)}Q{N(side * 14 * z)} {N(y + 3 * z)} 0 {N(y)}Z";
+            leaves += Leaf(-1) + Leaf(1);
+            lit += Leaf(1);
+        }
+        var head = kind == PlantKind.Flower ? string.Concat(Enumerable.Range(0, 6).Select(i => Petal(13, 7, i * 60, -h))) : "";
+        return new(x, shade, roomy, h, $"M0 0C3 {N(-h * .35)} -4 {N(-h * .7)} 0 {N(-h)}", leaves, lit, head);
+    }
+
+    private static string Petal(double length, double width, double degrees, double cy)
+    {
+        var (sin, cos) = Math.SinCos(degrees * Math.PI / 180);
+        string At(double x, double y) => $"{N(x * cos - y * sin)} {N(cy + x * sin + y * cos)}";
+        return $"M{At(0, 0)}C{At(length * .3, -width * 1.25)} {At(length * .85, -width * 1.2)} {At(length, 0)}C{At(length * .85, width * 1.2)} {At(length * .3, width * 1.25)} {At(0, 0)}Z";
+    }
+
+    private static string N(double n) => n.ToString("0.###", CultureInfo.InvariantCulture);
+}

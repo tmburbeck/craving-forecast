@@ -27,7 +27,7 @@ public sealed class AuthService
     public bool IsSignedIn => _tokens is not null;
 
     /// <summary>Raised when the session ends, by choice or because the server no longer accepts it.</summary>
-    public event Action? SignedOut;
+    public event Action<bool>? SignedOut;
 
     public async Task InitializeAsync()
     {
@@ -112,16 +112,16 @@ public sealed class AuthService
         catch (Exception) { return "Couldn't reach Salus. Check your connection and try again."; }
         if (res.StatusCode == HttpStatusCode.TooManyRequests) return "Too many attempts. Wait a minute and try again.";
         if (!res.IsSuccessStatusCode) return await ProblemMessageAsync(res) ?? "Couldn't delete the account. Please try again.";
-        await SignOutAsync();
+        await SignOutAsync(accountDeleted: true);
         return null;
     }
 
-    public async Task SignOutAsync()
+    public async Task SignOutAsync(bool accountDeleted = false)
     {
         _tokens = null;
         await DeleteAsync();
         Session.LastSync = null;
-        SignedOut?.Invoke();
+        SignedOut?.Invoke(accountDeleted);
     }
 
     private async Task SaveAsync(TokenResponse t)

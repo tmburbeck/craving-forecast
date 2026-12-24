@@ -18,10 +18,10 @@ public static class MauiProgram
 #endif
             .ConfigureFonts(fonts =>
         {
-            fonts.AddFont("PlusJakartaSans-Regular.ttf", "Jakarta");
-            fonts.AddFont("PlusJakartaSans-SemiBold.ttf", "JakartaSemiBold");
-            fonts.AddFont("PlusJakartaSans-Bold.ttf", "JakartaBold");
-            fonts.AddFont("PlusJakartaSans-ExtraBold.ttf", "JakartaExtraBold");
+            fonts.AddFont("Newsreader-Medium.ttf", "Newsreader");
+            fonts.AddFont("InstrumentSans-Regular.ttf", "InstrumentSans");
+            fonts.AddFont("InstrumentSans-SemiBold.ttf", "InstrumentSansSemiBold");
+            fonts.AddFont("InstrumentSans-Bold.ttf", "InstrumentSansBold");
         });
 
         var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
