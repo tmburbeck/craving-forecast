@@ -52,6 +52,10 @@
     <MauiFont Include="Resources\Fonts\*.ttf" />
   </ItemGroup>
 
+  <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
+    <BundleResource Include="Platforms\iOS\PrivacyInfo.xcprivacy" LogicalName="PrivacyInfo.xcprivacy" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\CravingForecast.Core\CravingForecast.Core.csproj" />
   </ItemGroup>
