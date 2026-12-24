@@ -163,8 +163,11 @@ jobs:
           dotnet-version: ${{ env.IOS_DOTNET_VERSION }}
       - name: Install MAUI iOS workload
         run: dotnet workload install maui-ios --version "$IOS_WORKLOAD_VERSION"
+      # Apple Health access makes .NET ask for a signing certificate, which the simulator doesn't need.
       - name: Build for the iPhone simulator
-        run: dotnet build src/CravingForecast.Mobile -f net10.0-ios -r iossimulator-arm64 -p:MobileTarget=net10.0-ios
+        run: >
+          dotnet build src/CravingForecast.Mobile -f net10.0-ios -r iossimulator-arm64
+          -p:MobileTarget=net10.0-ios -p:CodesignRequireProvisioningProfile=false
       # A build can pass and still close at launch, so open it and check that it stays open.
       - name: Open the app in the simulator
         run: bash .github/scripts/ios-launch-check.sh src/CravingForecast.Mobile/bin/Debug/net10.0-ios/iossimulator-arm64/CravingForecast.Mobile.app ios-shots
