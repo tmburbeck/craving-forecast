@@ -16,22 +16,23 @@ public class PresentationTests
     private static readonly ZoneDto Slump = new(15, 16, "3–5 PM", Trigger.Slump, 0.7);
 
     [Fact]
-    public void Before_a_zone_the_headline_says_clear_until_it_starts()
+    public void Before_a_zone_the_headline_says_quiet_until_it_starts()
     {
         var o = OutlookBuilder.For(Forecast(Slump), Day.ToDateTime(new TimeOnly(9, 30)));
         Assert.False(o.InZone);
         Assert.Equal(RiskLevel.Calm, o.Now);
-        Assert.Equal("Clear until 3\u00A0PM", o.Headline);
+        Assert.Equal("Quiet until about 3\u00A0PM", o.Headline);
         Assert.Contains("Afternoon energy slump", o.Detail);
     }
 
     [Fact]
-    public void Inside_a_zone_the_headline_says_when_it_ends()
+    public void Inside_a_zone_the_headline_names_it_and_the_detail_says_when_it_ends()
     {
         var o = OutlookBuilder.For(Forecast(Slump), Day.ToDateTime(new TimeOnly(15, 10)));
         Assert.True(o.InZone);
         Assert.Equal(RiskLevel.Danger, o.Now);
-        Assert.Equal("Craving window until 5\u00A0PM", o.Headline);
+        Assert.Equal("Your afternoon window", o.Headline);
+        Assert.Contains("until about 5\u00A0PM", o.Detail);
     }
 
     [Fact]
@@ -40,13 +41,14 @@ public class PresentationTests
         var o = OutlookBuilder.For(Forecast(Slump), Day.ToDateTime(new TimeOnly(11, 0)));
         Assert.Equal(RiskLevel.Watch, o.Now);
         Assert.Equal("Right now · Watch", o.Status);
+        Assert.Equal("Mostly quiet until about 3\u00A0PM", o.Headline);
     }
 
     [Fact]
-    public void After_the_last_zone_the_rest_of_the_day_is_clear()
+    public void After_the_last_zone_the_rest_of_the_day_is_quiet()
     {
         var o = OutlookBuilder.For(Forecast(Slump), Day.ToDateTime(new TimeOnly(21, 0)));
-        Assert.Equal("Clear for the rest of today", o.Headline);
+        Assert.Equal("Quiet for the rest of today", o.Headline);
     }
 
     [Fact]
@@ -77,5 +79,67 @@ public class PresentationTests
         Assert.Equal(9, OnboardingQuiz.Questions.Count);
         Assert.Equal(WorkSchedule.Remote, r.Schedule);
         Assert.Equal([Trigger.Tv], r.Triggers);
+    }
+
+    private static readonly ZoneDto Evening = new(20, 21, "8–10 PM", Trigger.Tv, 0.6);
+
+    [Theory]
+    [InlineData(9, "Your afternoon window is next", "Around 3 to 5\u00A0PM. Afternoon energy slump.", "Later today: evening, 8 to 10\u00A0PM.")]
+    [InlineData(15, "You're in your afternoon window", "It usually eases around 5\u00A0PM.", "Later today: evening, 8 to 10\u00A0PM.")]
+    [InlineData(18, "Your evening window is next", "Around 8 to 10\u00A0PM. Watching TV / scrolling.", null)]
+    [InlineData(20, "You're in your evening window", "It usually eases around 10\u00A0PM.", null)]
+    [InlineData(22, "No more craving windows today", "Check in any time.", null)]
+    public void One_card_says_what_is_next(int hour, string title, string when, string? later)
+    {
+        var card = OutlookBuilder.CardFor(Forecast(Slump, Evening), Day.ToDateTime(new TimeOnly(hour, 10)));
+        Assert.Equal((title, when, later), (card.Title, card.When, card.Later));
+    }
+
+    [Theory]
+    [InlineData(15, 17, "3 to 5\u00A0PM")]
+    [InlineData(11, 13, "11\u00A0AM to 1\u00A0PM")]
+    [InlineData(22, 26, "10\u00A0PM to 2\u00A0AM")]
+    public void Spans_read_like_speech(int from, int to, string text) => Assert.Equal(text, TimeText.Span(from, to));
+
+    [Fact]
+    public void The_card_offers_ideas_only_for_the_window_they_were_made_for()
+    {
+        var morning = Day.ToDateTime(new TimeOnly(9, 0));
+        var f = Forecast(Slump, Evening) with { NextNudge = new NudgeDto(DateTimeOffset.Now, "", "", ["An idea"], Slump) };
+        Assert.Equal(["An idea"], OutlookBuilder.CardFor(f, morning).Ideas);
+        Assert.Empty(OutlookBuilder.CardFor(f with { NextNudge = f.NextNudge! with { Zone = Evening } }, morning).Ideas);
+    }
+
+    [Theory]
+    [InlineData(8, "An easy stretch", "8\u00A0in the morning")]
+    [InlineData(11, "A little pull", "11\u00A0in the morning")]
+    [InlineData(16, "Your afternoon window", "If you're hungry, eat.")]
+    [InlineData(24, "An easy stretch", "midnight")]
+    public void Looking_along_the_day_describes_that_hour_in_words(int hour, string headline, string detail)
+    {
+        var at = OutlookBuilder.At(Forecast(Slump), hour);
+        Assert.Equal(headline, at.Headline);
+        Assert.Contains(detail, at.Detail);
+        Assert.DoesNotContain("%", at.Detail);
+    }
+
+    [Fact]
+    public void The_day_curve_peaks_with_the_forecast_and_stays_between_its_hours()
+    {
+        var curve = new DayCurve(Forecast(Slump));
+        Assert.Equal(24, curve.LastHour);
+        var peak = Enumerable.Range(0, 181).Select(i => 6 + i / 10.0).MaxBy(curve.Height);
+        Assert.InRange(peak, 15, 17);
+        for (var h = 6.0; h <= 24; h += 0.05) Assert.InRange(curve.Height(h), 0.1 - 1e-9, 0.7 + 1e-9);
+        Assert.Equal(0, curve.Along(3));
+        Assert.Equal(1, curve.Along(24));
+    }
+
+    [Fact]
+    public void The_day_curve_runs_past_midnight_only_when_cravings_do()
+    {
+        var f = Forecast(Slump);
+        var late = f with { Hours = f.Hours.Select(h => h.Hour == 1 ? h with { Risk = 0.5 } : h).ToList() };
+        Assert.Equal(26, new DayCurve(late).LastHour);
     }
 }

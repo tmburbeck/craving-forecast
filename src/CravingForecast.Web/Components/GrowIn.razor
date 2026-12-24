@@ -1,0 +1,12 @@
+@* A card that grows into place: a vine draws itself around the edge, then disappears as the card fades in (garden.js, garden.css). *@
+<div class="grow-in">
+    @if (Vine) { <leaf-border aria-hidden="true"></leaf-border> }
+    @ChildContent
+</div>
+
+@code {
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+
+    /// <summary>Only a card or two per screen gets a vine, so the screen feels alive but never busy.</summary>
+    [Parameter] public bool Vine { get; set; }
+}

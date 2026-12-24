@@ -10,22 +10,22 @@
         {
             <section class="card soft stack" style="--gap:12px" aria-labelledby="notify-title">
                 <div class="row" style="--gap:10px;align-items:flex-start">
-                    <span class="tile" style="width:36px;height:36px;border-radius:12px"><Icon Name="bell" Size="18" /></span>
+                    <span class="tile" style="width:38px;height:38px;border-radius:50%"><Icon Name="bell" Size="18" /></span>
                     <div class="stack" style="--gap:4px">
                         <h2 class="title" id="notify-title">Get a heads-up before each craving window</h2>
                         @if (s.NeedsHomeScreen)
                         {
-                            <p class="small body" style="font-size:14px">On iPhone and iPad, add Salus to your Home Screen first: tap <b>Share</b>, then <b>Add to Home Screen</b>, and open Salus from there.</p>
+                            <p class="body">On iPhone and iPad, add Salus to your Home Screen first: tap <b>Share</b>, then <b>Add to Home Screen</b>, and open Salus from there.</p>
                         }
                         else
                         {
-                            <p class="small body" style="font-size:14px">Salus sends a heads-up 30 minutes before each craving window with an idea that fits, checks in halfway through longer ones, and asks "Was this accurate?" after.</p>
+                            <p class="body">Salus sends a heads-up 30 minutes before each craving window with an idea that fits, checks in halfway through longer ones, and asks "Was this accurate?" after.</p>
                         }
                     </div>
                 </div>
-                @if (_message is not null) { <p class="small" role="status" style="font-weight:600;color:var(--green-text)">@_message</p> }
+                @if (_message is not null) { <p class="small" role="status" style="font-weight:600;color:var(--link)">@_message</p> }
                 <div class="wrap">
-                    @if (s.CanAsk) { <button class="btn btn-primary" style="width:auto;min-height:44px;font-size:14px" disabled="@_busy" @onclick="Enable">Turn on notifications</button> }
+                    @if (s.CanAsk) { <button class="btn btn-primary" style="width:auto;min-height:48px;font-size:16px" disabled="@_busy" @onclick="Enable">Turn on notifications</button> }
                     <button class="btn btn-plain muted" @onclick="Dismiss">Not now</button>
                 </div>
             </section>
@@ -36,8 +36,8 @@
         <section class="stack" style="--gap:10px" aria-labelledby="notify-settings">
             <h2 class="caps" id="notify-settings">Notifications</h2>
             <div class="card compact stack" style="--gap:10px">
-                <p style="font-size:14px">@Describe(s)</p>
-                @if (_message is not null) { <p class="small" role="status" style="font-weight:600;color:var(--green-text)">@_message</p> }
+                <p>@Describe(s)</p>
+                @if (_message is not null) { <p class="small" role="status" style="font-weight:600;color:var(--link)">@_message</p> }
                 <div class="wrap">
                     @if (s.Subscribed)
                     {

@@ -4,22 +4,22 @@
 @inject NavigationManager Nav
 
 <PageTitle>Check in · Salus</PageTitle>
-<div class="stack" style="--gap:24px;max-width:560px;margin:0 auto">
+<div class="wide close stack" style="--gap:24px">
     <div class="row between">
         <a class="btn icon-btn" href="today" aria-label="Close"><Icon Name="close" Size="20" Stroke="2.2" /></a>
         <span class="small muted" style="font-weight:600">@DateTime.Now.ToString("h:mm tt")</span>
-        <span style="width:44px"></span>
+        <span style="width:48px"></span>
     </div>
 
     <div class="stack" style="--gap:6px">
         <h1 class="heading">How strong is the pull right now?</h1>
-        <p class="muted" style="font-size:14px">Hunger or craving, whichever you feel. 1 is none, 10 is hard to ignore.</p>
-        <p class="small" style="color:var(--green-text);font-weight:600">@Notes.Hunger</p>
+        <p class="muted" >Hunger or craving, whichever you feel. 1 is none, 10 is hard to ignore.</p>
+        <p style="font-weight:600">@Notes.Hunger</p>
     </div>
 
     <div class="stack center" style="--gap:4px" aria-live="polite">
-        <span class="@LevelClass" style="font-size:72px;line-height:1;font-weight:800">@(_level > 0 ? _level : "–")</span>
-        <span class="body" style="font-weight:700">@CheckInScale.Word(_level)</span>
+        <span class="@LevelClass" style="font-family:var(--font-heading);font-size:88px;line-height:1;font-weight:500">@(_level > 0 ? _level : "–")</span>
+        <span style="font-size:19px;font-weight:600">@CheckInScale.Word(_level)</span>
     </div>
 
     <div class="levels" role="group" aria-label="Craving level, 1 to 10">
