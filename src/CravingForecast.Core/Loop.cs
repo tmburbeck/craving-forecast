@@ -14,7 +14,7 @@ public enum FollowUpAnswer { Better, Same, NotAsGood, NotSure, Stronger, Weaker,
 public sealed record HungerAnswer(DateTimeOffset At, PhysicalHunger Answer);
 
 /// <summary>One craving someone rode the wave with. Level is the pull at the start, if they gave one.</summary>
-public sealed record CravingLoop(Guid Id, DateTimeOffset At, LoopChoice Choice, int? Level = null, FollowUpAnswer? After = null);
+public sealed record CravingLoop(Guid Id, DateTimeOffset At, LoopChoice Choice, int? Level = null, FollowUpAnswer? After = null, DateTimeOffset? AfterAt = null);
 
 /// <summary>
 /// Whether someone lets Salus keep their hunger, mood, choices, follow-ups and evening answers, and since when.
@@ -99,6 +99,7 @@ public enum NightAnswer { Noticed, DidntNotice, Passed }
 public static class NightQuestion
 {
     public const int HoursBeforeBed = 3;
+    public const int HoursAfterBed = 4; // for a late night, but not for an early morning
 
     /// <summary>The day to ask about, or null outside the evening. Past midnight it's still the day that just ended.</summary>
     public static DateOnly? DayFor(OnboardingProfile p, DateTime localNow)
@@ -106,6 +107,6 @@ public static class NightQuestion
         var today = DateOnly.FromDateTime(localNow);
         var pastMidnight = localNow.Hour < p.WakeHour;
         var hour = pastMidnight ? localNow.Hour + 24 : localNow.Hour;
-        return hour >= p.BedHourExtended - HoursBeforeBed ? pastMidnight ? today.AddDays(-1) : today : null;
+        return hour >= p.BedHourExtended - HoursBeforeBed && hour < p.BedHourExtended + HoursAfterBed ? pastMidnight ? today.AddDays(-1) : today : null;
     }
 }

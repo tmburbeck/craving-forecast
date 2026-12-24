@@ -327,7 +327,7 @@ me.MapPost("/loops/{id:guid}/follow-up", async (Guid id, FollowUpRequest r, Clai
         var i = u.Loops.FindIndex(l => l.Id == id);
         if (i < 0) problem = Results.NotFound();
         else if (!FollowUps.Fits(u.Loops[i].Choice, r.Answer)) problem = Invalid("answer", "That answer doesn't fit the question.");
-        else u.Loops[i] = u.Loops[i] with { After = u.Loops[i].After ?? r.Answer }; // a double tap keeps the first answer
+        else if (u.Loops[i].After is null) u.Loops[i] = u.Loops[i] with { After = r.Answer, AfterAt = svc.Now }; // a double tap keeps the first answer
     });
     return problem ?? result;
 });

@@ -348,6 +348,21 @@ try {
     }
   });
 
+  await step('a check-in with no wave after it promises no question', async () => {
+    await page.goto(`${base}/checkin/wave`);
+    for (const next of ["When you're ready", "When you're ready", 'Wait a little']) await answer(next).click();
+    await page.getByText('it will ask one small question').waitFor();
+    await page.getByRole('link', { name: 'Back to my day' }).click();
+    await page.getByRole('link', { name: 'Check in' }).first().click();
+    await answer('No').click();
+    await page.getByRole('slider', { name: 'Strength of the craving' }).fill('4');
+    await answer('Just note it').click();
+    await page.waitForURL('**/checkin/done');
+    await title('Noticed.');
+    if (await page.getByText('it will ask one small question').count()) throw new Error('it promised a question that will not come');
+    saved.pop();
+  });
+
   await step('in the evening, one light question that can be skipped', async () => {
     const night = today, asks = day => ({ json: { keepAnswers: true, followUp: null, night: day } });
     for (const [reply, thanks, sent] of [["Didn't notice", "That's okay. Thanks.", 'DidntNotice'], ['Skip', null, 'Passed']]) {

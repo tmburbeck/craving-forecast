@@ -173,7 +173,7 @@
         try { await action(); }
         catch (SignedOutException) { State.Reset(); Nav.NavigateTo("signin"); }
         catch (Exception) { State.Notice = "That didn't go through. Check your connection and try again."; }
-        finally { _busy = false; }
+        finally { if (!quiet) _busy = false; }
     }
 
     private void OnChanged() => InvokeAsync(StateHasChanged);

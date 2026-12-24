@@ -115,7 +115,8 @@ public class KeptAnswerTests
         (await FollowUp(c, ask.LoopId, fits)).EnsureSuccessStatusCode();
         (await FollowUp(c, ask.LoopId, FollowUpAnswer.Same)).EnsureSuccessStatusCode(); // a second tap changes nothing
         Assert.Null((await Asks(c)).FollowUp);
-        Assert.Equal(fits, Assert.Single((await Stored(api)).Loops).After);
+        var loop = Assert.Single((await Stored(api)).Loops);
+        Assert.Equal((fits, Start + FollowUps.Delay), (loop.After, loop.AfterAt));
     }
 
     [Fact]
@@ -241,6 +242,7 @@ public class KeptAnswerTests
     [InlineData(23, 1, 20, 1)]
     [InlineData(23, 2, 2, 1)]    // still up after midnight: it's about the day that just ended
     [InlineData(23, 2, 7, null)] // awake again
+    [InlineData(22, 2, 6, null)] // up early: yesterday is over
     [InlineData(1, 1, 21, null)]
     [InlineData(1, 1, 22, 1)]
     public void The_evening_question_belongs_to_the_day_that_is_ending(int bed, int date, int hour, int? asksAbout)
