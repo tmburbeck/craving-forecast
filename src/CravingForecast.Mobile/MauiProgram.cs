@@ -24,6 +24,14 @@ public static class MauiProgram
             fonts.AddFont("InstrumentSans-Bold.ttf", "InstrumentSansBold");
         });
 
+        // Text fields sit in a rounded box of their own, so drop the outline or underline each platform adds.
+#if IOS
+        Microsoft.Maui.Handlers.EntryHandler.Mapper.AppendToMapping("NoOutline", (handler, _) => handler.PlatformView.BorderStyle = UIKit.UITextBorderStyle.None);
+#elif ANDROID
+        Microsoft.Maui.Handlers.EntryHandler.Mapper.AppendToMapping("NoUnderline", (handler, _) =>
+            handler.PlatformView.BackgroundTintList = Android.Content.Res.ColorStateList.ValueOf(Android.Graphics.Color.Transparent));
+#endif
+
         var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
         json.Converters.Add(new JsonStringEnumConverter());
         builder.Services.AddSingleton(json);

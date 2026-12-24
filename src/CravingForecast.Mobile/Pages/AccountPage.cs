@@ -126,7 +126,7 @@ public sealed class AccountPage : ContentPage
         var password = _password.Text ?? "";
         if (!email.Contains('@')) { ShowError("Enter your email address."); return; }
         if (password.Length == 0) { ShowError("Enter your password."); return; }
-        if (!_signingIn && !_isAdult.IsChecked) { ShowError("Salus is for adults. Tick the box to confirm you're 18 or older."); return; }
+        if (!_signingIn && !_isAdult.IsChecked) { ShowError("Salus is for adults. Tick to confirm you're 18 or older."); return; }
 
         ShowError(null);
         _busy = true;
