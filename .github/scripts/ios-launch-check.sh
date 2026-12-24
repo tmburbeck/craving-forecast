@@ -9,7 +9,7 @@ mkdir -p "$shots"
 
 phone=$(xcrun simctl list devices available -j | python3 -c '
 import json, re, sys
-found = []  # numbered models only: a folding iPhone has two screens, which screenshots can't choose between
+found = []  # numbered models only: a folding iPhone has two screens, and a screenshot has to name one
 for runtime, devices in json.load(sys.stdin)["devices"].items():
     m = re.search(r"iOS-(\d+)-(\d+)", runtime)
     if m:
