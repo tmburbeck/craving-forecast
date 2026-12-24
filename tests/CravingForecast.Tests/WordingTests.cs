@@ -34,7 +34,7 @@ public class WordingTests
     {
         var p = Profile(CravingType.Both, NudgeStyle.Mix);
         var f = new Forecast(Day, 5, "Learning", 0.3, 0.2, [], [], [], [], [new DangerZone(15, 16, Trigger.Slump, 0.7, [15, 16])]);
-        return [.. MidZoneCheckIns.Plan(p, f), .. FeedbackReminders.Plan(p, f)];
+        return [.. MidZoneCheckIns.Plan(p, f), .. MidZoneCheckIns.Plan(p, f, quietHunger: true), .. FeedbackReminders.Plan(p, f)];
     }
 
     [Fact]

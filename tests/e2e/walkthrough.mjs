@@ -494,6 +494,7 @@ try {
       await page.getByText(words).waitFor();
     }
     if (await page.getByRole('heading', { name: 'How does eating feel today?' }).count()) throw new Error('someone who stopped is still asked');
+    await title('After your medicine');
     await settled(page);
     await page.screenshot({ path: `${out}/glp-stopped-phone.png`, fullPage: true });
     await answer('Turn GLP-1 mode off').click();

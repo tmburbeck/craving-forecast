@@ -6,7 +6,8 @@ public enum GlpStage { Starting, DoseChange, Steady, Pausing, Stopped, Restartin
 /// <summary>How eating feels today. Passed means the question was skipped.</summary>
 public enum Comfort { Fine, Nauseous, TooFull, HardToEat, Passed }
 
-public sealed record GlpStageChange(DateTimeOffset At, GlpStage Stage);
+/// <summary>Ratings: the "Was this accurate?" tallies as they stood at a new start, so they can be set aside with the check-ins.</summary>
+public sealed record GlpStageChange(DateTimeOffset At, GlpStage Stage, IReadOnlyDictionary<string, RuleStats>? Ratings = null);
 public sealed record ComfortAnswer(DateTimeOffset At, Comfort Answer);
 
 /// <summary>
@@ -30,20 +31,26 @@ public sealed record GlpMode(
 
     private static readonly TimeSpan Relearn = TimeSpan.FromDays(14), HungerReturns = TimeSpan.FromDays(28), AskAgain = TimeSpan.FromDays(30);
 
-    public static GlpMode Start(GlpStage stage, DateTimeOffset now) => new([new(now, stage)], [], []);
+    public static GlpMode Start(GlpStage stage, DateTimeOffset now, IReadOnlyDictionary<string, RuleStats>? ratings = null) =>
+        new([Change(stage, now, ratings)], [], []);
+
+    private static GlpStageChange Change(GlpStage stage, DateTimeOffset now, IReadOnlyDictionary<string, RuleStats>? ratings) =>
+        new(now, stage, KeptAcross(stage) == 0 && ratings is { Count: > 0 } ? new Dictionary<string, RuleStats>(ratings) : null);
 
     private GlpStageChange Latest => History[^1];
 
     [System.Text.Json.Serialization.JsonIgnore]
     public GlpStage Stage => Latest.Stage;
 
-    public GlpMode MoveTo(GlpStage stage, DateTimeOffset now)
+    public GlpMode MoveTo(GlpStage stage, DateTimeOffset now, IReadOnlyDictionary<string, RuleStats>? ratings = null)
     {
         var history = History.ToList();
-        if (now - Latest.At < SlipWindow) history.RemoveAt(history.Count - 1);
-        // Doses can change more than once in a row. Any other stage picked twice is the same stage.
-        if (history.Count == 0 || history[^1].Stage != stage || stage == GlpStage.DoseChange) history.Add(new(now, stage));
-        return this with { History = history, AskedAt = now };
+        var slip = now - Latest.At < SlipWindow;
+        if (slip && stage != Stage) history.RemoveAt(history.Count - 1);
+        // Doses can change more than once in a row. Any other stage picked twice is the same stage, and so is one picked again after a slip.
+        if (history.Count == 0 || history[^1].Stage != stage || stage == GlpStage.DoseChange && !slip) history.Add(Change(stage, now, ratings));
+        // Once someone has stopped, the question isn't asked again, so its answers have no more use.
+        return this with { History = history, AskedAt = now, Comfort = stage == GlpStage.Stopped ? [] : Comfort };
     }
 
     public GlpMode Add(Comfort answer, DateTimeOffset now) =>
@@ -60,6 +67,11 @@ public sealed record GlpMode(
             .Where(c => c.Weight > 0)];
     }
 
+    /// <summary>The "Was this accurate?" tallies the forecast should use: after a new start, only what was added since.</summary>
+    public IReadOnlyDictionary<string, RuleStats> Since(IReadOnlyDictionary<string, RuleStats> ratings) =>
+        History.LastOrDefault(h => KeptAcross(h.Stage) == 0)?.Ratings is not { } before ? ratings
+            : ratings.ToDictionary(r => r.Key, r => before.TryGetValue(r.Key, out var b) ? new RuleStats(r.Value.Accurate - b.Accurate, r.Value.Missed - b.Missed) : r.Value);
+
     private static double KeptAcross(GlpStage stage) => stage switch
     {
         GlpStage.Starting or GlpStage.Restarting => 0,
@@ -73,13 +85,14 @@ public sealed record GlpMode(
     /// <summary>Whether the last change is recent enough that the forecast is still catching up with it.</summary>
     public bool Relearning(DateTimeOffset now) => KeptAcross(Stage) < 1 && now - Latest.At < Relearn;
 
-    /// <summary>Once a day while things are changing, once a week after that, and never once someone has stopped.</summary>
+    /// <summary>Once a day while things are changing or the last answer was a hard day, once a week otherwise, and never once someone has stopped.</summary>
     public bool AskComfort(DateTimeOffset now, TimeZoneInfo tz)
     {
         if (Stage == GlpStage.Stopped) return false;
         if (Comfort.Count == 0) return true;
-        var days = DaysAgo(Comfort.Max(c => c.At), now, tz);
-        return days >= (Stage is GlpStage.Steady or GlpStage.Pausing ? 7 : 1);
+        var last = Comfort.MaxBy(c => c.At)!;
+        var weekly = Stage is GlpStage.Steady or GlpStage.Pausing && last.Answer is not (Core.Comfort.HardToEat or Core.Comfort.Nauseous);
+        return DaysAgo(last.At, now, tz) >= (weekly ? 7 : 1);
     }
 
     /// <summary>"Has anything changed?", about once a month.</summary>

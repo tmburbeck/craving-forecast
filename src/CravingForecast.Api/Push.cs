@@ -220,7 +220,7 @@ public sealed class NudgeDispatcher(IServiceScopeFactory scopes, ForecastService
             .Select(r => new DueMessage(Key(r.SendAt), Kind.Reminder, new PushMessage(r.Title, r.Body, "/today", $"feedback-{Key(r.SendAt)}")));
 
         // Halfway through a longer zone, unless they've already checked in since it started.
-        var prompts = MidZoneCheckIns.Plan(u.Profile, svc.ForecastFor(u, today))
+        var prompts = MidZoneCheckIns.Plan(u.Profile, svc.ForecastFor(u, today), svc.QuietHunger(u))
             .Where(p => InWindow(p.SendAt) && !u.CheckInPromptsSent.Contains(Key(p.SendAt)))
             .Where(p => !u.CheckIns.Any(c => c.Source == CheckInSource.User && c.At >= ZoneStart(p) && c.At <= now))
             .Select(p => new DueMessage(Key(p.SendAt), Kind.CheckInPrompt, new PushMessage(p.Title, p.Body, "/checkin", $"checkin-{Key(p.SendAt)}")));

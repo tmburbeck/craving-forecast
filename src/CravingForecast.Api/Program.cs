@@ -368,7 +368,7 @@ me.MapPut("/glp", async (GlpStageRequest r, ClaimsPrincipal user, IUserStore sto
     if (!Enum.IsDefined(r.Stage)) return Invalid("stage", "Pick one of the stages.");
     var dto = await store.UpdateAsync(UserId(user), u =>
     {
-        u.Glp = u.Glp?.MoveTo(r.Stage, svc.Now) ?? GlpMode.Start(r.Stage, svc.Now);
+        u.Glp = u.Glp?.MoveTo(r.Stage, svc.Now, u.RuleStats) ?? GlpMode.Start(r.Stage, svc.Now, u.RuleStats);
         return svc.Asks(u);
     });
     return dto is null ? Results.NotFound() : Results.Ok(dto);

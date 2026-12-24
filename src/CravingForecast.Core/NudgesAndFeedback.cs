@@ -114,7 +114,7 @@ public static class MidZoneCheckIns
     /// <summary>Zones shorter than this many hours get no mid-zone prompt.</summary>
     public const int MinHours = 2;
 
-    public static IReadOnlyList<ZonePrompt> Plan(OnboardingProfile p, Forecast f)
+    public static IReadOnlyList<ZonePrompt> Plan(OnboardingProfile p, Forecast f, bool quietHunger = false)
     {
         var tz = p.TimeZone;
         return f.Zones
@@ -129,7 +129,7 @@ public static class MidZoneCheckIns
             .Select(x => new ZonePrompt(
                 new DateTimeOffset(x.local, tz.GetUtcOffset(x.local)), x.z,
                 $"Halfway through {x.z.Label}",
-                "How are you doing? If you're hungry, eat. A quick check-in helps Salus learn this window."))
+                $"How are you doing? If you're hungry, eat.{(quietHunger ? " If it's been a while since you ate, eat then too." : "")} A quick check-in helps Salus learn this window."))
             .ToList();
     }
 }

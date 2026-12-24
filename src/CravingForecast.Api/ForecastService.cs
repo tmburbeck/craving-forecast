@@ -13,7 +13,7 @@ public sealed class ForecastService(TimeProvider clock)
     public DateOnly Today(OnboardingProfile p) => DateOnly.FromDateTime(LocalNow(p).DateTime);
 
     public Forecast ForecastFor(UserState u, DateOnly date) =>
-        ForecastEngine.Build(u.Profile, date, u.ContextFor(date), u.Glp?.Weigh(u.CheckIns) ?? u.CheckIns, u.RuleStats);
+        ForecastEngine.Build(u.Profile, date, u.ContextFor(date), u.Glp?.Weigh(u.CheckIns) ?? u.CheckIns, u.Glp?.Since(u.RuleStats) ?? u.RuleStats);
 
     public bool QuietHunger(UserState u) => u.Glp?.QuietHunger(Now) == true;
 

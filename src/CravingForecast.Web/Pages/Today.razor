@@ -94,7 +94,7 @@
                     @if (State.Asks?.Glp is { } mode)
                     {
                         <section class="card soft stack" style="--gap:6px" aria-labelledby="glp-title">
-                            <h2 class="title" id="glp-title">With your medicine</h2>
+                            <h2 class="title" id="glp-title">@GlpText.Heading(mode.Stage)</h2>
                             <p class="body">One idea for today: @(TodaysIdea(mode.Stage)).</p>
                             @if (mode.Relearning) { <p class="small body">@GlpText.Forecast(mode.Stage)</p> }
                             <a class="btn btn-plain" style="align-self:flex-start;padding-left:0" href="glp-1">More, and when to call someone</a>

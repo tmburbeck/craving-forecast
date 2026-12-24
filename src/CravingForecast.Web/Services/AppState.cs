@@ -101,7 +101,11 @@ public sealed class AppState(Api api)
     {
         Asks = stage is { } s ? await api.SetGlpAsync(s) : await api.TurnOffGlpAsync();
         ComfortGiven = null;
-        try { Forecast = await api.GetForecastAsync(); }
+        try
+        {
+            Forecast = await api.GetForecastAsync();
+            Pending = await api.GetPendingFeedbackAsync(); // the windows it asks about can move too
+        }
         catch (Exception e) when (e is not SignedOutException) { /* the change is saved; the forecast catches up on the next load */ }
         Changed?.Invoke();
     }

@@ -12,6 +12,8 @@ public static class GlpText
     public const string ReturningHint = "Hunger may still be finding its way back. If it's been a while since you ate, eat something, hungry or not.";
     public const string WorthACall = "This has come up more than once lately. It's a good time to call your prescriber, even if it feels small.";
 
+    public static string Heading(GlpStage stage) => stage == GlpStage.Stopped ? "After your medicine" : "With your medicine";
+
     public static string Label(GlpStage stage) => stage switch
     {
         GlpStage.Starting => "Just starting",
@@ -65,7 +67,7 @@ public static class GlpText
 
     /// <summary>What the forecast does with older check-ins after a change. See <see cref="GlpMode.Weigh"/>.</summary>
     public static string Forecast(GlpStage stage) => stage is GlpStage.Starting or GlpStage.Restarting
-        ? "Your forecast is learning you afresh, because your appetite may be different now. It isn't using check-ins from before."
+        ? "Your forecast is learning you afresh, because your appetite may be different now. It isn't using your check-ins or ratings from before."
         : "Your forecast is leaning on your newest check-ins, because your appetite may be changing.";
 
     public static string Answer(Comfort answer) => answer switch

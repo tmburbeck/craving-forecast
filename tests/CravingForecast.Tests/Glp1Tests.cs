@@ -53,6 +53,35 @@ public class Glp1Tests
     }
 
     [Fact]
+    public void Going_back_after_a_slip_is_not_another_dose_change()
+    {
+        var mode = GlpMode.Start(GlpStage.DoseChange, Start).MoveTo(GlpStage.Steady, Start.AddDays(5)).MoveTo(GlpStage.DoseChange, Start.AddDays(5).AddMinutes(2));
+        Assert.Equal(Start, Assert.Single(mode.History).At);
+        // Tapping a new dose twice keeps it.
+        Assert.Equal(2, mode.MoveTo(GlpStage.DoseChange, Start.AddDays(28)).MoveTo(GlpStage.DoseChange, Start.AddDays(28).AddMinutes(1)).History.Count);
+    }
+
+    [Fact]
+    public void A_new_start_sets_older_ratings_aside_and_counts_new_ones()
+    {
+        Dictionary<string, RuleStats> before = new() { ["slump"] = new(4, 1) }, now = new() { ["slump"] = new(5, 3), ["tv"] = new(1, 0) };
+        var since = GlpMode.Start(GlpStage.Starting, Start, before).MoveTo(GlpStage.Steady, Start.AddDays(30), now).Since(now);
+        Assert.Equal((new RuleStats(1, 2), new RuleStats(1, 0)), (since["slump"], since["tv"]));
+        Assert.Same(now, GlpMode.Start(GlpStage.Steady, Start, before).Since(now));
+    }
+
+    [Theory]
+    [InlineData(Comfort.HardToEat, true)]
+    [InlineData(Comfort.Nauseous, true)]
+    [InlineData(Comfort.TooFull, false)]
+    public void A_hard_day_is_followed_up_the_next_day_at_any_stage(Comfort answer, bool ask) =>
+        Assert.Equal(ask, GlpMode.Start(GlpStage.Steady, Start).Add(answer, Start).AskComfort(Start.AddDays(1), Utc));
+
+    [Fact]
+    public void Stopping_drops_the_comfort_answers() =>
+        Assert.Empty(GlpMode.Start(GlpStage.Steady, Start).Add(Comfort.Nauseous, Start).MoveTo(GlpStage.Stopped, Start.AddDays(1)).Comfort);
+
+    [Fact]
     public void Picking_the_same_stage_again_changes_nothing_except_for_another_dose()
     {
         Assert.Single(GlpMode.Start(GlpStage.Starting, Start).MoveTo(GlpStage.Starting, Start.AddDays(3)).History);
