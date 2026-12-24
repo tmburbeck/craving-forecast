@@ -13,6 +13,16 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
     public IReadOnlyList<ZoneDto> Pending { get; private set; } = [];
     public bool NeedsSleepTap { get; private set; }
 
+    /// <summary>What Salus may keep and what it would like to ask. Null when the server couldn't say, and then it asks and keeps nothing.</summary>
+    public AsksDto? Asks { get; private set; }
+
+    public bool KeepsAnswers => Asks?.KeepAnswers == true;
+
+    /// <summary>True once the choice after the wave is kept, so the last screen can say what comes next.</summary>
+    public bool ChoiceKept { get; private set; }
+
+    private long? _askedAt;
+
     /// <summary>False until the morning sync has run in this app session (onboarding only seeds the forecast).</summary>
     public bool Synced { get; private set; }
 
@@ -31,7 +41,61 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
         NeedsSleepTap = !result.SleepFromHealth && SleepTapToday is null;
         Pending = await api.GetPendingFeedbackAsync();
         Synced = true;
+        await RefreshAsksAsync();
         Changed?.Invoke();
+    }
+
+    /// <summary>These questions are extras, so a failure here never holds up the forecast.</summary>
+    public async Task RefreshAsksAsync()
+    {
+        if (_askedAt is { } at && Environment.TickCount64 - at < 30_000) return; // just asked, so nothing new is due
+        var (before, day) = (Asks, Forecast);
+        try
+        {
+            var asks = await api.GetAsksAsync();
+            // Something was answered meanwhile, or someone signed out, so this is already old.
+            if (!ReferenceEquals(Asks, before) || day is not null && Forecast is null) return;
+            _askedAt = Environment.TickCount64;
+            Asks = asks;
+        }
+        catch (Exception) { return; }
+        Changed?.Invoke();
+    }
+
+    public async Task KeepAnswersAsync(bool keep)
+    {
+        Asks = await api.KeepAnswersAsync(keep);
+        ChoiceKept = false;
+        Changed?.Invoke();
+    }
+
+    /// <summary>Keeps the hunger answer if that's allowed. It runs on its own, since nobody hungry should wait for a server.</summary>
+    public void NoteHunger(PhysicalHunger answer) => _ = QuietlyAsync(() => api.SaveHungerAsync(answer));
+
+    /// <summary>Keeps the choice after the wave, if that's allowed, with the pull someone gave on the way there.</summary>
+    public void NoteChoice(LoopChoice choice, int? level)
+    {
+        ChoiceKept = false;
+        _ = QuietlyAsync(() => api.SaveLoopAsync(new LoopRequest(choice, level)), () => ChoiceKept = true);
+    }
+
+    public async Task FollowUpAsync(FollowUpDto ask, FollowUpAnswer answer)
+    {
+        Asks = await api.SaveFollowUpAsync(ask.LoopId, answer);
+        Changed?.Invoke();
+    }
+
+    public async Task NightAsync(DateOnly day, NightAnswer answer)
+    {
+        Asks = await api.SaveNightAsync(new NightRequest(day, answer));
+        Changed?.Invoke();
+    }
+
+    private async Task QuietlyAsync(Func<Task<AsksDto?>> save, Action? then = null)
+    {
+        if (!KeepsAnswers) return;
+        try { Asks = await save(); then?.Invoke(); Changed?.Invoke(); }
+        catch (Exception) { /* an extra answer that didn't arrive; the person's day goes on */ }
     }
 
     /// <summary>Forget everything about the last account (on sign-out).</summary>
@@ -41,12 +105,15 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
         Pending = [];
         NeedsSleepTap = false;
         Synced = false;
+        Asks = null;
+        _askedAt = null;
+        ChoiceKept = false;
         Changed?.Invoke();
     }
 
 #if DEBUG
     /// <summary>An example day, so the simulator can show Today without an account.</summary>
-    public void ShowExample()
+    public void ShowExample(bool? keep = true, bool asking = false)
     {
         Forecast = CravingForecast.Core.Presentation.DayLandscape.Example with
         {
@@ -55,6 +122,7 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
         };
         NeedsSleepTap = true;
         Pending = [Forecast.Zones[0]];
+        Asks = new AsksDto(keep, asking ? new FollowUpDto(Guid.Empty, LoopChoice.Ate) : null);
         Synced = true;
     }
 #endif
@@ -62,6 +130,7 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
     public void Seed(ForecastDto forecast)
     {
         Forecast = forecast;
+        Asks = new AsksDto(null, null); // a new account hasn't been asked yet
         Changed?.Invoke();
     }
 
@@ -72,8 +141,11 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
         return ApplyAsync(() => api.PutContextAsync(DateOnly.FromDateTime(DateTime.Now), new ContextRequest(quality, null, null)));
     }
 
-    public Task CheckInAsync(int level, IEnumerable<Trigger> context) =>
-        ApplyAsync(() => api.CheckInAsync(new CheckInRequest(level, [.. context], null)));
+    public Task CheckInAsync(int level, IReadOnlyCollection<Cue> cues, Mood? mood)
+    {
+        ChoiceKept = false; // an earlier wave's question isn't about this one
+        return ApplyAsync(() => api.CheckInAsync(new CheckInRequest(level, [.. Cues.Context(cues, mood, DateTime.Now.Hour)], null, [.. cues], KeepsAnswers ? mood : null)));
+    }
 
     public Task FeedbackAsync(ZoneDto zone, FeedbackVerdict verdict, int? actualHour) =>
         ApplyAsync(() => api.SendFeedbackAsync(new FeedbackRequest(DateOnly.FromDateTime(DateTime.Now), zone.StartHour, verdict, actualHour)));
@@ -81,8 +153,12 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
     private async Task ApplyAsync(Func<Task<ForecastDto?>> call)
     {
         Forecast = await call() ?? Forecast;
-        Pending = await api.GetPendingFeedbackAsync();
-        await nudges.RescheduleAsync(await api.GetNudgesAsync(2));
+        try
+        {
+            Pending = await api.GetPendingFeedbackAsync();
+            await nudges.RescheduleAsync(await api.GetNudgesAsync(2));
+        }
+        catch (Exception) { /* the answer is saved; the rest catches up on the next load, and trying again would save it twice */ }
         Changed?.Invoke();
     }
 }

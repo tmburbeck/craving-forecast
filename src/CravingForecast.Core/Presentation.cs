@@ -265,6 +265,11 @@ public static class LoopText
 
     public const string AskAgain = "You said yes before, and the list has grown since. The newest part is how hungry or full you feel around meals. Saying no also erases what Salus kept.";
 
+    // Insights says what Salus keeps: with a yes to a shorter list, with a yes, and with a no.
+    public const string KeptBefore = "Salus still has your earlier answers. The list has grown since, most recently with how hungry or full you feel around meals, so it isn't keeping anything new until you decide.";
+    public const string KeptOn = "Salus remembers whether you were hungry, how full you felt around meals, how you were feeling, what you chose after the wave, how it felt later, and your evening answer.";
+    public const string KeptOff = "Salus isn't keeping your hunger or fullness answers, how you're feeling, what you choose after the wave, how it felt later, or an evening answer. Stressed and bored are still saved as tags if you pick them.";
+
     public static readonly IReadOnlyDictionary<LoopChoice, string> Choices = new Dictionary<LoopChoice, string>
     {
         [LoopChoice.Ate] = "Eat it and enjoy it",

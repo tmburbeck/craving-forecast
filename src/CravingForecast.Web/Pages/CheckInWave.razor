@@ -8,12 +8,12 @@
 <PageTitle>Ride the wave · Salus</PageTitle>
 <div class="step wave light-day @(_paused ? "paused" : "")">
     <div class="sea" aria-hidden="true">
-        <div class="swell back"><svg><path class="water" d="@Back.Fill" />@Lines(Back)</svg></div>
+        <div class="swell back"><svg><path class="water" d="@Water(Swell.Back)" />@Lines(Swell.Back)</svg></div>
         <div class="reeds">
             @foreach (var (left, plant) in Reeds) { <PlantArt Plant="plant" Place="@($"{left};bottom:0")" /> }
         </div>
-        <div class="swell middle"><svg><path class="water" d="@Middle.Fill" />@Lines(Middle)</svg></div>
-        <div class="swell front"><svg><path class="water" d="@Front.Fill" />@Lines(Front)</svg></div>
+        <div class="swell middle"><svg><path class="water" d="@Water(Swell.Middle)" />@Lines(Swell.Middle)</svg></div>
+        <div class="swell front"><svg><path class="water" d="@Water(Swell.Front)" />@Lines(Swell.Front)</svg></div>
     </div>
 
     <div class="step-body">
@@ -51,9 +51,6 @@
     private static readonly LoopChoice[] Picks = [LoopChoice.Ate, LoopChoice.Waited, LoopChoice.Skipped];
     private static readonly string[] Answers = [.. Picks.Select(c => LoopText.Choices[c])];
 
-    // Each wave repeats exactly after its own length, so sliding it by that much loops without a seam (see .swell in garden.css).
-    private static readonly Swell Back = new(380, 20, 1.1, 5), Middle = new(460, 18, 2.6, 6), Front = new(550, 14, 4, 9);
-
     private static readonly (string Left, Plant Plant)[] Reeds =
     [
         ("left:7%", Plant.Draw(.1, PlantKind.Grass, 120, 1)), ("left:16%", Plant.Draw(.25, PlantKind.Grass, 84, 2)),
@@ -80,18 +77,11 @@
         await _heading.FocusAsync();
     }
 
-    private static RenderFragment Lines(Swell s) => @<text>@for (var i = 0; i < s.Lines; i++) { <path class="line" d="@s.Crest" transform="translate(0 @(8 + i * 12))" opacity="@s.Fade(i)" /> }</text>;
+    private static string Water(Swell s) => s.Crest() + "V1400H0Z";
 
-    /// <summary>One line of water, 3200 px long and repeating every <paramref name="length"/> px.</summary>
-    private sealed class Swell(double length, double tall, double from, int lines)
+    private static RenderFragment Lines(Swell s)
     {
-        public int Lines => lines;
-        public string Crest { get; } = "M" + string.Join("L", Enumerable.Range(0, 321).Select(i => i * 10).Select(x =>
-        {
-            var turn = x / length * Math.Tau;
-            return FormattableString.Invariant($"{x} {40 + tall * Math.Sin(turn + from) + tall * .35 * Math.Sin(2 * turn + from * 1.6):0.#}");
-        }));
-        public string Fill => Crest + "V1400H0Z";
-        public string Fade(int i) => FormattableString.Invariant($"{.46 * (1 - (double)i / lines):0.##}");
+        var crest = s.Crest();
+        return @<text>@for (var i = 0; i < s.Lines; i++) { <path class="line" d="@crest" transform="translate(0 @(8 + i * 12))" opacity="@s.Fade(i).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)" /> }</text>;
     }
 }

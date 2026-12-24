@@ -43,7 +43,28 @@ public static class Theme
     public static readonly Color WatchText = Color.FromArgb("#6F5216");
     public static readonly Color DangerText = Color.FromArgb("#7E4356");
 
+    // The craving flower, from bud to full bloom: its middle, its color and its tip
+    public static readonly (Color Deep, Color Main, Color Tip) Bud = Petal("#7D8A4C", "#A3AE6C", "#C3C98F");
+    public static readonly (Color Deep, Color Main, Color Tip) Half = Petal("#B98F45", "#CFAA68", "#E2C58C");
+    public static readonly (Color Deep, Color Main, Color Tip) Late = Petal("#644422", "#8E6839", "#BB965C");
+    public static readonly (Color Deep, Color Main, Color Tip) Full = Petal("#542A3B", "#7E4356", "#A3687B");
+    public static readonly Color FlowerHeart = Color.FromArgb("#8A6A2C");
+    public static readonly Color Pollen = Color.FromArgb("#E8C777");
+
+    // The breathing wave
+    public static readonly Color WaveSky = Color.FromArgb("#E0E1D3");
+    public static readonly Color WaveGlow = Color.FromArgb("#EBD3A0");
+    public static readonly Color Wave1 = Color.FromArgb("#B7C0AA");
+    public static readonly Color Wave2 = Color.FromArgb("#7B8C74");
+    public static readonly Color Wave3 = Color.FromArgb("#2F4038");
+    public static readonly Color WaveDeep = Color.FromArgb("#101A16");
+    public static readonly Color WaveLine = Color.FromArgb("#FBF8F0");
+
     // Plants and soil
+    public static readonly Color Stem = Color.FromArgb("#3F4F2E");
+    public static readonly Color Leaf1 = Color.FromArgb("#56693A");
+    public static readonly Color Leaf2 = Color.FromArgb("#8C9A58");
+    public static readonly Color Leaf3 = Color.FromArgb("#6E8048");
     public static readonly Color BloomHeart = Color.FromArgb("#E2BE6A");
     public static readonly Color Sunlit = Color.FromArgb("#F4EBC8");
     public static readonly Color Shade = Color.FromArgb("#1E2413");
@@ -56,6 +77,8 @@ public static class Theme
     private static readonly Light Day = new("#DDE2D6", "#26291F", "#B9C2A8", "#7F9160", "#C8A05A", "#4F3828", "#DDA63A", "#4E612F", "#A3AC62", "#F4EBC8", "#8A4B5C");
     private static readonly Light Dusk = new("#DDBB90", "#26291F", "#B8977A", "#5F7048", "#7A4653", "#423025", "#B0602C", "#3E5028", "#86934F", "#F4EBC8", "#8A4B5C");
     private static readonly Light Night = new("#1F2729", "#EFE9DB", "#2C3A3A", "#34452F", "#75697E", "#2A231E", "#EFE3BF", "#4E6140", "#6B7C4C", "#A8A7B0", "#CDBFCB");
+
+    private static (Color, Color, Color) Petal(string deep, string main, string tip) => (Color.FromArgb(deep), Color.FromArgb(main), Color.FromArgb(tip));
 
     public static Light LightAt(double hour) => DayLandscape.LightAt(hour) switch
     {
@@ -236,9 +259,36 @@ internal static class UI
             BackgroundColor = selected ? Theme.NightLeaf : Theme.Card,
             TextColor = selected ? Theme.OnDark : Theme.Ink
         };
+        SemanticProperties.SetDescription(b, selected ? $"{text}, selected" : text);
         b.Clicked += (_, _) => onTap();
         return b;
     }
+
+    /// <summary>A text field. Put it in a <see cref="Box"/>.</summary>
+    public static Entry Field(string placeholder, Keyboard keyboard, bool password = false) => new()
+    {
+        Placeholder = placeholder,
+        PlaceholderColor = Theme.Muted,
+        Keyboard = keyboard,
+        IsPassword = password,
+        IsSpellCheckEnabled = false,
+        IsTextPredictionEnabled = false,
+        FontFamily = Font(Weight.Regular),
+        FontSize = 16,
+        TextColor = Theme.Ink,
+        BackgroundColor = Colors.Transparent
+    };
+
+    public static Border Box(View field) => new()
+    {
+        Content = field,
+        Padding = new Thickness(18, 4),
+        MinimumHeightRequest = 52,
+        BackgroundColor = Theme.Card,
+        Stroke = Theme.Outline,
+        StrokeThickness = 1.5,
+        StrokeShape = new RoundRectangle { CornerRadius = 20 }
+    };
 
     public static Button Primary(string text, Action onTap, bool enabled = true, Color? background = null)
     {

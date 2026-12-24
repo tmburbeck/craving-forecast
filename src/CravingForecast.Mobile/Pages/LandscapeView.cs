@@ -90,7 +90,11 @@ internal sealed class LandscapeDrawing(DayLandscape land) : IDrawable
             Fill(Shape(DayLandscape.TreeShape, Matrix3x2.CreateTranslation((float)x * width - 30, height * .69f - 38)), Theme.Shade.WithAlpha(.42f));
 
         var plants = DayLandscape.Plants.Where(p => roomy || !p.Roomy).ToList();
-        foreach (var p in plants) DrawPlant(canvas, light, p, (float)p.X * width, (float)DayLandscape.Ground(p.X) + 9);
+        foreach (var p in plants)
+        {
+            var open = land.Opened(Hour, p.X);
+            DrawPlant(canvas, light, p, (float)p.X * width, (float)DayLandscape.Ground(p.X) + 9, (float)(.66 * (.3 + .7 * open)), open >= .55);
+        }
 
         Fill(Wide(DayLandscape.Closed(DayLandscape.FrontHill)), light.Soil);
         Line(Wide(DayLandscape.FrontHill, 17), Theme.SoilLine, .3);
@@ -121,10 +125,9 @@ internal sealed class LandscapeDrawing(DayLandscape land) : IDrawable
         canvas.FillCircle(x, y, 17);
     }
 
-    private void DrawPlant(ICanvas canvas, Light light, Plant p, float x, float y)
+    /// <summary>One plant rooted at a point. Its flower shows once it's <paramref name="blooming"/>.</summary>
+    internal static void DrawPlant(ICanvas canvas, Light light, Plant p, float x, float y, float size, bool blooming)
     {
-        var open = land.Opened(Hour, p.X);
-        var size = (float)(.66 * (.3 + .7 * open));
         var place = Matrix3x2.CreateScale(size) * Matrix3x2.CreateTranslation(x, y);
         var green = p.Shade == 1 ? light.Plant1 : light.Plant2;
 
@@ -141,7 +144,7 @@ internal sealed class LandscapeDrawing(DayLandscape land) : IDrawable
             canvas.FillColor = Theme.Sunlit.WithAlpha(.26f);
             canvas.FillPath(Shape(p.Lit, place));
         }
-        if (p.Head.Length == 0 || open < .55) return;
+        if (p.Head.Length == 0 || !blooming) return;
         var head = Shape(p.Head, place);
         canvas.FillColor = light.Bloom;
         canvas.FillPath(head);
@@ -152,7 +155,7 @@ internal sealed class LandscapeDrawing(DayLandscape land) : IDrawable
         canvas.FillCircle(x, y - (float)p.Height * size, 4.5f * size);
     }
 
-    private static PathF Shape(string path, Matrix3x2 place)
+    internal static PathF Shape(string path, Matrix3x2 place)
     {
         var shape = PathBuilder.Build(path);
         shape.Transform(place);

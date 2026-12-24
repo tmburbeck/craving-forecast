@@ -14,10 +14,13 @@ public class App : Application
         Resources = UI.Styles();
 
         // Signed out, by choice or because the server stopped accepting the session: back to the sign-in screen.
-        services.GetRequiredService<AuthService>().SignedOut += deleted => MainThread.BeginInvokeOnMainThread(() =>
+        services.GetRequiredService<AuthService>().SignedOut += deleted => MainThread.BeginInvokeOnMainThread(async () =>
         {
             services.GetRequiredService<ForecastStore>().Reset();
             if (Windows.Count == 0 || Windows[0].Page is SplashPage or AccountPage) return;
+            var open = Windows[0].Page!.Navigation;
+            if (deleted && open.ModalStack.Any(page => page is DeleteAccountPage)) return; // it says so itself
+            while (open.ModalStack.Count > 0) await open.PopModalAsync(false);
             if (deleted) Show<AccountPage>();
             else Show<AccountPage>(page => page.SigningIn = true);
         });
@@ -28,6 +31,12 @@ public class App : Application
     protected override Window CreateWindow(IActivationState? activationState)
     {
         var window = new Window(FirstPage());
+        // Back after a while, there may be a small question to ask.
+        window.Resumed += async (_, _) =>
+        {
+            var store = _services.GetRequiredService<ForecastStore>();
+            if (store.Synced) await store.RefreshAsksAsync();
+        };
 #if WINDOWS
         // Phone-shaped window for previewing on a PC.
         window.Width = 420;
@@ -60,12 +69,31 @@ public class App : Application
             case "today" or "today-night":
                 _services.GetRequiredService<ForecastStore>().ShowExample();
                 return _services.GetRequiredService<HomePage>().Also(page => page.Look(screen == "today" ? 13.5 : 21));
+            case "today-question" or "insights":
+                _services.GetRequiredService<ForecastStore>().ShowExample(asking: screen == "today-question");
+                return _services.GetRequiredService<HomePage>().Also(page => { if (screen == "insights") page.ShowInsights(); });
+            case "check-in-ask": return CheckIn(CheckInStep.Hunger, keep: null);
+            case "check-in-hunger": return CheckIn(CheckInStep.Hunger);
+            case "check-in-eat": return CheckIn(CheckInStep.Eat);
+            case "check-in-pull": return CheckIn(CheckInStep.Pull);
+            case "check-in-wave": return CheckIn(CheckInStep.Wave);
+            case "check-in-choices": return CheckIn(CheckInStep.Choices);
+            case "check-in-done": return CheckIn(CheckInStep.Done);
+            case "delete-account": return _services.GetRequiredService<DeleteAccountPage>();
             case "sign-up": return _services.GetRequiredService<AccountPage>();
             case "sign-in": return _services.GetRequiredService<AccountPage>().Also(page => page.SigningIn = true);
         }
 #endif
         return _services.GetRequiredService<SplashPage>();
     }
+
+#if DEBUG
+    private Page CheckIn(CheckInStep step, bool? keep = true)
+    {
+        _services.GetRequiredService<ForecastStore>().ShowExample(keep);
+        return _services.GetRequiredService<CheckInPage>().Also(page => page.ShowExample(step));
+    }
+#endif
 
     public T Create<T>() where T : notnull => _services.GetRequiredService<T>();
 }

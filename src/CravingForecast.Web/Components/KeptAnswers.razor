@@ -10,7 +10,7 @@
         <div class="card compact stack" style="--gap:10px">
             @if (asks.Again)
             {
-                <p>Salus still has your earlier answers. The list has grown since, most recently with how hungry or full you feel around meals, so it isn't keeping anything new until you decide.</p>
+                <p>@LoopText.KeptBefore</p>
                 <div class="wrap">
                     <button class="pill" disabled="@_busy" @onclick="() => Set(true)">Remember all of it</button>
                     <button class="pill" disabled="@_busy" @onclick="() => Set(false)">Stop and erase</button>
@@ -18,7 +18,7 @@
             }
             else if (asks.KeepAnswers == true)
             {
-                <p>Salus remembers whether you were hungry, how full you felt around meals, how you were feeling, what you chose after the wave, how it felt later, and your evening answer.</p>
+                <p>@LoopText.KeptOn</p>
                 @if (_confirming)
                 {
                     <p style="font-weight:600">Erase them for good? Your craving check-ins and forecast stay.</p>
@@ -34,7 +34,7 @@
             }
             else
             {
-                <p>Salus isn't keeping your hunger or fullness answers, how you're feeling, what you choose after the wave, how it felt later, or an evening answer. Stressed and bored are still saved as tags if you pick them.</p>
+                <p>@LoopText.KeptOff</p>
                 <div class="wrap"><button class="pill" disabled="@_busy" @onclick="() => Set(true)">Start remembering</button></div>
             }
             @if (_error) { <p class="error" role="alert">That didn't go through. Check your connection and try again.</p> }

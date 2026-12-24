@@ -143,9 +143,3 @@ public sealed class OnboardingPage : ContentPage
         }
     }
 }
-
-/// <summary>Kept so existing screens read naturally; the wording lives in Core so every front end shares it.</summary>
-public static class Labels
-{
-    public static IReadOnlyDictionary<Trigger, string> Triggers => TriggerLabels.All;
-}

@@ -79,8 +79,7 @@ public sealed class HomePage : ContentPage
         base.OnAppearing();
         Light();
         // Coming straight from the quiz, only the forecast is known; run the morning sync for nudges and prompts.
-        if (_store.Synced) return;
-        try { await _store.LoadAsync(); }
+        try { await (_store.Synced ? _store.RefreshAsksAsync() : _store.LoadAsync()); }
         catch { /* keep showing the forecast from onboarding; pull to refresh retries */ }
     }
 
@@ -99,6 +98,9 @@ public sealed class HomePage : ContentPage
 
     /// <summary>Shows another hour on Today.</summary>
     public void Look(double hour) => _today.Look(hour);
+
+    /// <summary>Opens the Insights tab.</summary>
+    public void ShowInsights() => Select(true);
 
     private void Select(bool insights)
     {

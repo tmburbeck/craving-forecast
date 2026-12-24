@@ -82,6 +82,70 @@ public sealed class DayLandscape
         "M" + string.Join("L", Enumerable.Range(0, 121).Select(i => $"{N(i / 120.0 * 1000)} {N(Math.Round(y(i / 120.0), 1))}"));
 }
 
+/// <summary>
+/// The hills on Insights, on a 1000 by 200 sheet that stretches sideways. They rise only at hours someone's own check-ins describe,
+/// so a new account sees low, even ground.
+/// </summary>
+public static class PatternLand
+{
+    public const double Height = 200;
+
+    public const string BackHill = "M0 120C180 70 300 70 420 96S760 60 1000 104";
+
+    /// <summary>The names under the hills, and the hour each one sits at.</summary>
+    public static readonly IReadOnlyList<(string Name, double Hour)> Times = [("Morning", 9), ("Afternoon", 14.5), ("Evening", 19), ("Late", 22.6)];
+
+    public static string Ridge(DayCurve hills)
+    {
+        var heights = Enumerable.Range(0, 101).Select(i => hills.Height(DayCurve.FirstHour + i / 100.0 * (hills.LastHour - DayCurve.FirstHour))).ToList();
+        // Very strong days stop at the top of the picture. The small ripple is only there so even ground doesn't look like a stripe.
+        var tall = Math.Min(260, 165 / heights.Max());
+        return "M" + string.Join("L", heights.Select((h, i) => FormattableString.Invariant($"{i * 10} {186 - tall * h + 5 * Math.Sin(i * .11 + 1):0.##}")));
+    }
+
+    public static string Closed(string line) => line + "V200H0Z";
+}
+
+/// <summary>
+/// One wave of the breathing sea. It repeats exactly after its own <paramref name="length"/>, so sliding it by that much loops without a seam.
+/// <paramref name="top"/> is where it starts, as a share of the screen's height. <paramref name="pace"/> is the seconds it takes to
+/// slide its length, <paramref name="rise"/> how far it lifts on each breath, and <paramref name="lines"/> how many lines run under its edge.
+/// </summary>
+public sealed class Swell(double length, double tall, double from, int lines, double top, double pace, double rise)
+{
+    /// <summary>The web app's garden.css repeats their tops, paces and rises.</summary>
+    public static readonly Swell Back = new(380, 20, 1.1, 5, .46, 13, 34), Middle = new(460, 18, 2.6, 6, .54, -17, 27), Front = new(550, 14, 4, 9, .64, 21, 17);
+
+    /// <summary>Seconds to breathe in, and the same again to breathe out.</summary>
+    public const double Breath = 4;
+
+    public double Length => length;
+    public int Lines => lines;
+    public double Top => top;
+
+    /// <summary>How strongly each line under the edge shows.</summary>
+    public double Fade(int line) => .46 * (1 - (double)line / lines);
+
+    /// <summary>The water's edge, <paramref name="width"/> long.</summary>
+    public string Crest(double width = 3200) => "M" + string.Join("L", Enumerable.Range(0, (int)Math.Ceiling(width / 10) + 1).Select(i => i * 10).Select(x =>
+    {
+        var turn = x / length * Math.Tau;
+        return FormattableString.Invariant($"{x} {40 + tall * Math.Sin(turn + from) + tall * .35 * Math.Sin(2 * turn + from * 1.6):0.#}");
+    }));
+
+    /// <summary>How far it has moved left and up after some seconds. A negative pace slides the other way.</summary>
+    public (double Left, double Up) At(double seconds)
+    {
+        var along = seconds / pace % 1;
+        return ((along < 0 ? along + 1 : along) * length, rise * Breathed(seconds));
+    }
+
+    /// <summary>0 with empty lungs, 1 with full ones, moving gently between.</summary>
+    public static double Breathed(double seconds) => (1 - Math.Cos(seconds / Breath * Math.PI)) / 2;
+
+    public static bool BreathingIn(double seconds) => seconds % (Breath * 2) < Breath;
+}
+
 /// <summary>Four lights through the day. Each app's theme gives them colors.</summary>
 public enum DayLight { Dawn, Day, Dusk, Night }
 
