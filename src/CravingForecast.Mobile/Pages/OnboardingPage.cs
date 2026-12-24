@@ -44,7 +44,7 @@ public sealed class OnboardingPage : ContentPage
         for (var i = 0; i < Quiz.Count; i++)
         {
             segments.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-            segments.Add(new BoxView { HeightRequest = 6, CornerRadius = 3, Color = i < _step ? Theme.Forest : i == _step ? Theme.Green : Theme.Track }, i);
+            segments.Add(new BoxView { HeightRequest = 6, CornerRadius = 3, Color = i < _step ? Theme.NightLeaf : i == _step ? Theme.Leaf : Theme.Chip }, i);
         }
         var bar = new Grid { ColumnSpacing = 12 };
         bar.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(44)));
@@ -81,8 +81,8 @@ public sealed class OnboardingPage : ContentPage
         var dot = new Ellipse
         {
             WidthRequest = 22, HeightRequest = 22,
-            Stroke = new SolidColorBrush(selected ? Theme.Green : Theme.WoodBorder), StrokeThickness = 2,
-            Fill = new SolidColorBrush(selected ? Theme.Green : Theme.Card),
+            Stroke = new SolidColorBrush(selected ? Theme.Leaf : Theme.Outline), StrokeThickness = 2,
+            Fill = new SolidColorBrush(selected ? Theme.Leaf : Theme.Card),
             VerticalOptions = LayoutOptions.Center
         };
         var row = new Grid { ColumnSpacing = 12 };
@@ -96,8 +96,8 @@ public sealed class OnboardingPage : ContentPage
             Content = row,
             MinimumHeightRequest = 56,
             Padding = new Thickness(18, 12),
-            BackgroundColor = selected ? Theme.GreenSoft : Theme.Card,
-            Stroke = selected ? Theme.Green : Theme.Border,
+            BackgroundColor = selected ? Theme.Soft : Theme.Card,
+            Stroke = selected ? Theme.Leaf : Theme.Border,
             StrokeThickness = 2,
             StrokeShape = new RoundRectangle { CornerRadius = 16 }
         };

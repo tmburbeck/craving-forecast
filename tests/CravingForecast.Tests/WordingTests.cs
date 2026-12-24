@@ -160,15 +160,17 @@ public class WordingTests
         foreach (var text in texts) AssertCalm(text);
     }
 
-    /// <summary>Reads the web app's source, since most of its wording lives in the pages themselves.</summary>
+    /// <summary>Reads the web and phone apps' source, since most of their wording lives in the pages themselves.</summary>
     [Fact]
-    public void Web_pages_never_scare_or_label()
+    public void Web_and_phone_pages_never_scare_or_label()
     {
         var web = Path.Combine(RepoRoot(), "src", "CravingForecast.Web");
         string[] files =
         [
             .. Directory.EnumerateFiles(web, "*.razor", SearchOption.AllDirectories),
             .. Directory.EnumerateFiles(Path.Combine(web, "Services"), "*.cs"),
+            // The phone app's other screens join this list as they get the new wording.
+            .. new[] { "SplashPage.cs", "WelcomePage.cs", "AccountPage.cs" }.Select(f => Path.Combine(RepoRoot(), "src", "CravingForecast.Mobile", "Pages", f)),
             Path.Combine(web, "wwwroot", "index.html"),
             Path.Combine(web, "wwwroot", "manifest.webmanifest"),
             Path.Combine(RepoRoot(), "src", "CravingForecast.Api", "Program.cs"),
@@ -186,7 +188,7 @@ public class WordingTests
     private static readonly Regex Scary = new(@"\b(danger\w*|risk\w*|flagged|disorder\w*|symptom\w*|patients?|diagnosed|impulse control|willpower|decision fatigue|ghrelin|leptin)\b", RegexOptions.IgnoreCase);
 
     /// <summary>Names only the code uses (types, properties, style classes and colours), and the helpline's own name.</summary>
-    private static readonly Regex CodeNames = new(@"RiskLevel\.Danger|RiskLevel|RiskChart|Risk\.\w+|\w+\.Risk\b|_risk\b|--danger(-text)?|""danger-text""|class=""[^""]*""|National Alliance for Eating Disorders");
+    private static readonly Regex CodeNames = new(@"RiskLevel\.Danger|RiskLevel|RiskChart|Risk\.\w+|\w+\.Risk\b|Theme\.DangerText|_risk\b|--danger(-text)?|""danger-text""|class=""[^""]*""|National Alliance for Eating Disorders");
 
     private static void AssertCalm(string text) => Assert.False(Scary.IsMatch(text), text);
 

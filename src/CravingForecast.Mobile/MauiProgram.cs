@@ -18,11 +18,19 @@ public static class MauiProgram
 #endif
             .ConfigureFonts(fonts =>
         {
-            fonts.AddFont("PlusJakartaSans-Regular.ttf", "Jakarta");
-            fonts.AddFont("PlusJakartaSans-SemiBold.ttf", "JakartaSemiBold");
-            fonts.AddFont("PlusJakartaSans-Bold.ttf", "JakartaBold");
-            fonts.AddFont("PlusJakartaSans-ExtraBold.ttf", "JakartaExtraBold");
+            fonts.AddFont("Newsreader-Medium.ttf", "Newsreader");
+            fonts.AddFont("InstrumentSans-Regular.ttf", "InstrumentSans");
+            fonts.AddFont("InstrumentSans-SemiBold.ttf", "InstrumentSansSemiBold");
+            fonts.AddFont("InstrumentSans-Bold.ttf", "InstrumentSansBold");
         });
+
+        // Text fields sit in a rounded box of their own, so drop the outline or underline each platform adds.
+#if IOS
+        Microsoft.Maui.Handlers.EntryHandler.Mapper.AppendToMapping("NoOutline", (handler, _) => handler.PlatformView.BorderStyle = UIKit.UITextBorderStyle.None);
+#elif ANDROID
+        Microsoft.Maui.Handlers.EntryHandler.Mapper.AppendToMapping("NoUnderline", (handler, _) =>
+            handler.PlatformView.BackgroundTintList = Android.Content.Res.ColorStateList.ValueOf(Android.Graphics.Color.Transparent));
+#endif
 
         var json = new JsonSerializerOptions(JsonSerializerDefaults.Web);
         json.Converters.Add(new JsonStringEnumConverter());

@@ -13,7 +13,7 @@
         <div class="art @(_slide == 0 ? "scene light-day" : "")" aria-hidden="@(_slide == 0 ? "false" : "true")">
             @if (_slide == 0)
             {
-                <div role="img" aria-label="A day drawn as hills, rising in the afternoon and again in the evening"><Landscape Forecast="Demo" Hour="13.5" /></div>
+                <div role="img" aria-label="A day drawn as hills, rising in the afternoon and again in the evening"><Landscape Forecast="DayLandscape.Example" Hour="13.5" /></div>
             }
             else if (_slide == 1)
             {
@@ -68,10 +68,6 @@
 
 @code {
     private int _slide;
-
-    /// <summary>An example day for the first picture: quiet, then an afternoon and an evening rise.</summary>
-    private static readonly ForecastDto Demo = new(default, 1, "", 0, 0, [], [], [], [],
-        [.. new[] { .1, .12, .15, .2, .25, .28, .3, .35, .6, .85, .8, .45, .4, .6, .7, .4, .2, .1 }.Select((pull, i) => new HourDto(DayCurve.FirstHour + i, pull, pull, 0, Trigger.Slump))], null);
 
     private static readonly (string Title, string Body)[] Slides =
     [

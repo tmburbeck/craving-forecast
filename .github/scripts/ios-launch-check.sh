@@ -40,4 +40,12 @@ if ! kill -0 "$pid" 2>/dev/null; then
   exit 1
 fi
 echo "Still open after 25 seconds."
+
+# The other signed-out screens. SALUS_SCREEN only works in debug builds.
+for screen in slide-2 slide-3 sign-up sign-in; do
+  SIMCTL_CHILD_SALUS_API_URL=http://localhost:9/ SIMCTL_CHILD_SALUS_SCREEN=$screen \
+    xcrun simctl launch --terminate-running-process "$phone" "$id"
+  sleep 8
+  xcrun simctl io "$phone" screenshot "$shots/iphone-$screen.png"
+done
 xcrun simctl shutdown "$phone"

@@ -78,7 +78,7 @@ public sealed class InsightsView : ContentView
     {
         var ring = new Grid { WidthRequest = 84, HeightRequest = 84, VerticalOptions = LayoutOptions.Center };
         ring.Add(new GraphicsView { Drawable = new RingDrawable(f.PersonalShare), WidthRequest = 84, HeightRequest = 84 });
-        ring.Add(UI.Text($"{f.PersonalShare:P0}", 20, Weight.ExtraBold).Also(l => { l.HorizontalOptions = LayoutOptions.Center; l.VerticalOptions = LayoutOptions.Center; }));
+        ring.Add(UI.Text($"{f.PersonalShare:P0}", 20, Weight.Bold).Also(l => { l.HorizontalOptions = LayoutOptions.Center; l.VerticalOptions = LayoutOptions.Center; }));
         SemanticProperties.SetDescription(ring, $"{f.PersonalShare:P0} of today's forecast comes from your own data");
 
         var top = new Grid { ColumnSpacing = 16 };
@@ -98,7 +98,7 @@ public sealed class InsightsView : ContentView
 
         return UI.Card(UI.Stack(14,
             top,
-            UI.Stack(6, days, UI.Bar((day - 1) / 13.0, Theme.Green, Theme.Chip)),
+            UI.Stack(6, days, UI.Bar((day - 1) / 13.0, Theme.Leaf, Theme.Chip)),
             UI.Text($"Today's ceiling is {f.Ceiling:P0}. Each hour only reaches it once it has enough of your check-ins.", 12, Weight.Regular, Theme.Muted)));
     }
 
@@ -107,7 +107,7 @@ public sealed class InsightsView : ContentView
         var list = UI.Stack(10);
         foreach (var a in archetypes)
         {
-            var (match, color) = a.Strength >= 0.66 ? ("Strong match", Theme.GreenText) : a.Strength >= 0.33 ? ("Partial match", Theme.Muted) : ("Light match", Theme.Muted);
+            var (match, color) = a.Strength >= 0.66 ? ("Strong match", Theme.Link) : a.Strength >= 0.33 ? ("Partial match", Theme.Muted) : ("Light match", Theme.Muted);
             var head = new Grid { ColumnSpacing = 8 };
             head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
             head.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
@@ -126,8 +126,8 @@ public sealed class InsightsView : ContentView
         var list = UI.Stack(8);
         foreach (var x in factors)
         {
-            var (dot, background, text) = x.Multiplier > 1.001 ? (Theme.Danger, Theme.Wood, Theme.DangerText)
-                : x.Multiplier < 0.999 ? (Theme.Green, Theme.GreenSoft, Theme.GreenText)
+            var (dot, background, text) = x.Multiplier > 1.001 ? (Theme.Danger, Theme.Soft, Theme.DangerText)
+                : x.Multiplier < 0.999 ? (Theme.Leaf, Theme.Soft, Theme.Link)
                 : (Theme.Muted, Theme.Chip, Theme.Ink);
             var row = new Grid { ColumnSpacing = 10 };
             row.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
@@ -161,7 +161,7 @@ public sealed class InsightsView : ContentView
                 }
             }, 0);
             head.Add(UI.Text(r.PhasedOut ? "Phased out" : $"{r.Trust:P0}", 13, Weight.Bold, nameColor), 1);
-            var fill = r.PhasedOut ? Theme.Track : r.Trust >= 0.6 ? Theme.Green : Theme.Watch;
+            var fill = r.PhasedOut ? Theme.Chip : r.Trust >= 0.6 ? Theme.Leaf : Theme.Watch;
             list.Children.Add(UI.Stack(8, head, UI.Bar(r.Trust, fill, Theme.Chip, 6)).WithPadding(new Thickness(0, 12)));
             if (i < rules.Count - 1) list.Children.Add(new BoxView { HeightRequest = 1, Color = Theme.Border });
         }
@@ -181,7 +181,7 @@ internal sealed class RingDrawable(double value) : IDrawable
         canvas.DrawEllipse(rect);
         if (value <= 0) return;
 
-        canvas.StrokeColor = Theme.Green;
+        canvas.StrokeColor = Theme.Leaf;
         canvas.StrokeLineCap = LineCap.Round;
         if (value >= 0.999) canvas.DrawEllipse(rect);
         else canvas.DrawArc(rect, 90, 90 - (float)(value * 360), true, false); // clockwise from 12 o'clock

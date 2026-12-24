@@ -42,9 +42,9 @@ public sealed class CheckInPage : ContentPage
             var text = UI.Text("Your forecast just updated. Check-ins at this hour now count for more of your personal pattern.", 15, Weight.Regular, Theme.Body);
             title.HorizontalTextAlignment = text.HorizontalTextAlignment = TextAlignment.Center;
             text.MaximumWidthRequest = 280;
-            var back = UI.Primary("Back to today", Close, background: Theme.Forest);
+            var back = UI.Primary("Back to today", Close, background: Theme.NightLeaf);
             back.WidthRequest = 220;
-            var tile = UI.Tile(Icons.Check, Theme.GreenSoft, Theme.GreenText, 72, 24, 34, 2.4);
+            var tile = UI.Tile(Icons.Check, Theme.Soft, Theme.Link, 72, 24, 34, 2.4);
             var done = UI.Stack(14, tile, title, text, back);
             foreach (var v in done.Children.OfType<View>()) v.HorizontalOptions = LayoutOptions.Center;
             done.VerticalOptions = LayoutOptions.Center;
@@ -55,8 +55,8 @@ public sealed class CheckInPage : ContentPage
             return;
         }
 
-        var levelColor = _level >= 7 ? Theme.DangerText : _level >= 4 ? Theme.WatchText : Theme.GreenText;
-        var number = UI.Text(_level > 0 ? _level.ToString() : "–", 72, Weight.ExtraBold, levelColor);
+        var levelColor = _level >= 7 ? Theme.DangerText : _level >= 4 ? Theme.WatchText : Theme.Link;
+        var number = UI.Text(_level > 0 ? _level.ToString() : "–", 72, Weight.Bold, levelColor);
         var word = UI.Text(CheckInScale.Word(_level), 15, Weight.Bold, Theme.Body);
         number.HorizontalTextAlignment = word.HorizontalTextAlignment = TextAlignment.Center;
 
@@ -77,8 +77,8 @@ public sealed class CheckInPage : ContentPage
                 FontSize = 18,
                 FontFamily = UI.Font(Weight.Bold),
                 BorderWidth = 1,
-                BorderColor = on ? Theme.Green : Theme.Border,
-                BackgroundColor = on ? Theme.Green : Theme.Card,
+                BorderColor = on ? Theme.Leaf : Theme.Border,
+                BackgroundColor = on ? Theme.Leaf : Theme.Card,
                 TextColor = on ? Colors.White : Theme.Ink
             };
             SemanticProperties.SetDescription(b, on ? $"Level {n}, selected" : $"Level {n}");

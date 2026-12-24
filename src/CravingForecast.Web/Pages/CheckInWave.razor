@@ -54,10 +54,10 @@
     // Each wave repeats exactly after its own length, so sliding it by that much loops without a seam (see .swell in garden.css).
     private static readonly Swell Back = new(380, 20, 1.1, 5), Middle = new(460, 18, 2.6, 6), Front = new(550, 14, 4, 9);
 
-    private static readonly (string Left, Landscape.Plant Plant)[] Reeds =
+    private static readonly (string Left, Plant Plant)[] Reeds =
     [
-        ("left:7%", Landscape.Draw(.1, Landscape.Kind.Grass, 120, 1)), ("left:16%", Landscape.Draw(.25, Landscape.Kind.Grass, 84, 2)),
-        ("left:84%", Landscape.Draw(.4, Landscape.Kind.Grass, 96, 1)), ("left:93%", Landscape.Draw(.55, Landscape.Kind.Flower, 66, 2))
+        ("left:7%", Plant.Draw(.1, PlantKind.Grass, 120, 1)), ("left:16%", Plant.Draw(.25, PlantKind.Grass, 84, 2)),
+        ("left:84%", Plant.Draw(.4, PlantKind.Grass, 96, 1)), ("left:93%", Plant.Draw(.55, PlantKind.Flower, 66, 2))
     ];
 
     private ElementReference _heading;

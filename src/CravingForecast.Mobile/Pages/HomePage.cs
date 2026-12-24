@@ -23,9 +23,9 @@ public sealed class HomePage : ContentPage
         _todayTab = new TabButton(Icons.Chart, "Today", () => Select(false));
         _insightsTab = new TabButton(Icons.Clock, "Insights", () => Select(true));
 
-        var plus = UI.Tile(Icons.Plus, Theme.Green, Colors.White, 60, 20, 26, 2.4);
+        var plus = UI.Tile(Icons.Plus, Theme.Leaf, Colors.White, 60, 20, 26, 2.4);
         plus.TranslationY = -22;
-        plus.Shadow = new Shadow { Brush = new SolidColorBrush(Theme.GreenText), Opacity = 0.32f, Radius = 20, Offset = new Point(0, 8) };
+        plus.Shadow = new Shadow { Brush = new SolidColorBrush(Theme.Link), Opacity = 0.32f, Radius = 20, Offset = new Point(0, 8) };
         SemanticProperties.SetDescription(plus, "Check in");
         plus.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(async () => await Navigation.PushModalAsync(App.Instance.Create<CheckInPage>())) });
 
@@ -100,7 +100,7 @@ public sealed class HomePage : ContentPage
 
         public void SetActive(bool active)
         {
-            var color = active ? Theme.GreenText : Theme.Muted;
+            var color = active ? Theme.Link : Theme.Muted;
             _icon.Stroke = new SolidColorBrush(color);
             _label.TextColor = color;
             _label.FontFamily = UI.Font(active ? Weight.Bold : Weight.SemiBold);
