@@ -17,13 +17,13 @@ public sealed record HungerAnswer(DateTimeOffset At, PhysicalHunger Answer);
 public sealed record CravingLoop(Guid Id, DateTimeOffset At, LoopChoice Choice, int? Level = null, FollowUpAnswer? After = null, DateTimeOffset? AfterAt = null);
 
 /// <summary>
-/// Whether someone lets Salus keep their hunger, mood, choices, follow-ups and evening answers, and since when.
+/// Whether someone lets Salus keep their hunger, fullness, mood, choices, follow-ups and evening answers, and since when.
 /// Covers says which list they were shown. Raise <see cref="Latest"/> when the list grows, and they're asked again.
 /// </summary>
 public sealed record AnswerConsent(bool Keep, DateTimeOffset At, int Covers = 1)
 {
-    /// <summary>1: hunger, choices and follow-ups. 2: also mood and the evening question.</summary>
-    public const int Latest = 2;
+    /// <summary>1: hunger, choices and follow-ups. 2: also mood and the evening question. 3: also how hungry or full they feel around meals.</summary>
+    public const int Latest = 3;
 
     /// <summary>Null when a yes was for a shorter list. A no stays a no.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
