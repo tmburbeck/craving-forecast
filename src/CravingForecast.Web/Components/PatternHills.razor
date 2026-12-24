@@ -1,0 +1,33 @@
+@* The hills on Insights. They rise only at hours someone's own check-ins describe, so a new account sees low, even ground.
+   The sentence above says the same thing in words. *@
+
+<div class="pattern-hills" aria-hidden="true">
+    <svg viewBox="0 0 1000 200" preserveAspectRatio="none">
+        <defs>
+            <linearGradient id="pattern-hill" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="20" y2="180"><stop offset="0" style="stop-color:var(--hill-high)" /><stop offset="1" style="stop-color:var(--hill-low)" /></linearGradient>
+        </defs>
+        <path d="M0 120C180 70 300 70 420 96S760 60 1000 104V200H0Z" style="fill:var(--night-leaf-raised)" />
+        <path d="@(_ridge)V200H0Z" fill="url(#pattern-hill)" />
+        @for (var i = 0; i < 7; i++) { <path class="line" d="@_ridge" transform="translate(0 @(9 + i * 14))" opacity="@N(.5 - i * .06)" /> }
+    </svg>
+    <div><span style="left:@Place(9)">Morning</span><span style="left:@Place(14.5)">Afternoon</span><span style="left:@Place(19)">Evening</span><span style="left:@Place(22.6)">Late</span></div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ForecastDto Forecast { get; set; } = default!;
+
+    private DayCurve _curve = default!;
+    private string _ridge = "";
+
+    protected override void OnParametersSet()
+    {
+        _curve = Noticing.Hills(Forecast);
+        var heights = Enumerable.Range(0, 101).Select(i => _curve.Height(DayCurve.FirstHour + i / 100.0 * (_curve.LastHour - DayCurve.FirstHour))).ToList();
+        // Very strong days stop at the top of the picture. The small ripple is only there so even ground doesn't look like a stripe.
+        var tall = Math.Min(260, 165 / heights.Max());
+        _ridge = "M" + string.Join("L", heights.Select((h, i) => $"{i * 10} {N(186 - tall * h + 5 * Math.Sin(i * .11 + 1))}"));
+    }
+
+    private string Place(double hour) => N(_curve.Along(hour) * 100) + "%";
+    private static string N(double n) => n.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+}

@@ -293,6 +293,57 @@ me.MapPost("/checkins", async (CheckInRequest r, ClaimsPrincipal user, IUserStor
     return dto is null ? Results.NotFound() : Results.Ok(dto);
 });
 
+// ---------- Answers kept only with permission: hunger, the choice after the wave and its follow-up ----------
+me.MapGet("/asks", async (ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
+    await store.GetAsync(UserId(user)) is { } u ? Results.Ok(svc.Asks(u)) : Results.NotFound());
+
+// Saying no, now or later, erases what was kept.
+me.MapPut("/keep-answers", async (KeepAnswersRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
+{
+    var dto = await store.UpdateAsync(UserId(user), u => { u.SetConsent(r.Keep, svc.Now); return svc.Asks(u); });
+    return dto is null ? Results.NotFound() : Results.Ok(dto);
+});
+
+me.MapPost("/hunger", (HungerRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
+    Enum.IsDefined(r.Answer)
+        ? RecordAsync(user, store, svc, u => u.Hunger.Add(new HungerAnswer(svc.Now, r.Answer)))
+        : Task.FromResult(Invalid("answer", "Pick one of the answers.")));
+
+me.MapPost("/loops", (LoopRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
+    !Enum.IsDefined(r.Choice) ? Task.FromResult(Invalid("choice", "Pick one of the choices."))
+    : r.Level is < 1 or > 10 ? Task.FromResult(Invalid("level", "Level must be 1–10."))
+    : RecordAsync(user, store, svc, u => u.Loops.Add(new CravingLoop(Guid.NewGuid(), svc.Now, r.Choice, r.Level))));
+
+me.MapPost("/loops/{id:guid}/follow-up", async (Guid id, FollowUpRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
+{
+    IResult? problem = null;
+    var result = await RecordAsync(user, store, svc, u =>
+    {
+        var i = u.Loops.FindIndex(l => l.Id == id);
+        if (i < 0) problem = Results.NotFound();
+        else if (!FollowUps.Fits(u.Loops[i].Choice, r.Answer)) problem = Invalid("answer", "That answer doesn't fit the question.");
+        else u.Loops[i] = u.Loops[i] with { After = u.Loops[i].After ?? r.Answer }; // a double tap keeps the first answer
+    });
+    return problem ?? result;
+});
+
+static IResult Invalid(string field, string message) => Results.ValidationProblem(new Dictionary<string, string[]> { [field] = [message] });
+
+// The permission is checked here too, not only on the screens.
+static async Task<IResult> RecordAsync(ClaimsPrincipal user, IUserStore store, ForecastService svc, Action<UserState> record)
+{
+    var refused = false;
+    var dto = await store.UpdateAsync(UserId(user), u =>
+    {
+        if (u.Consent is not { Keep: true }) refused = true;
+        else record(u);
+        return svc.Asks(u);
+    });
+    return dto is null ? Results.NotFound()
+        : refused ? Results.Conflict(new { message = "This account hasn't agreed to keep these answers." })
+        : Results.Ok(dto);
+}
+
 // ---------- Daily context (Layer 2): sleep tap / HealthKit / Health Connect / calendar ----------
 me.MapPut("/context/{date}", async (DateOnly date, ContextRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
 {

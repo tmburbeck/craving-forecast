@@ -1,5 +1,7 @@
 @page "/checkin/done"
 @layout AppLayout
+@implements IDisposable
+@inject AppState State
 
 @* The same ending whatever someone chose: eating is as complete an answer as any other. *@
 <PageTitle>Noticed · Salus</PageTitle>
@@ -20,6 +22,15 @@
         </svg>
         <h1 class="heading">Noticed.</h1>
         <p class="lead body">That's all there is to do. Salus learns a little from each check-in.</p>
+        @if (State.ChoiceKept) { <p class="body">Open Salus again in a little while and it will ask one small question about how it felt.</p> }
         <div class="step-end"><a class="btn btn-primary" href="today">Back to my day</a></div>
     </div>
 </div>
+
+@code {
+    protected override void OnInitialized() => State.Changed += OnChanged;
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => State.Changed -= OnChanged;
+}

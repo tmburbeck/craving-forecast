@@ -2,7 +2,7 @@
 # Publishes the walk-through screenshots to the "screenshots" branch, then, for a pull request,
 # posts them as a comment (updating the same comment on later pushes).
 #   publish-screenshots.sh <folder of .png files> [suffix]
-# With a suffix, such as "iphone", they go in their own folder (pr-N-iphone or main-iphone) and no comment is posted.
+# With a suffix, such as "iphone", they go in their own folder (pr-N-iphone) and no comment is posted.
 # Needs GH_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA, RUNNER_TEMP, and PR (the pull request number) for pull requests.
 set -euo pipefail
 

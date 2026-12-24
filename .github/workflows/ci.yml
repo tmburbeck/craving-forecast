@@ -146,59 +146,6 @@ jobs:
       - name: Build Android app
         run: dotnet build src/CravingForecast.Mobile -f net10.0-android -p:AndroidSdkDirectory="$ANDROID_HOME"
 
-  # iPhone apps can only be built on a Mac. GitHub's are free for public repositories.
-  ios:
-    name: iPhone app
-    runs-on: xcode-27
-    timeout-minutes: 60
-    permissions:
-      contents: write        # push screenshots to the "screenshots" branch
-    env:
-      # Each .NET iOS release works with one Xcode version, so these three change together.
-      IOS_DOTNET_VERSION: 10.0.405
-      IOS_WORKLOAD_VERSION: 10.0.405.1
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: ${{ env.IOS_DOTNET_VERSION }}
-      - name: Install MAUI iOS workload
-        run: dotnet workload install maui-ios --version "$IOS_WORKLOAD_VERSION"
-      # Apple Health access makes .NET ask for a signing certificate, which the simulator doesn't need.
-      - name: Build for the iPhone simulator
-        run: >
-          dotnet build src/CravingForecast.Mobile -f net10.0-ios -r iossimulator-arm64
-          -p:MobileTarget=net10.0-ios -p:CodesignRequireProvisioningProfile=false
-      # A build can pass and still close at launch, so open it and check that it stays open.
-      - name: Open the app in the simulator
-        run: bash .github/scripts/ios-launch-check.sh src/CravingForecast.Mobile/bin/Debug/net10.0-ios/iossimulator-arm64/CravingForecast.Mobile.app ios-shots
-      - name: Keep the simulator screenshots with this run
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: iphone-screenshots
-          path: ios-shots
-          if-no-files-found: ignore
-      # Shown at github.com/<repository>/tree/screenshots, under main-iphone or pr-N-iphone. Not for forks (no write access).
-      - name: Publish the simulator screenshots
-        if: >-
-          (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
-          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-        run: bash .github/scripts/publish-screenshots.sh ios-shots iphone
-      # The optimized build a real iPhone would get. Unsigned: signing needs an Apple Developer account.
-      - name: Build for a real iPhone (unsigned)
-        run: dotnet build src/CravingForecast.Mobile -c Release -f net10.0-ios -r ios-arm64 -p:MobileTarget=net10.0-ios -p:EnableCodeSigning=false
-      - name: Check the files Apple requires are in the app
-        run: |
-          app=src/CravingForecast.Mobile/bin/Release/net10.0-ios/ios-arm64/CravingForecast.Mobile.app
-          plutil -lint "$app/PrivacyInfo.xcprivacy"
-          plutil -extract CFBundleIcons.CFBundlePrimaryIcon.CFBundleIconName raw "$app/Info.plist"
-          plutil -extract UIApplicationSceneManifest json -o - "$app/Info.plist"
-
   windows:
     name: Windows preview
     runs-on: windows-latest

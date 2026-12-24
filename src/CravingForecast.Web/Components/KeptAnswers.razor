@@ -1,0 +1,56 @@
+@implements IDisposable
+@inject AppState State
+@inject NavigationManager Nav
+
+@* Where someone changes their mind about what Salus remembers. *@
+@if (State.Asks is { } asks)
+{
+    <section class="stack" style="--gap:10px" aria-labelledby="kept-title">
+        <h2 class="caps" id="kept-title">Your check-in answers</h2>
+        <div class="card compact stack" style="--gap:10px">
+            @if (asks.KeepAnswers == true)
+            {
+                <p>Salus remembers whether you were hungry, what you chose after the wave, and how it felt later. They don't change your forecast.</p>
+                @if (_confirming)
+                {
+                    <p style="font-weight:600">Erase them for good? Your craving check-ins and forecast stay.</p>
+                    <div class="wrap">
+                        <button class="pill" disabled="@_busy" @onclick="() => Set(false)">Stop and erase</button>
+                        <button class="pill" disabled="@_busy" @onclick="() => _confirming = false">Keep them</button>
+                    </div>
+                }
+                else
+                {
+                    <div class="wrap"><button class="pill" @onclick="() => _confirming = true">Stop remembering</button></div>
+                }
+            }
+            else
+            {
+                <p>Salus isn't keeping your hunger answers, what you choose after the wave, or how it felt later.</p>
+                <div class="wrap"><button class="pill" disabled="@_busy" @onclick="() => Set(true)">Start remembering</button></div>
+            }
+            @if (_error) { <p class="error" role="alert">That didn't go through. Check your connection and try again.</p> }
+        </div>
+    </section>
+}
+
+@code {
+    private bool _busy, _confirming, _error;
+
+    protected override void OnInitialized() => State.Changed += OnChanged;
+
+    private async Task Set(bool keep)
+    {
+        if (_busy) return;
+        _busy = true;
+        _error = false;
+        try { await State.KeepAnswersAsync(keep); _confirming = false; }
+        catch (SignedOutException) { State.Reset(); Nav.NavigateTo("signin"); }
+        catch (Exception) { _error = true; }
+        finally { _busy = false; }
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => State.Changed -= OnChanged;
+}

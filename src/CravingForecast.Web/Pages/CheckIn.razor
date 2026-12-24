@@ -1,21 +1,73 @@
 @page "/checkin"
 @layout AppLayout
+@inject AppState State
 @inject NavigationManager Nav
 
-@* Hunger comes first. "Yes" leads to eating and nowhere else. The answer isn't saved or sent anywhere. *@
+@* Hunger comes first. "Yes" leads to eating and nowhere else. The answer is kept only by someone who has said yes to that. *@
 <PageTitle>Check in · Salus</PageTitle>
 <div class="step">
     <div class="step-body">
         <a class="btn icon-btn" href="today" aria-label="Close"><Icon Name="close" Size="20" Stroke="2.2" /></a>
-        <h1 class="heading">Are you physically hungry?</h1>
-        <p class="body">A growling stomach, low energy, or a while since you ate.</p>
-        <Choices Leaves="true" Label="Are you physically hungry?" Options="Answers" OnPick="Next" />
-        <a class="btn btn-plain muted small support" href="support">Find support</a>
+        @if (Asking)
+        {
+            <h1 class="heading">@LoopText.AskTitle</h1>
+            <p class="lead">@LoopText.AskBody</p>
+            <p class="body">@LoopText.AskSmall <a href="privacy">Privacy policy</a></p>
+            <p style="font-weight:600">@Notes.Hunger</p>
+            <div class="step-end">
+                @if (_error)
+                {
+                    <p class="error" role="alert">Couldn't save that. You can still check in, and Salus will ask another time.</p>
+                    <button class="btn btn-primary" @onclick="() => _later = true">Check in anyway</button>
+                }
+                else
+                {
+                    <button class="btn btn-primary" disabled="@_busy" @onclick="() => Decide(true)">Yes, remember them</button>
+                    <button class="btn btn-primary" disabled="@_busy" @onclick="() => Decide(false)">No, don't keep them</button>
+                }
+            </div>
+        }
+        else
+        {
+            <h1 class="heading" tabindex="-1" @ref="_question">Are you physically hungry?</h1>
+            <p class="body">A growling stomach, low energy, or a while since you ate.</p>
+            <Choices Leaves="true" Label="Are you physically hungry?" Options="Answers" OnPick="Next" />
+            <a class="btn btn-plain muted small support" href="support">Find support</a>
+        }
     </div>
 </div>
 
 @code {
-    private static readonly string[] Answers = ["Yes", "No", "Not sure"];
+    private static readonly string[] Answers = ["Yes", "No", "Not sure"]; // in the order of PhysicalHunger
 
-    private void Next(int answer) => Nav.NavigateTo(answer switch { 0 => "checkin/eat", 1 => "checkin/pull", _ => "checkin/unsure" });
+    private ElementReference _question;
+    private bool _busy, _error, _later, _moved;
+
+    private bool Asking => State.Asks is { KeepAnswers: null } && !_later;
+
+    protected override void OnInitialized() => State.WaveLevel = null;
+
+    private async Task Decide(bool keep)
+    {
+        if (_busy) return;
+        _busy = true;
+        try { await State.KeepAnswersAsync(keep); _moved = true; }
+        catch (SignedOutException) { State.Reset(); Nav.NavigateTo("signin"); }
+        catch (Exception) { _error = true; }
+        finally { _busy = false; }
+    }
+
+    private void Next(int answer)
+    {
+        State.NoteHunger((PhysicalHunger)answer);
+        Nav.NavigateTo((PhysicalHunger)answer switch { PhysicalHunger.Yes => "checkin/eat", PhysicalHunger.No => "checkin/pull", _ => "checkin/unsure" });
+    }
+
+    /// <summary>The question changes in place, so move focus to it, as a new page would.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_moved || Asking) return;
+        _moved = false;
+        await _question.FocusAsync();
+    }
 }

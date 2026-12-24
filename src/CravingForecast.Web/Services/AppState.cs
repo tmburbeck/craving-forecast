@@ -1,5 +1,6 @@
 using CravingForecast.Core;
 using CravingForecast.Core.Contracts;
+using CravingForecast.Core.Presentation;
 
 namespace CravingForecast.Web.Services;
 
@@ -9,6 +10,19 @@ public sealed class AppState(Api api)
     public MeResponse? Me { get; private set; }
     public ForecastDto? Forecast { get; private set; }
     public IReadOnlyList<ZoneDto> Pending { get; private set; } = [];
+
+    /// <summary>What Salus may keep and what it would like to ask. Null when the server couldn't say, and then it asks and keeps nothing.</summary>
+    public AsksDto? Asks { get; private set; }
+
+    private long? _askedAt;
+
+    public bool KeepsAnswers => Asks?.KeepAnswers == true;
+
+    /// <summary>The pull someone gave on the way to the wave, so their choice can be kept with it.</summary>
+    public int? WaveLevel { get; set; }
+
+    /// <summary>True once the choice after the wave is kept, so the last screen can say what comes next.</summary>
+    public bool ChoiceKept { get; private set; }
 
     /// <summary>The last confirmation to show on Today ("Thanks. Forecast updated."). A check-in ends on its own screen instead.</summary>
     public string? Notice { get; set; }
@@ -27,13 +41,55 @@ public sealed class AppState(Api api)
     {
         Forecast = await api.GetForecastAsync();
         Pending = await api.GetPendingFeedbackAsync();
+        await RefreshAsksAsync();
         Changed?.Invoke();
+    }
+
+    /// <summary>These questions are extras, so a failure here never holds up the forecast.</summary>
+    public async Task RefreshAsksAsync()
+    {
+        if (_askedAt is { } at && Environment.TickCount64 - at < 30_000) return; // just asked, so nothing new is due
+        try { Asks = await api.GetAsksAsync(); _askedAt = Environment.TickCount64; }
+        catch (Exception e) when (e is not SignedOutException) { return; }
+        Changed?.Invoke();
+    }
+
+    public async Task KeepAnswersAsync(bool keep)
+    {
+        Asks = await api.KeepAnswersAsync(keep);
+        Changed?.Invoke();
+    }
+
+    /// <summary>Keeps the hunger answer if that's allowed. It runs on its own, since nobody hungry should wait for a server.</summary>
+    public void NoteHunger(PhysicalHunger answer) => _ = QuietlyAsync(() => api.SaveHungerAsync(answer));
+
+    public void NoteChoice(LoopChoice choice)
+    {
+        var level = WaveLevel;
+        WaveLevel = null;
+        ChoiceKept = false;
+        _ = QuietlyAsync(() => api.SaveLoopAsync(new LoopRequest(choice, level)), () => ChoiceKept = true);
+    }
+
+    public async Task FollowUpAsync(FollowUpDto ask, FollowUpAnswer answer)
+    {
+        Asks = await api.SaveFollowUpAsync(ask.LoopId, answer);
+        Notice = LoopText.Thanks(answer);
+        Changed?.Invoke();
+    }
+
+    private async Task QuietlyAsync(Func<Task<AsksDto>> save, Action? then = null)
+    {
+        if (!KeepsAnswers) return;
+        try { Asks = await save(); then?.Invoke(); Changed?.Invoke(); }
+        catch (Exception) { /* an extra answer that didn't arrive; the person's day goes on */ }
     }
 
     public void Seed(MeResponse me, ForecastDto forecast)
     {
         Me = me;
         Forecast = forecast;
+        Asks = new AsksDto(null, null); // a new account hasn't been asked yet
         Changed?.Invoke();
     }
 
@@ -42,6 +98,10 @@ public sealed class AppState(Api api)
         Me = null;
         Forecast = null;
         Pending = [];
+        Asks = null;
+        _askedAt = null;
+        WaveLevel = null;
+        ChoiceKept = false;
         Notice = null;
         Changed?.Invoke();
     }

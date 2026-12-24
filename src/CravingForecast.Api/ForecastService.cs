@@ -37,6 +37,9 @@ public sealed class ForecastService(TimeProvider clock)
             .ToList();
     }
 
+    public AsksDto Asks(UserState u) => new(u.Consent?.Keep,
+        FollowUps.Due(u.Loops, Now) is { } loop ? new FollowUpDto(loop.Id, loop.Choice) : null);
+
     public ForecastDto Dto(UserState u, DateOnly date)
     {
         var f = ForecastFor(u, date);
