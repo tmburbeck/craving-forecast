@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Opens the app in an iPhone simulator, checks it stays open, and takes screenshots.
+# Usage: ios-launch-check.sh <path to .app> <screenshot folder>
+set -euo pipefail
+app=$1
+shots=$2
+id=com.tmburbeck.salus
+mkdir -p "$shots"
+
+phone=$(xcrun simctl list devices available -j | python3 -c '
+import json, re, sys
+found = []
+for runtime, devices in json.load(sys.stdin)["devices"].items():
+    m = re.search(r"iOS-(\d+)-(\d+)", runtime)
+    if m:
+        found += [((int(m[1]), int(m[2])), d["name"], d["udid"]) for d in devices if d["name"].startswith("iPhone")]
+if not found:
+    sys.exit("No iPhone simulator is installed.")
+best = max(found)
+print(best[1], "on iOS", ".".join(map(str, best[0])), file=sys.stderr)
+print(best[2])')
+
+xcrun simctl boot "$phone"
+xcrun simctl bootstatus "$phone" -b
+xcrun simctl install "$phone" "$app"
+# Point the app at an address with no server, so this check can never touch the live one.
+launched=$(SIMCTL_CHILD_SALUS_API_URL=http://localhost:9/ xcrun simctl launch "$phone" "$id")
+pid=${launched##* }
+echo "Started as process $pid"
+
+sleep 2
+xcrun simctl io "$phone" screenshot "$shots/iphone-opening.png"
+sleep 13
+xcrun simctl io "$phone" screenshot "$shots/iphone-welcome.png"
+
+# Simulator apps are ordinary Mac processes, so a crash shows up as a missing one.
+if ! kill -0 "$pid" 2>/dev/null; then
+  echo "The app closed after opening. Its last log lines:" >&2
+  xcrun simctl spawn "$phone" log show --last 2m --style compact --predicate 'process == "CravingForecast.Mobile"' | tail -60 >&2
+  exit 1
+fi
+echo "Still open after 15 seconds."
+xcrun simctl shutdown "$phone"
