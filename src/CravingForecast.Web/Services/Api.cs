@@ -106,6 +106,8 @@ public sealed class Api(HttpClient http)
     public Task<AsksDto> SaveLoopAsync(LoopRequest r) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/loops", r);
     public Task<AsksDto> SaveFollowUpAsync(Guid loop, FollowUpAnswer answer) => SendAsync<AsksDto>(HttpMethod.Post, $"api/me/loops/{loop}/follow-up", new FollowUpRequest(answer));
 
+    public Task<AsksDto> SaveNightAsync(NightRequest r) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/night", r);
+
     // ---------- Notifications ----------
 
     public async Task<string> GetPushPublicKeyAsync() => (await GetAsync<PushPublicKeyResponse>("api/push/public-key")).PublicKey;

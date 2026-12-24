@@ -166,6 +166,8 @@ a { color: var(--link); }
 .faq .answer p + p, .faq .answer p + ol { margin-top: 8px; }
 .faq .answer ol { margin: 8px 0 0; padding-left: 20px; }
 .faq .answer li + li { margin-top: 4px; }
+.cues { border-top: 1px solid var(--border); }
+.cues .wrap { padding-bottom: 16px; }
 
 /* Delete account */
 .delete-list { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }

@@ -37,8 +37,14 @@ public sealed class ForecastService(TimeProvider clock)
             .ToList();
     }
 
-    public AsksDto Asks(UserState u) => new(u.Consent?.Keep,
-        FollowUps.Due(u.Loops, Now) is { } loop ? new FollowUpDto(loop.Id, loop.Choice) : null);
+    public AsksDto Asks(UserState u)
+    {
+        if (u.Consent?.Now is not true) return new(u.Consent?.Now, null, Again: u.Consent is { Now: null });
+        var night = NightQuestion.DayFor(u.Profile, LocalNow(u.Profile).DateTime);
+        return new(true,
+            FollowUps.Due(u.Loops, Now) is { } loop ? new FollowUpDto(loop.Id, loop.Choice) : null,
+            night is { } day && !u.Nights.ContainsKey(UserState.Key(day)) ? day : null);
+    }
 
     public ForecastDto Dto(UserState u, DateOnly date)
     {
