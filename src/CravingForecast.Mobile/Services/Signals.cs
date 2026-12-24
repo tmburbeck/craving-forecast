@@ -21,18 +21,22 @@ public sealed class NoHealthSignals : IHealthSignals
 
 public interface ICalendarSignals
 {
-    /// <summary>Null when calendar permission is denied.</summary>
+    /// <summary>Makes the phone ask, if it hasn't yet. Only for right after someone taps to use their calendar.</summary>
+    Task<bool> AskAsync();
+
+    /// <summary>Null when the phone doesn't allow it.</summary>
     Task<bool?> HasBackToBackMeetingsAsync(DateOnly day);
 }
 
 public sealed class CalendarSignals(ICalendarStore store) : ICalendarSignals
 {
+    private static async Task<bool> AllowedAsync() => await Permissions.CheckStatusAsync<Permissions.CalendarRead>() == PermissionStatus.Granted;
+
+    public async Task<bool> AskAsync() => await AllowedAsync() || await Permissions.RequestAsync<Permissions.CalendarRead>() == PermissionStatus.Granted;
+
     public async Task<bool?> HasBackToBackMeetingsAsync(DateOnly day)
     {
-        var status = await Permissions.CheckStatusAsync<Permissions.CalendarRead>();
-        if (status != PermissionStatus.Granted)
-            status = await Permissions.RequestAsync<Permissions.CalendarRead>();
-        if (status != PermissionStatus.Granted) return null;
+        if (!await AllowedAsync()) return null;
 
         var start = new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue));
         var events = await store.GetEvents(startDate: start, endDate: start.AddDays(1));

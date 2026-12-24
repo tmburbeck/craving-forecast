@@ -121,6 +121,7 @@ public sealed class AuthService
         _tokens = null;
         await DeleteAsync();
         Session.LastSync = null;
+        PhoneChoices.Forget();
         SignedOut?.Invoke(accountDeleted);
     }
 

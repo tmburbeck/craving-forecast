@@ -8,7 +8,7 @@ namespace CravingForecast.Mobile.Services;
 /// The day's forecast, shared by the Today and Insights tabs and the check-in sheet.
 /// Every change goes through here so nudges are rescheduled and all screens redraw together.
 /// </summary>
-public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeScheduler nudges)
+public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeScheduler nudges, ICalendarSignals calendar)
 {
     public ForecastDto? Forecast { get; private set; }
     public bool NeedsSleepTap { get; private set; }
@@ -50,11 +50,53 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
 
     public async Task LoadAsync(bool force = false)
     {
-        var result = await sync.RunAsync(force);
-        Forecast = result.Forecast ?? await api.GetForecastAsync();
-        NeedsSleepTap = !result.SleepFromHealth && SleepTapToday is null;
+        Forecast = await sync.RunAsync(force) ?? await api.GetForecastAsync();
+        NeedsSleepTap = Forecast?.Sleep is null && SleepTapToday is null;
         Synced = true;
         await RefreshAsksAsync();
+        Changed?.Invoke();
+    }
+
+    /// <summary>False where there's no Apple Health to offer.</summary>
+    public bool HealthAvailable => sync.HealthAvailable;
+
+    /// <summary>Turns the heads-ups and the evening note on or off for this phone.</summary>
+    /// <returns>False when the phone itself said no.</returns>
+    public async Task<bool> UseNotificationsAsync(bool on)
+    {
+        var allowed = !on || await nudges.AskAsync();
+        PhoneChoices.Notifications = on;
+        if (!on) nudges.Stop();
+        else if (allowed)
+        {
+            try { await nudges.RescheduleAsync(await api.GetNudgesAsync(2)); }
+            catch (Exception) { /* the choice is saved; they're scheduled on the next load */ }
+            await RemindAsync();
+        }
+        Changed?.Invoke();
+        return allowed;
+    }
+
+    /// <summary>Lets Salus use Apple Health, or stops it. The phone asks when it's first read, and never says what was answered.</summary>
+    public async Task UseHealthAsync(bool on)
+    {
+        PhoneChoices.Health = on;
+        await ReadAgainAsync(on);
+    }
+
+    /// <returns>False when the phone itself said no.</returns>
+    public async Task<bool> UseCalendarAsync(bool on)
+    {
+        var allowed = !on || await calendar.AskAsync();
+        PhoneChoices.Calendar = on && allowed;
+        await ReadAgainAsync(on && allowed);
+        return allowed;
+    }
+
+    private async Task ReadAgainAsync(bool on)
+    {
+        try { if (on) await LoadAsync(force: true); }
+        catch (Exception) { /* the choice is saved, and the next morning's sync reads it */ }
         Changed?.Invoke();
     }
 

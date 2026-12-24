@@ -1,20 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-  <application android:allowBackup="true" android:supportsRtl="true" android:label="Salus" />
+  <application android:allowBackup="false" android:supportsRtl="true" android:label="Salus" />
 
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-  <!-- Scheduled nudges (Plugin.LocalNotification) -->
+  <!-- Scheduled nudges (Plugin.LocalNotification). They may come a few minutes late, which a half-hour heads-up can spare,
+       so there's no need for the exact-alarm permission that Google Play restricts. -->
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <uses-permission android:name="android.permission.VIBRATE" />
 
   <!-- Calendar: back-to-back meeting detection -->
   <uses-permission android:name="android.permission.READ_CALENDAR" />
-
-  <!-- Health Connect (see HealthConnectSignals.cs) -->
-  <uses-permission android:name="android.permission.health.READ_SLEEP" />
-  <uses-permission android:name="android.permission.health.READ_STEPS" />
 </manifest>
