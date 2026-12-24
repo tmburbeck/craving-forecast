@@ -47,9 +47,11 @@ public sealed class ForecastService(TimeProvider clock)
             : null;
         if (u.Consent?.Now is not true) return new(u.Consent?.Now, null, Again: u.Consent is { Now: null }, Glp: glp);
         var night = NightQuestion.DayFor(u.Profile, LocalNow(u.Profile).DateTime);
-        return new(true,
-            FollowUps.Due(u.Loops, Now) is { } loop ? new FollowUpDto(loop.Id, loop.Choice) : null,
-            night is { } day && !u.Nights.ContainsKey(UserState.Key(day)) ? day : null, Glp: glp);
+        var followUp = FollowUps.Due(u.Loops, Now) is { } loop ? new FollowUpDto(loop.Id, loop.Choice) : null;
+        return new(true, followUp,
+            night is { } day && !u.Nights.ContainsKey(UserState.Key(day)) ? day : null, Glp: glp,
+            // One question about eating at a time: how a choice felt, or how eating feels with a medicine, comes first.
+            Fullness: followUp is null && glp?.AskComfort != true ? FullnessQuestion.Due(u.Profile, u.Hunger, u.Fullness, Now) : null);
     }
 
     public ForecastDto Dto(UserState u, DateOnly date)

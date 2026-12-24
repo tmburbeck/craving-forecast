@@ -298,7 +298,7 @@ me.MapPost("/checkins", async (CheckInRequest r, ClaimsPrincipal user, IUserStor
     return dto is null ? Results.NotFound() : Results.Ok(dto);
 });
 
-// ---------- Answers kept only with permission: hunger, the choice after the wave, its follow-up and the evening question ----------
+// ---------- Answers kept only with permission: hunger, fullness, the choice after the wave, its follow-up and the evening question ----------
 me.MapGet("/asks", async (ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
     await store.GetAsync(UserId(user)) is { } u ? Results.Ok(svc.Asks(u)) : Results.NotFound());
 
@@ -313,6 +313,11 @@ me.MapPost("/hunger", (HungerRequest r, ClaimsPrincipal user, IUserStore store, 
     Enum.IsDefined(r.Answer)
         ? RecordAsync(user, store, svc, u => u.Hunger.Add(new HungerAnswer(svc.Now, r.Answer)))
         : Task.FromResult(Invalid("answer", "Pick one of the answers.")));
+
+me.MapPost("/fullness", (FullnessRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
+    Enum.IsDefined(r.Moment) && Enum.IsDefined(r.Feeling)
+        ? RecordAsync(user, store, svc, u => u.Fullness.Add(new FullnessAnswer(svc.Now, r.Moment, r.Feeling)))
+        : Task.FromResult(Invalid("feeling", "Pick one of the answers.")));
 
 me.MapPost("/loops", (LoopRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
     !Enum.IsDefined(r.Choice) ? Task.FromResult(Invalid("choice", "Pick one of the choices."))

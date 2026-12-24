@@ -3,9 +3,13 @@ namespace CravingForecast.Core;
 /// <summary>Turns raw device data (HealthKit, Health Connect, calendar) into Layer 2 signals.</summary>
 public static class SignalClassifier
 {
+    /// <summary>
+    /// The lines drawn by the 2015 sleep consensus for adults: seven hours or more is recommended, and six or fewer isn't enough.
+    /// Long sleep isn't marked down. https://pmc.ncbi.nlm.nih.gov/articles/PMC4434546/
+    /// </summary>
     public static SleepQuality Sleep(double hoursAsleep) => hoursAsleep switch
     {
-        < 6 => SleepQuality.Poor,
+        <= 6 => SleepQuality.Poor,
         < 7 => SleepQuality.Ok,
         _ => SleepQuality.Good
     };

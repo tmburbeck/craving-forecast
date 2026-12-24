@@ -10,8 +10,10 @@ public class SignalTests
 
     [Theory]
     [InlineData(5.5, SleepQuality.Poor)]
+    [InlineData(6, SleepQuality.Poor)] // the sleep consensus calls six hours or fewer not enough
     [InlineData(6.5, SleepQuality.Ok)]
-    [InlineData(7.5, SleepQuality.Good)]
+    [InlineData(7, SleepQuality.Good)]
+    [InlineData(10.5, SleepQuality.Good)] // long sleep is never marked down
     public void Sleep_hours_map_to_quality(double hours, SleepQuality expected) =>
         Assert.Equal(expected, SignalClassifier.Sleep(hours));
 

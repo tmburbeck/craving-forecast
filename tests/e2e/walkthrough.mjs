@@ -143,8 +143,64 @@ try {
   });
 
   await step('answer "How did you sleep?"', async () => {
-    await page.getByRole('button', { name: 'Okay', exact: true }).click();
+    await page.getByText('Sleep: no answer yet').waitFor();
+    await page.getByRole('button', { name: 'Short', exact: true }).click();
+    await page.getByText('Cravings may feel stronger today').waitFor();
+    // The dot says why, floats over the hills without moving them, and lets someone change a slip.
+    await settled(page);
+    await page.evaluate(() => scrollTo(0, 0));
+    const hills = () => page.locator('day-drag').boundingBox().then(b => b.y), before = await hills();
+    const dot = page.getByRole('button', { name: 'Sleep: short' });
+    await dot.click();
+    await page.getByText('A short night happens to everyone.').waitFor();
+    if (await hills() !== before) throw new Error('opening the sleep note moved the hills');
+    const note = await page.locator('.sleep-why').boundingBox();
+    if (note.x < 0 || note.x + note.width > sizes.phone.width) throw new Error('the sleep note runs off the screen');
+    await page.screenshot({ path: `${out}/sleep-phone.png` });
+    await page.getByRole('group', { name: 'Change your answer' }).getByRole('button', { name: 'A bit short' }).click();
     await page.getByText('Thanks. Forecast updated.').waitFor();
+    await page.getByRole('button', { name: 'Sleep: a bit short' }).waitFor();
+    if (/\d ?h\b|hours/i.test(await page.locator('.sky').innerText())) throw new Error('Today shows hours of sleep');
+  });
+
+  await step("the day's tip links to its source, and \"Not today\" hides it until tomorrow", async () => {
+    const tip = page.getByRole('region', { name: 'Something good to know' });
+    const source = tip.getByRole('link');
+    if (!(await source.getAttribute('href')).startsWith('https://')) throw new Error('the tip has no source');
+    if (/\d/.test(await tip.locator('.tip-text').innerText())) throw new Error('the tip shows a number');
+    await tip.scrollIntoViewIfNeeded();
+    await settled(page);
+    await page.screenshot({ path: `${out}/tip-phone.png` });
+    await tip.getByRole('button', { name: 'Not today' }).click();
+    await page.reload();
+    await page.getByRole('heading', { level: 1 }).waitFor();
+    await settled(page);
+    if (await tip.count()) throw new Error('the tip came back the same day');
+    await page.evaluate(() => localStorage.removeItem('salus.tipSkippedOn')); // so later screenshots show it
+  });
+
+  await step('hunger and fullness in words, any time, sends nothing before a yes', async () => {
+    const sent = [];
+    const record = r => { if (r.url().endsWith('/api/me/fullness')) sent.push(r.url()); };
+    page.on('request', record);
+    await page.getByRole('button', { name: 'Take a moment' }).click();
+    const card = page.getByRole('region', { name: 'How does your body feel right now?' });
+    await card.waitFor();
+    if (!await page.evaluate(() => document.activeElement?.id === 'full-title')) throw new Error('focus did not follow the question');
+    const words = await card.locator('.scale button').allInnerTexts();
+    if (words.join() !== 'Very hungry,A little hungry,Neutral,Comfortably full,Too full') throw new Error(`the scale says ${words}`);
+    const looks = await card.locator('.scale button').evaluateAll(all => all.map(e => { const s = getComputedStyle(e); return [e.offsetWidth, e.offsetHeight, s.backgroundColor, s.color].join(' '); }));
+    if (new Set(looks).size !== 1) throw new Error(`the answers look different: ${looks}`);
+    if (/\d/.test(await card.innerText())) throw new Error('the scale shows a number');
+    await settled(page);
+    await page.screenshot({ path: `${out}/fullness-phone.png` });
+    await card.getByRole('button', { name: 'Very hungry' }).click();
+    const reply = page.getByText('Then eat. Have whatever sounds good.');
+    await reply.waitFor();
+    const box = await reply.boundingBox();
+    if (box.y < 0 || box.y > sizes.phone.height) throw new Error('the reply is off the screen');
+    if (sent.length) throw new Error('an answer was sent without permission');
+    page.off('request', record);
   });
 
   await step('drag along the day, use the keyboard, and come back to now', async () => {
@@ -380,6 +436,26 @@ try {
       if (last.to !== 'night' || last.date !== night || last.answer !== sent) throw new Error(`sent ${JSON.stringify(last)}`);
       await page.unroute('**/api/me/asks');
       await page.unroute('**/api/me/night');
+    }
+  });
+
+  await step('around a meal, now and then, Salus asks how the body feels', async () => {
+    const asks = fullness => ({ json: { keepAnswers: true, followUp: null, night: null, fullness } });
+    for (const [moment, lead, reply, sent] of [['After', 'You were hungry a little while ago.', "Too full", 'TooFull'], ['Before', 'A meal may be coming up.', 'Skip', 'Passed']]) {
+      let body;
+      await page.route('**/api/me/asks', r => r.fulfill(asks(moment)));
+      await page.route('**/api/me/fullness', r => { body = r.request().postDataJSON(); return r.fulfill(asks(null)); });
+      await page.goto(`${base}/today`);
+      await page.getByText(lead).waitFor();
+      if (await page.getByRole('button', { name: 'Take a moment' }).count()) throw new Error('the question is on the screen twice');
+      await settled(page);
+      if (moment === 'After') await page.screenshot({ path: `${out}/fullness-asked-phone.png` });
+      await answer(reply).click();
+      await page.getByText(lead).waitFor({ state: 'detached' });
+      if (reply === 'Too full') await page.getByText("There's nothing to make up for.").waitFor();
+      if (body.moment !== moment || body.feeling !== sent) throw new Error(`sent ${JSON.stringify(body)}`);
+      await page.unroute('**/api/me/asks');
+      await page.unroute('**/api/me/fullness');
     }
   });
 

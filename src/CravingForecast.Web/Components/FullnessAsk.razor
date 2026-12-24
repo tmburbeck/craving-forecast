@@ -1,0 +1,70 @@
+@inject AppState State
+@inject NavigationManager Nav
+
+@* The hunger and fullness scale, in words along a stem. Salus asks now and then around a meal (Moment set);
+   the rest of the time it's a small offer that opens in place. *@
+@if (Moment is null && !_open)
+{
+    <section class="card soft stack" style="--gap:12px" aria-labelledby="full-title">
+        <div class="stack" style="--gap:4px">
+            <h2 class="title" id="full-title">Hungry, full or in between?</h2>
+            @if (_reply is null) { <p class="body">@FullnessText.Offer</p> }
+            <p role="status" style="font-weight:600">@_reply</p>
+        </div>
+        <div class="wrap"><button class="pill" @onclick="Open">@(_reply is null ? "Take a moment" : "Answer again")</button></div>
+    </section>
+}
+else
+{
+    <section class="card sage stack" style="--gap:12px" aria-labelledby="full-title">
+        <div class="stack" style="--gap:4px">
+            <h2 class="title" id="full-title" tabindex="-1" @ref="_title">@FullnessText.Question</h2>
+            <p class="body">@FullnessText.Lead(Moment ?? MealMoment.Anytime)</p>
+        </div>
+        <div class="scale" role="group" aria-labelledby="full-title">
+            @foreach (var feeling in FullnessText.Scale)
+            {
+                <button class="pill" disabled="@_busy" @onclick="() => Answer(feeling)">@FullnessText.Of(feeling)</button>
+            }
+        </div>
+        <div class="wrap">
+            <button class="pill" disabled="@_busy" @onclick="() => Answer(BodyFeeling.NotSure)">@FullnessText.Of(BodyFeeling.NotSure)</button>
+            @if (Moment is null) { <button class="btn btn-plain muted" @onclick="() => _open = false">Close</button> }
+            else { <button class="btn btn-plain muted" disabled="@_busy" @onclick="() => Answer(BodyFeeling.Passed)">@FullnessText.Of(BodyFeeling.Passed)</button> }
+        </div>
+        @if (_error) { <p class="error" role="alert">@Replies.Failed</p> }
+    </section>
+}
+
+@code {
+    /// <summary>The meal Salus is asking around. Null: nobody asked, so it waits to be opened.</summary>
+    [Parameter] public MealMoment? Moment { get; set; }
+
+    private ElementReference _title;
+    private string? _reply; // stays in place, since the top of the page may be out of sight
+    private bool _open, _moved, _busy, _error;
+
+    private void Open()
+    {
+        _open = _moved = true;
+        _reply = null;
+    }
+
+    private async Task Answer(BodyFeeling feeling)
+    {
+        if (_busy) return;
+        _busy = true;
+        _error = false;
+        try { _reply = await State.FullnessAsync(Moment ?? MealMoment.Anytime, feeling); _open = false; }
+        catch (SignedOutException) { State.Reset(); Nav.NavigateTo("signin"); }
+        catch (Exception) { _error = true; }
+        finally { _busy = false; }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_moved) return;
+        _moved = false;
+        await _title.FocusAsync();
+    }
+}

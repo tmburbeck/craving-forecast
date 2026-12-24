@@ -1,0 +1,34 @@
+@inject IJSRuntime JS
+
+@* One tip a day, the same all day. "Not today" is remembered on this device only. *@
+@if (_show)
+{
+    <section class="card stack tip" style="--gap:8px" aria-labelledby="tip-title">
+        <h2 class="caps" id="tip-title">Something good to know</h2>
+        <p class="tip-text">@_tip.Text</p>
+        <p class="body">@_tip.Try</p>
+        <p class="small muted">@_tip.EvidenceText: <a href="@_tip.Url" target="_blank" rel="noopener noreferrer">@_tip.Source</a>. Checked @DailyTips.Checked.</p>
+        <button class="btn btn-plain muted" style="align-self:flex-start;padding-left:0" @onclick="Skip">Not today</button>
+    </section>
+}
+
+@code {
+    private const string SkippedKey = "salus.tipSkippedOn";
+
+    private readonly DateOnly _today = DateOnly.FromDateTime(DateTime.Now);
+    private Tip _tip = default!;
+    private bool _show;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _tip = DailyTips.For(_today);
+        try { _show = await JS.InvokeAsync<string?>("localStorage.getItem", SkippedKey) != $"{_today:yyyy-MM-dd}"; }
+        catch (JSException) { _show = true; }
+    }
+
+    private async Task Skip()
+    {
+        _show = false;
+        try { await JS.InvokeVoidAsync("localStorage.setItem", SkippedKey, $"{_today:yyyy-MM-dd}"); } catch (JSException) { }
+    }
+}

@@ -1,0 +1,53 @@
+@inject AppState State
+@inject NavigationManager Nav
+
+@* Sleep as a dot and a word. Tapping it says why, and lets someone change the answer. *@
+@if (Sleep is { } sleep)
+{
+    <div class="sleep-spot" @onkeydown="@(e => { if (e.Key == "Escape") _open = false; })">
+        <button class="sleep" aria-expanded="@(_open ? "true" : "false")" @onclick="() => _open = !_open">
+            <span class="sleep-dot @Look(sleep)" aria-hidden="true"></span> Sleep: @SleepText.Of(sleep).ToLowerInvariant()
+        </button>
+        @if (_open)
+        {
+            <section class="card sleep-why stack" style="--gap:12px" aria-label="About your sleep">
+                <p>@SleepText.Why</p>
+                @if (sleep != SleepQuality.Good) { <p class="body">@SleepText.Kind</p> }
+                <div class="wrap" role="group" aria-label="Change your answer">
+                    @foreach (var answer in SleepText.Answers)
+                    {
+                        <button class="pill" aria-pressed="@(answer == sleep ? "true" : "false")" disabled="@_busy" @onclick="() => Change(answer)">
+                            <span class="sleep-dot @Look(answer)" aria-hidden="true"></span>@SleepText.Of(answer)
+                        </button>
+                    }
+                </div>
+                @if (_error) { <p class="error" role="alert">@Replies.Failed</p> }
+                <a class="small" href="@SleepText.SourceUrl" target="_blank" rel="noopener noreferrer">Where this comes from</a>
+            </section>
+        }
+    </div>
+}
+else
+{
+    <span class="sleep"><span class="sleep-dot" aria-hidden="true"></span> Sleep: @SleepText.NoAnswer</span>
+}
+
+@code {
+    [Parameter] public SleepQuality? Sleep { get; set; }
+
+    private bool _open, _busy, _error;
+
+    private static string Look(SleepQuality sleep) => sleep switch { SleepQuality.Good => "rested", SleepQuality.Ok => "bit-short", _ => "short" };
+
+    private async Task Change(SleepQuality answer)
+    {
+        if (_busy) return;
+        if (answer == Sleep) { _open = false; return; }
+        _busy = true;
+        _error = false;
+        try { await State.SetSleepAsync(answer); _open = false; }
+        catch (SignedOutException) { State.Reset(); Nav.NavigateTo("signin"); }
+        catch (Exception) { _error = true; }
+        finally { _busy = false; }
+    }
+}
