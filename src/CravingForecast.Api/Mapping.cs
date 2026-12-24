@@ -16,6 +16,6 @@ public static class Map
         f.Factors.Select(x => new FactorDto(x.Label, x.Multiplier)).ToList(),
         f.Rules.Select(r => new RuleDto(r.Window.Id, r.Window.Name, Hours.Format(r.Window.Hours[0]), Math.Round(Math.Min(1, r.Weight), 2), r.PhasedOut)).ToList(),
         f.Zones.Select(Zone).ToList(),
-        f.Hours.Select(h => new HourDto(h.Hour, Math.Round(h.Risk, 3), Math.Round(h.Baseline, 3), Math.Round(h.PersonalWeight, 3), h.Context)).ToList(),
+        f.Hours.Select(h => new HourDto(h.Hour, Math.Round(h.Risk, 3), Math.Round(h.Baseline, 3), Math.Round(h.PersonalWeight, 3), h.Context, Math.Round(h.OwnLevel, 3), Math.Round(h.EffectiveCount, 2))).ToList(),
         next is null ? null : Nudge(next));
 }

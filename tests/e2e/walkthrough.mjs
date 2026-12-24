@@ -342,6 +342,12 @@ try {
         const words = await p.locator('main').innerText();
         if (/danger|at risk/i.test(words)) throw new Error(`${route} still says "danger" or "at risk"`);
         if (route === 'insights') await p.getByRole('link', { name: 'Find support' }).waitFor();
+        if (route === 'insights') {
+          // This account is new, so Salus can't claim to have noticed anything yet, and nothing looks like a score.
+          await p.getByRole('heading', { name: 'Salus is still learning your days.' }).waitFor();
+          if (/%|trust|rule/i.test(words)) throw new Error('insights shows a score');
+          if (await p.getByRole('progressbar').count()) throw new Error('insights has a meter');
+        }
         await p.screenshot({ path: `${out}/${route}-${size}.png` });
       }
       await c.close();
@@ -362,7 +368,7 @@ try {
       await p.waitForURL('**/insights');
       const turning = await p.locator('.turn-edge').count();
       if (reducedMotion === 'reduce' ? turning : !turning) throw new Error(`page turn with ${reducedMotion}: ${turning}`);
-      await p.getByRole('heading', { name: 'How it learns you' }).waitFor();
+      await p.getByRole('heading', { name: 'What Salus is noticing' }).waitFor();
       await settled(p);
       if (await p.locator('.turn-edge, .turn-stage > *').count()) throw new Error('the page turn left something behind');
       if (reducedMotion === 'reduce') {
