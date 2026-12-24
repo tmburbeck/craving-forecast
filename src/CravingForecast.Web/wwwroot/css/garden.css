@@ -1,5 +1,5 @@
-/* The living parts of Salus: the landscape on Today, vines that grow around cards, and the leafy page turn.
-   Movement settles within a few seconds, never blocks a tap, and is skipped entirely for reduced motion. */
+/* The living parts of Salus: the landscape on Today, vines that grow around cards, the check-in, and the leafy page turn.
+   Movement settles within a few seconds (except the breathing wave, which has a Pause button), never blocks a tap, and is skipped entirely for reduced motion. */
 
 /* ---------- Today: sky, land and soil ---------- */
 .today { min-height: 100vh; display: flex; flex-direction: column; background: var(--soil); transition: background-color .7s; }
@@ -95,6 +95,123 @@ leaf-border .leaf { animation: unfurl .5s cubic-bezier(.2, .9, .3, 1.35) both; }
 @keyframes wither { 0%, 62% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes appear { from { opacity: 0; } to { opacity: 1; } }
 
+/* ---------- Check-in: one question per screen ---------- */
+.step { position: relative; min-height: 100vh; display: flex; overflow: clip; }
+.step-body { position: relative; z-index: 1; flex: 1; max-width: 600px; margin: 0 auto; padding: 20px 24px max(28px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.step .heading { margin-top: 8px; font-size: 38px; line-height: 1.08; }
+.step .lead { font-size: 18px; max-width: 420px; text-wrap: balance; }
+.step-end { margin-top: auto; padding-top: 24px; display: flex; flex-direction: column; gap: 12px; }
+.step-art { margin-top: 64px; }
+.step .support { align-self: center; }
+/* Always within reach, however far the tags run. */
+.step .pair { position: sticky; bottom: 0; z-index: 2; margin: 0 -24px; padding: 28px 24px 16px; background: linear-gradient(transparent, var(--page) 28px); display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.step .pair .btn { padding: 0 12px; }
+.step .pair .error { grid-column: 1 / -1; }
+.btn-primary.quiet:not(:disabled) { background: var(--chip); color: var(--ink); }
+.btn-primary.light { background: var(--on-dark); color: var(--ink); }
+.btn-primary.deep { background: var(--leaf-hover); }
+.step.olive { background: var(--leaf); color: var(--on-leaf); }
+.step.olive .step-art { color: var(--on-dark); }
+.step.olive :focus-visible, .wave .step-end :focus-visible { outline-color: var(--on-dark); }
+.step.soft { background: var(--soft); }
+.chip-btn { min-height: 44px; padding: 0 18px; border-radius: 22px; background: var(--card); color: var(--ink); font-weight: 600; }
+
+/* Answers arrive as clouds or leaves, bob once, and leave together on a breeze (blowAway in garden.js). */
+.choice { position: relative; border: 0; cursor: pointer; font-weight: 600; color: var(--ink); }
+.clouds { margin-top: 44px; display: flex; flex-direction: column; gap: 34px; }
+.clouds .choice { isolation: isolate; width: min(270px, 84%); min-height: 62px; border-radius: 31px; background: var(--card); font-size: 17px; box-shadow: inset 0 -14px 18px -12px rgba(70, 62, 40, .28); filter: drop-shadow(0 9px 10px rgba(38, 41, 31, .2));
+  animation: drift .9s calc(.1s + var(--i) * .12s) cubic-bezier(.2, .8, .3, 1) both, bob 3.2s calc(1s + var(--i) * .2s) ease-in-out; }
+.clouds .choice:nth-child(even) { align-self: flex-end; }
+.clouds .choice::before, .clouds .choice::after { content: ""; position: absolute; z-index: -1; border-radius: 50%; background: inherit; }
+.clouds .choice::before { width: 64px; height: 52px; left: 20%; top: -19px; }
+.clouds .choice::after { width: 46px; height: 38px; left: 43%; top: -12px; }
+.clouds .choice:nth-child(even)::before { left: 52%; } .clouds .choice:nth-child(even)::after { left: 34%; }
+
+.leaves { position: relative; flex: 1 0 400px; width: 100%; max-width: 342px; margin: 8px auto 0; }
+.leaves .stalk { position: absolute; left: 0; top: -30px; width: 342px; height: calc(100% + 30px); -webkit-mask: linear-gradient(#000 calc(100% - 70px), transparent); mask: linear-gradient(#000 calc(100% - 70px), transparent); }
+.leaves .stem { fill: none; stroke: var(--stem); stroke-width: 7; stroke-linecap: round; stroke-dasharray: 1; animation: draw 1s cubic-bezier(.4, .1, .3, 1) both; }
+.leaves .lit { fill: none; stroke: var(--bud); stroke-width: 1.6; opacity: .6; stroke-dasharray: 1; animation: draw 1s cubic-bezier(.4, .1, .3, 1) both; }
+.leaves .stalk :is(.leaf-1, .leaf-2) { animation: unfurl .5s .8s cubic-bezier(.2, .9, .3, 1.35) both; }
+.leaves .choice { position: absolute; width: 170px; height: 150px; font-size: 25px; background-image: linear-gradient(160deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, 0) 45%, rgba(20, 18, 8, .2)); animation: unfurl .8s calc(.1s + var(--i) * .1s) cubic-bezier(.2, .9, .3, 1.15) both; }
+.leaves .choice::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: currentColor; opacity: .3; -webkit-mask: var(--veins); mask: var(--veins); }
+.leaves .choice span { position: relative; }
+.leaves .choice:nth-of-type(1) { left: 2px; top: 18px; border-radius: 14% 86% 6% 86%; transform-origin: 100% 100%; background-color: var(--leaf); color: var(--on-leaf); }
+.leaves .choice:nth-of-type(2) { right: 0; top: 104px; border-radius: 86% 14% 86% 6%; transform-origin: 0% 100%; background-color: var(--watch); }
+.leaves .choice:nth-of-type(2)::before { transform: scaleX(-1); }
+.leaves .choice:nth-of-type(3) { left: 2px; top: 224px; border-radius: 14% 86% 6% 86%; transform-origin: 100% 100%; background-color: var(--sage); }
+.choices.blown .choice { pointer-events: none; animation: whisk .5s calc(var(--i) * .05s) cubic-bezier(.5, 0, .8, .5) both; }
+.choices.blown .choice.picked { animation-delay: .2s; }
+.turn-stage .choices.blown .choice { visibility: hidden; }
+
+@keyframes drift { from { opacity: 0; translate: -46px 8px; } to { opacity: 1; translate: 0 0; } }
+@keyframes bob { 0%, 100% { transform: none; } 50% { transform: translateY(-5px); } }
+@keyframes whisk { 0% { opacity: 1; translate: 0 0; rotate: 0deg; } 22% { opacity: 1; translate: -10px 3px; rotate: -1deg; } 100% { opacity: 0; translate: 210px -54px; rotate: 7deg; } }
+
+/* The flower opens as someone slides anywhere across it. The real slider sits on top for the keyboard and screen readers. */
+flower-drag { position: relative; display: block; width: 100%; max-width: 420px; margin: 0 auto; cursor: grab; touch-action: pan-y; text-align: center; -webkit-user-select: none; user-select: none; }
+flower-drag:active { cursor: grabbing; }
+flower-drag input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+flower-drag:has(:focus-visible)::after { content: ""; position: absolute; inset: -4px; border: 3px solid var(--focus); border-radius: 40px; pointer-events: none; }
+.flower-word { display: block; font-family: var(--font-heading); font-weight: 500; font-size: 32px; line-height: 1.15; letter-spacing: -0.02em; }
+.flower-number { position: absolute; left: 0; right: 0; top: 34%; font-size: 26px; font-weight: 700; color: var(--on-dark); text-shadow: 0 1px 4px var(--shade); }
+.flower-track { position: relative; display: block; height: 4px; margin: 18px 14px 14px; border-radius: 2px; background: linear-gradient(var(--stem), var(--stem)) 0 0 / var(--at) 100% no-repeat var(--chip); }
+.flower-track::after { content: ""; position: absolute; left: var(--at); top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50% 50% 50% 14%; rotate: -45deg; background: var(--stem); }
+craving-flower { display: block; --first: min(1, var(--open) * 2); --second: clamp(0, var(--open) * 4 - 2, 1); --third: clamp(0, var(--open) * 4 - 3, 1);
+  --petal-color: color-mix(in srgb, var(--full) calc(var(--third) * 100%), color-mix(in srgb, var(--late) calc(var(--second) * 100%), color-mix(in srgb, var(--half) calc(var(--first) * 100%), var(--bud))));
+  --petal-deep: color-mix(in srgb, var(--full-deep) calc(var(--third) * 100%), color-mix(in srgb, var(--late-deep) calc(var(--second) * 100%), color-mix(in srgb, var(--half-deep) calc(var(--first) * 100%), var(--bud-deep))));
+  --petal-tip: color-mix(in srgb, var(--full-tip) calc(var(--third) * 100%), color-mix(in srgb, var(--late-tip) calc(var(--second) * 100%), color-mix(in srgb, var(--half-tip) calc(var(--first) * 100%), var(--bud-tip)))); }
+craving-flower svg { display: block; width: 100%; max-height: 36vh; min-height: 220px; overflow: visible; }
+craving-flower .stem { fill: none; stroke: var(--stem); stroke-width: 6; stroke-linecap: round; }
+craving-flower .ribs { fill: none; stroke: var(--sunlit); stroke-width: 1.2; stroke-linecap: round; opacity: .45; }
+craving-flower .deep { stop-color: var(--petal-deep); } craving-flower .color { stop-color: var(--petal-color); } craving-flower .tip { stop-color: var(--petal-tip); }
+craving-flower .back { fill: var(--petal-deep); stroke: var(--ink); stroke-opacity: .35; }
+craving-flower .front { stroke: var(--petal-deep); stroke-width: 1.4; }
+craving-flower .veins { fill: none; stroke: var(--petal-deep); stroke-linecap: round; opacity: .6; }
+craving-flower .heart { fill: var(--flower-heart); } craving-flower .pollen { fill: var(--pollen); }
+.pill-leaf { width: 15px; height: 14px; margin-right: 6px; vertical-align: -1px; fill: var(--sage); }
+
+/* The breathing wave: four seconds up, four seconds down. */
+.wave { background: radial-gradient(circle at 72% 45%, var(--wave-glow), transparent 60%) var(--wave-sky); }
+.sea { position: absolute; inset: 0; overflow: hidden; }
+.swell { position: absolute; left: 0; right: 0; bottom: -40px; animation: breathe 4s cubic-bezier(.37, 0, .63, 1) infinite alternate; }
+.swell svg { display: block; width: calc(100% + var(--length)); height: 100%; animation: roll var(--pace) linear infinite; }
+.swell .water { fill: var(--water); }
+.swell .line { fill: none; stroke: var(--wave-line); }
+.swell.back { top: 46%; --water: var(--wave-1); --length: 380px; --pace: 13s; --rise: -34px; }
+.swell.middle { top: 54%; --water: var(--wave-2); --length: 460px; --pace: 17s; --rise: -27px; }
+.swell.front { top: 64%; --water: var(--wave-3); --length: 550px; --pace: 21s; --rise: -17px; }
+.swell.middle svg { animation-direction: reverse; }
+.swell.front::after { content: ""; position: absolute; inset: 60px 0 0; background: linear-gradient(transparent, var(--wave-deep)); opacity: .6; }
+/* The reeds rise and fall with the water in front of them, which hides their roots. */
+.reeds { --rise: -27px; position: absolute; left: 0; right: 0; top: 0; bottom: calc(46% - 62px); animation: breathe 4s cubic-bezier(.37, 0, .63, 1) infinite alternate; }
+.reeds .plant { position: absolute; }
+.breath { display: grid; }
+.breath > * { grid-area: 1 / 1; animation: breath-in 8s linear infinite; }
+.breath .out { animation-name: breath-out; }
+.breath .slow { display: none; animation: none; }
+.wave.paused .breath .slow { display: block; }
+.wave.paused .breath :is(.in, .out) { visibility: hidden; }
+.wave .step-end { margin-bottom: 8px; }
+.wave.paused *, .wave.paused *::before, .wave.paused *::after { animation-play-state: paused !important; }
+
+@keyframes breathe { from { transform: none; } to { transform: translateY(var(--rise)); } }
+@keyframes roll { to { transform: translateX(calc(var(--length) * -1)); } }
+@keyframes breath-in { 0%, 50%, 100% { opacity: 0; } 5%, 45% { opacity: 1; } }
+@keyframes breath-out { 0%, 50%, 100% { opacity: 0; } 55%, 95% { opacity: 1; } }
+
+.seedling { align-self: center; width: min(240px, 60vw); margin-top: 72px; overflow: visible; }
+.seedling .stem { fill: none; stroke: var(--stem); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 1; animation: draw .8s .4s cubic-bezier(.4, .1, .3, 1) both; }
+.seedling .veins { fill: none; stroke: var(--sunlit); stroke-width: 1.2; stroke-linecap: round; opacity: .5; }
+.seedling .pair-1, .seedling .pair-2 { transform-origin: 0 -20px; animation: unfurl .8s 1s cubic-bezier(.2, .9, .3, 1.2) both; }
+.seedling .pair-2 { transform-origin: 0 4px; animation-delay: .8s; }
+
+@media (min-width: 768px) {
+  .step-body { padding: 128px 32px 48px; }
+  .step .heading { font-size: 48px; }
+  .step-art, .seedling { margin-top: 24px; }
+  .step .pair { margin: 0; padding: 28px 0 16px; }
+}
+
 /* ---------- Page turn: a leafy vine pulls the next screen in over the old one ---------- */
 .turn-stage { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 .turn-stage > main { position: absolute; inset: 0; bottom: auto; }
@@ -108,5 +225,7 @@ leaf-border .leaf { animation: unfurl .5s cubic-bezier(.2, .9, .3, 1.35) both; }
 body::after { content: ""; position: fixed; inset: 0; z-index: 8; pointer-events: none; opacity: .5; background: var(--grain); }
 
 @media (prefers-reduced-motion: reduce) {
-  .grow-in > .card, .plant .sprout, leaf-border svg, leaf-border * { animation: none; }
+  .grow-in > .card, .plant .sprout, leaf-border svg, leaf-border *, .choices *, .swell, .swell svg, .reeds, .breath > *, .seedling * { animation: none !important; }
+  .breath .in, .breath .out, .pause { display: none; }
+  .breath .slow { display: block; }
 }

@@ -1,73 +1,21 @@
 @page "/checkin"
 @layout AppLayout
-@inject AppState State
 @inject NavigationManager Nav
 
+@* Hunger comes first. "Yes" leads to eating and nowhere else. The answer isn't saved or sent anywhere. *@
 <PageTitle>Check in · Salus</PageTitle>
-<div class="wide close stack" style="--gap:24px">
-    <div class="row between">
+<div class="step">
+    <div class="step-body">
         <a class="btn icon-btn" href="today" aria-label="Close"><Icon Name="close" Size="20" Stroke="2.2" /></a>
-        <span class="small muted" style="font-weight:600">@DateTime.Now.ToString("h:mm tt")</span>
-        <span style="width:48px"></span>
+        <h1 class="heading">Are you physically hungry?</h1>
+        <p class="body">A growling stomach, low energy, or a while since you ate.</p>
+        <Choices Leaves="true" Label="Are you physically hungry?" Options="Answers" OnPick="Next" />
+        <a class="btn btn-plain muted small support" href="support">Find support</a>
     </div>
-
-    <div class="stack" style="--gap:6px">
-        <h1 class="heading">How strong is the pull right now?</h1>
-        <p class="muted" >Hunger or craving, whichever you feel. 1 is none, 10 is hard to ignore.</p>
-        <p style="font-weight:600">@Notes.Hunger</p>
-    </div>
-
-    <div class="stack center" style="--gap:4px" aria-live="polite">
-        <span class="@LevelClass" style="font-family:var(--font-heading);font-size:88px;line-height:1;font-weight:500">@(_level > 0 ? _level : "–")</span>
-        <span style="font-size:19px;font-weight:600">@CheckInScale.Word(_level)</span>
-    </div>
-
-    <div class="levels" role="group" aria-label="Craving level, 1 to 10">
-        @for (var n = 1; n <= 10; n++)
-        {
-            var value = n;
-            <button class="level" aria-pressed="@(_level == value ? "true" : "false")" aria-label="Level @value" @onclick="() => _level = value">@value</button>
-        }
-    </div>
-
-    <div class="stack" style="--gap:10px">
-        <span class="label">What's going on? <span class="muted" style="font-weight:500">Optional</span></span>
-        <div class="wrap" role="group" aria-label="What's going on">
-            @foreach (var t in TriggerLabels.All)
-            {
-                var key = t.Key;
-                <button class="pill" aria-pressed="@(_tags.Contains(key) ? "true" : "false")" @onclick="() => Toggle(key)">@t.Value</button>
-            }
-        </div>
-    </div>
-
-    @if (_error is not null) { <p class="error" role="alert">@_error</p> }
-    <button class="btn btn-primary" disabled="@(_level == 0 || _busy)" @onclick="Log">@(_busy ? "Logging…" : "Log it")</button>
-    <a class="btn btn-plain muted small" style="align-self:center;margin-top:-10px" href="support">Find support</a>
 </div>
 
 @code {
-    private readonly HashSet<Trigger> _tags = [];
-    private int _level;
-    private bool _busy;
-    private string? _error;
+    private static readonly string[] Answers = ["Yes", "No", "Not sure"];
 
-    private string LevelClass => CheckInScale.Level(_level) switch { RiskLevel.Danger => "danger-text", RiskLevel.Watch => "watch-text", _ => "calm-text" };
-
-    private void Toggle(Trigger t) { if (!_tags.Remove(t)) _tags.Add(t); }
-
-    private async Task Log()
-    {
-        if (_busy || _level == 0) return;
-        _busy = true;
-        _error = null;
-        try
-        {
-            await State.CheckInAsync(_level, _tags);
-            Nav.NavigateTo("today");
-        }
-        catch (SignedOutException) { State.Reset(); Nav.NavigateTo("signin"); }
-        catch (Exception) { _error = "Couldn't log that. Check your connection and try again."; }
-        finally { _busy = false; }
-    }
+    private void Next(int answer) => Nav.NavigateTo(answer switch { 0 => "checkin/eat", 1 => "checkin/pull", _ => "checkin/unsure" });
 }
