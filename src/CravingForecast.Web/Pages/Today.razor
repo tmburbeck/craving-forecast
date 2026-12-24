@@ -69,6 +69,10 @@
                             </section>
                         </GrowIn>
                     }
+                    else if (State.Asks?.Glp is { } glp && (glp.AskComfort || glp.AskChange || State.ComfortGiven is not null))
+                    {
+                        <GrowIn Vine="true"><GlpAsk Glp="glp" /></GrowIn>
+                    }
 
                     <GrowIn Vine="true">
                         <section class="card sprig stack" style="--gap:8px" aria-labelledby="next-title">
@@ -86,6 +90,16 @@
                             @if (f.PersonalShare < 0.1) { <p class="small muted">Today's hills come from your quiz. They take your shape as you check in.</p> }
                         </section>
                     </GrowIn>
+
+                    @if (State.Asks?.Glp is { } mode)
+                    {
+                        <section class="card soft stack" style="--gap:6px" aria-labelledby="glp-title">
+                            <h2 class="title" id="glp-title">With your medicine</h2>
+                            <p class="body">One idea for today: @(TodaysIdea(mode.Stage)).</p>
+                            @if (mode.Relearning) { <p class="small body">@GlpText.Forecast(mode.Stage)</p> }
+                            <a class="btn btn-plain" style="align-self:flex-start;padding-left:0" href="glp-1">More, and when to call someone</a>
+                        </section>
+                    }
                 </div>
 
                 <div class="col">
@@ -136,6 +150,7 @@
                         </GrowIn>
                     }
 
+                    <GlpOffer />
                     <NotificationsCard />
                 </div>
             </div>
@@ -146,7 +161,14 @@
 }
 
 @code {
-    private bool Asking => State.Asks is { FollowUp: not null } or { Night: not null };
+    private bool Asking => State.Asks is { FollowUp: not null } or { Night: not null } or { Glp: { AskComfort: true } or { AskChange: true } };
+
+    private static string TodaysIdea(GlpStage stage)
+    {
+        var ideas = GlpText.Ideas(stage);
+        var idea = ideas[DateTime.Now.DayOfYear % ideas.Count];
+        return char.ToLowerInvariant(idea[0]) + idea[1..];
+    }
 
     private bool _busy;
     private bool _pickingHour;
@@ -178,5 +200,9 @@
 
     private void OnChanged() => InvokeAsync(StateHasChanged);
 
-    public void Dispose() => State.Changed -= OnChanged;
+    public void Dispose()
+    {
+        State.Changed -= OnChanged;
+        State.ComfortGiven = null;
+    }
 }

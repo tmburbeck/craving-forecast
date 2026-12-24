@@ -1,0 +1,58 @@
+@inject AppState State
+@inject NavigationManager Nav
+
+@* One question at a time for someone in the GLP-1 mode: how eating feels, then (about monthly) whether anything has changed. *@
+<section class="card sage stack" style="--gap:12px" aria-labelledby="glp-ask">
+    @if (State.ComfortGiven is { } given)
+    {
+        <div role="status" class="stack" style="--gap:8px">
+            <h2 class="title" id="glp-ask">@GlpText.Answer(given)</h2>
+            <p class="body">@GlpText.Reply(given)</p>
+            @if (given != Comfort.Fine && Glp.WorthACall) { <p style="font-weight:600">@GlpText.WorthACall</p> }
+        </div>
+        @if (given != Comfort.Fine)
+        {
+            <div class="wrap"><a class="btn pill" href="glp-1#when-to-call">When to call someone</a></div>
+        }
+    }
+    else if (Glp.AskComfort || Always)
+    {
+        <h2 class="title" id="glp-ask">@GlpText.Question</h2>
+        <div class="wrap">
+            @foreach (var answer in new[] { Comfort.Fine, Comfort.Nauseous, Comfort.TooFull, Comfort.HardToEat })
+            {
+                <button class="pill" disabled="@_busy" @onclick="() => Run(() => State.ComfortAsync(answer))">@GlpText.Answer(answer)</button>
+            }
+            @if (!Always) { <button class="btn btn-plain muted" disabled="@_busy" @onclick="() => Run(() => State.ComfortAsync(Comfort.Passed))">@GlpText.Answer(Comfort.Passed)</button> }
+        </div>
+    }
+    else
+    {
+        <h2 class="title" id="glp-ask">@GlpText.Change</h2>
+        <div class="wrap">
+            <button class="pill" disabled="@_busy" @onclick="() => Run(State.GlpSameAsync)">No, the same</button>
+            <a class="btn pill" href="glp-1">Yes, update it</a>
+        </div>
+    }
+    @if (_error) { <p class="error" role="alert">That didn't go through. Check your connection and try again.</p> }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public GlpDto Glp { get; set; } = default!;
+
+    /// <summary>On the mode's own page the comfort question is always there, so there's nothing to skip.</summary>
+    [Parameter] public bool Always { get; set; }
+
+    private bool _busy, _error;
+
+    private async Task Run(Func<Task> action)
+    {
+        if (_busy) return;
+        _busy = true;
+        _error = false;
+        try { await action(); }
+        catch (SignedOutException) { State.Reset(); Nav.NavigateTo("signin"); }
+        catch (Exception) { _error = true; }
+        finally { _busy = false; }
+    }
+}

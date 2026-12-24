@@ -1,0 +1,34 @@
+@inject AppState State
+@inject IJSRuntime JS
+
+@* Offered once on Today. "No thanks" stays on this device, so Salus's server never learns who said it. *@
+@if (_show && State.Asks is { Glp: null })
+{
+    <section class="card soft stack" style="--gap:12px" aria-labelledby="glp-offer">
+        <div class="stack" style="--gap:4px">
+            <h2 class="title" id="glp-offer">Taking a GLP-1 medicine?</h2>
+            <p class="body">Wegovy, Zepbound and others like them can turn hunger down. Salus can adjust to that.</p>
+        </div>
+        <div class="wrap">
+            <a class="btn pill" href="glp-1">See how</a>
+            <button class="btn btn-plain muted" @onclick="Dismiss">No thanks</button>
+        </div>
+    </section>
+}
+
+@code {
+    private const string DismissKey = "salus.glpPromptDismissed";
+    private bool _show;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try { _show = await JS.InvokeAsync<string?>("localStorage.getItem", DismissKey) is null; }
+        catch (JSException) { }
+    }
+
+    private async Task Dismiss()
+    {
+        _show = false;
+        try { await JS.InvokeVoidAsync("localStorage.setItem", DismissKey, "1"); } catch (JSException) { }
+    }
+}

@@ -10,6 +10,13 @@
         <h1 class="heading">What's the pull like?</h1>
         <p class="body">Slide, and let it open until it feels right.</p>
 
+        @if (State.Asks?.Glp is { QuietHunger: true } glp)
+        {
+            <div class="card compact sage row" style="justify-content:space-between;flex-wrap:wrap">
+                <span style="font-weight:600">@(glp.Stage == GlpStage.Stopped ? GlpText.ReturningHint : GlpText.QuietHint)</span><a class="btn chip-btn" href="checkin/eat">I'll go eat</a>
+            </div>
+        }
+
         <flower-drag>
             <craving-flower level="@_level" aria-hidden="true"></craving-flower>
             @if (CheckInScale.ShowNumbers && _level > 0) { <span class="flower-number" aria-hidden="true">@_level</span> }

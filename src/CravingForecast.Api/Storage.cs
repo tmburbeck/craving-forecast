@@ -40,6 +40,12 @@ public sealed class UserState
     /// <summary>Keyed by yyyy-MM-dd, like Contexts. Only used to ask once a day.</summary>
     public Dictionary<string, NightAnswer> Nights { get; set; } = [];
 
+    /// <summary>Null unless someone turned the GLP-1 mode on. Turning it off deletes it.</summary>
+    public GlpMode? Glp { get; set; }
+
+    /// <summary>Send times (UTC, round-trip format) of meal reminders already pushed.</summary>
+    public HashSet<string> MealsSent { get; set; } = [];
+
     public void SetConsent(bool keep, DateTimeOffset at)
     {
         Consent = new AnswerConsent(keep, at, AnswerConsent.Latest);

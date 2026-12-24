@@ -13,14 +13,16 @@ public sealed class ForecastService(TimeProvider clock)
     public DateOnly Today(OnboardingProfile p) => DateOnly.FromDateTime(LocalNow(p).DateTime);
 
     public Forecast ForecastFor(UserState u, DateOnly date) =>
-        ForecastEngine.Build(u.Profile, date, u.ContextFor(date), u.CheckIns, u.RuleStats);
+        ForecastEngine.Build(u.Profile, date, u.ContextFor(date), u.Glp?.Weigh(u.CheckIns) ?? u.CheckIns, u.RuleStats);
+
+    public bool QuietHunger(UserState u) => u.Glp?.QuietHunger(Now) == true;
 
     /// <summary>Nudges still in the future for today and the following days.</summary>
     public IReadOnlyList<Nudge> UpcomingNudges(UserState u, int days)
     {
         var today = Today(u.Profile);
         return Enumerable.Range(0, Math.Clamp(days, 1, 7))
-            .SelectMany(i => NudgePlanner.Plan(u.Profile, ForecastFor(u, today.AddDays(i))))
+            .SelectMany(i => NudgePlanner.Plan(u.Profile, ForecastFor(u, today.AddDays(i)), QuietHunger(u)))
             .Where(n => n.SendAt > Now)
             .OrderBy(n => n.SendAt)
             .ToList();
@@ -39,17 +41,21 @@ public sealed class ForecastService(TimeProvider clock)
 
     public AsksDto Asks(UserState u)
     {
-        if (u.Consent?.Now is not true) return new(u.Consent?.Now, null, Again: u.Consent is { Now: null });
+        // The GLP-1 mode has its own permission: it exists only once someone turns it on.
+        var glp = u.Glp is { } g
+            ? new GlpDto(g.Stage, g.MealHours, g.AskComfort(Now, u.Profile.TimeZone), g.AskChange(Now), g.QuietHunger(Now), g.Relearning(Now), g.WorthACall(Now, u.Profile.TimeZone))
+            : null;
+        if (u.Consent?.Now is not true) return new(u.Consent?.Now, null, Again: u.Consent is { Now: null }, Glp: glp);
         var night = NightQuestion.DayFor(u.Profile, LocalNow(u.Profile).DateTime);
         return new(true,
             FollowUps.Due(u.Loops, Now) is { } loop ? new FollowUpDto(loop.Id, loop.Choice) : null,
-            night is { } day && !u.Nights.ContainsKey(UserState.Key(day)) ? day : null);
+            night is { } day && !u.Nights.ContainsKey(UserState.Key(day)) ? day : null, Glp: glp);
     }
 
     public ForecastDto Dto(UserState u, DateOnly date)
     {
         var f = ForecastFor(u, date);
-        var next = NudgePlanner.Plan(u.Profile, f).Where(n => n.SendAt > Now).MinBy(n => n.SendAt);
+        var next = NudgePlanner.Plan(u.Profile, f, QuietHunger(u)).Where(n => n.SendAt > Now).MinBy(n => n.SendAt);
         return Map.Forecast(f, next) with { Sleep = u.ContextFor(date)?.Sleep };
     }
 }

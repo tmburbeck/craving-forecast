@@ -52,7 +52,8 @@ public static class NudgePlanner
     }
 
     /// <summary>One nudge per zone, 30 minutes before it starts, in the user's time zone.</summary>
-    public static IReadOnlyList<Nudge> Plan(OnboardingProfile p, Forecast f)
+    /// <param name="quietHunger">For someone whose hunger may not speak up (see <see cref="GlpMode"/>). The words don't say why.</param>
+    public static IReadOnlyList<Nudge> Plan(OnboardingProfile p, Forecast f, bool quietHunger = false)
     {
         var tz = p.TimeZone;
         return f.Zones.Select(z =>
@@ -62,7 +63,7 @@ public static class NudgePlanner
             var start = new DateTimeOffset(local, tz.GetUtcOffset(local));
             var tips = TipsFor(p, z.Context);
             return new Nudge(start - LeadTime, z, Titles[z.Context],
-                $"Your {z.Label} window starts in 30 minutes. If you're hungry, eat. One idea: {tips[0]}.", tips);
+                $"Your {z.Label} window starts in 30 minutes. If you're hungry, eat.{(quietHunger ? " If it's been a while since you ate, eat then too." : "")} One idea: {tips[0]}.", tips);
         }).ToList();
     }
 }

@@ -27,7 +27,7 @@ I built Salus with [Claude Code](https://claude.com/claude-code), Anthropic's AI
 
 **What the AI did, with me reviewing**
 - Wrote the code across four projects (engine, API, web app, phone and Windows app) and moved everything to .NET 10.
-- Wrote the tests (154 unit and API tests) and a browser walk-through that signs up, takes the quiz, checks in, resets a password and deletes the account on every change.
+- Wrote the tests (189 unit and API tests) and a browser walk-through that signs up, takes the quiz, checks in, resets a password and deletes the account on every change.
 - Set up CI that builds the web, iPhone, Android and Windows apps, posts phone, iPad and desktop screenshots on each pull request, and deploys on merge.
 - Diagnosed production problems, like a deploy that served Azure's placeholder page (two runtime config files) and iPhone notifications failing (Apple needs a newer encryption standard). When Azure disabled the original hosting, rebuilt it on Cloudflare, Render and Supabase, all on free plans.
 
@@ -132,6 +132,10 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 | GET | `/api/me/feedback/pending` | Today's finished zones not yet rated |
 | GET | `/api/me/asks` | Whether answers may be kept, and the follow-up to ask now |
 | PUT | `/api/me/keep-answers` | `keep`: true or false. False erases what was kept |
+| PUT, DELETE | `/api/me/glp` | Turns the optional GLP-1 mode on with a `stage`, or changes it. DELETE turns it off and erases it |
+| PUT | `/api/me/glp/meals` | The `hours` for meal reminders, up to 6 |
+| POST | `/api/me/glp/comfort` | How eating feels: `Fine`, `Nauseous`, `TooFull`, `HardToEat` or `Passed` |
+| POST | `/api/me/glp/same` | Nothing has changed with the medicine |
 | POST | `/api/me/night` | The evening question: `Noticed`, `DidntNotice` or `Passed`, with its `date` |
 | POST | `/api/me/hunger` | `Yes`, `No` or `NotSure`. This, the night question and the next two answer 409 without permission |
 | POST | `/api/me/loops` | The choice after the wave: `Ate`, `Waited` or `Skipped`, with an optional 1–10 `level` |
