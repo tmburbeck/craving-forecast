@@ -174,6 +174,35 @@ try {
   const answer = name => page.getByRole('main').getByRole('button', { name, exact: true });
   const title = name => page.getByRole('main').getByRole('heading', { name, level: 1 }).waitFor();
 
+  /** Every hunger answer and choice the page sends. */
+  const kept = [];
+  page.on('request', r => { if (r.method() === 'POST' && /\/api\/me\/(hunger|loops)/.test(r.url())) kept.push({ to: r.url().split('/api/me/')[1], ...r.postDataJSON() }); });
+
+  await step('the first check-in asks before Salus keeps any answers, and no works too', async () => {
+    await page.getByRole('link', { name: 'Check in' }).first().click();
+    await page.waitForURL('**/checkin');
+    await title('Can Salus remember your answers?');
+    await page.getByRole('main').getByText(hungerNote).waitFor();
+    const looks = await page.locator('.step-end button').evaluateAll(all => all.map(e => { const s = getComputedStyle(e); return [e.offsetWidth, e.offsetHeight, s.backgroundColor, s.color, s.fontSize].join(' '); }));
+    if (looks.length !== 2 || looks[0] !== looks[1]) throw new Error(`yes and no look different: ${looks}`);
+    await settled(page);
+    await page.screenshot({ path: `${out}/checkin-permission-phone.png` });
+    await answer("No, don't keep them").click();
+    await title('Are you physically hungry?');
+    if (!await page.evaluate(() => document.activeElement?.tagName === 'H1')) throw new Error('focus did not follow the new question');
+    await answer('Not sure').click();
+    await page.waitForURL('**/checkin/unsure');
+    await page.goto(`${base}/checkin`);
+    await title('Are you physically hungry?'); // asked once, not every time
+    if (kept.length) throw new Error(`kept without permission: ${JSON.stringify(kept)}`);
+    // Changing that answer in Insights.
+    await page.goto(`${base}/insights`);
+    await answer('Start remembering').click();
+    await answer('Stop remembering').waitFor();
+    await page.goto(`${base}/today`);
+    await settled(page);
+  });
+
   await step('check in: "Yes, hungry" leads to eating and nowhere else', async () => {
     await page.getByRole('link', { name: 'Check in' }).first().click();
     await page.waitForURL('**/checkin');
@@ -190,7 +219,8 @@ try {
     if (ways.join() !== 'today') throw new Error(`"Then eat" also offers: ${ways}`);
     await page.getByRole('link', { name: "I'll go eat" }).click();
     await page.waitForURL('**/today');
-    if (saved.length) throw new Error('the hunger answer was saved');
+    if (saved.length) throw new Error('hunger was saved as a craving');
+    if (JSON.stringify(kept) !== '[{"to":"hunger","answer":"Yes"}]') throw new Error(`kept ${JSON.stringify(kept)}`);
   });
 
   await step('check in: "Not sure", then the flower saves the right level in words, once', async () => {
@@ -235,6 +265,7 @@ try {
   });
 
   await step('ride the wave: Pause stops all of it, every cloud leads to the same place', async () => {
+    kept.length = 0;
     const moving = () => page.evaluate(() => document.getAnimations().filter(a => a.playState === 'running' && a.effect.target.closest('.wave')).length);
     for (const choice of ['Eat it and enjoy it', 'Wait a little', 'Not this time']) {
       await page.goto(`${base}/checkin/pull`);
@@ -262,7 +293,47 @@ try {
     await page.goto(`${base}/checkin/wave`);
     await page.getByRole('main').getByRole('link', { name: 'Leave' }).click();
     await page.waitForURL('**/today');
-    if (saved.length !== 1) throw new Error('the wave saved something nobody was told about');
+    if (saved.length !== 1) throw new Error('the wave saved a craving nobody gave');
+    if (kept.map(k => `${k.to} ${k.choice} ${k.level}`).join() !== 'loops Ate null,loops Waited null,loops Skipped null') throw new Error(`kept ${JSON.stringify(kept)}`);
+  });
+
+  await step('a little later, one small question closes the loop, for eating and for waiting', async () => {
+    for (const [choice, question, reply, thanks] of [
+      ['Eat it and enjoy it', 'Compared with what you expected, how did it feel?', 'Not as good', 'Noticed. Thanks.'],
+      ['Wait a little', "How's the craving now?", 'Stronger', "Noticed. Thanks. If you're hungry, eat."]
+    ]) {
+      await page.goto(`${base}/checkin/wave`);
+      await introGone(page);
+      for (const next of ["When you're ready", "When you're ready"]) await answer(next).click();
+      const made = page.waitForResponse(r => r.url().endsWith('/api/me/loops'));
+      await answer(choice).click();
+      if (!(await made).ok()) throw new Error('the choice was not kept');
+      await page.waitForURL('**/checkin/done');
+      await page.getByText('it will ask one small question').waitFor();
+      // The server's clock can't be moved from here, so stand in for it; KeptAnswerTests covers the server's side.
+      const loopId = '11111111-1111-1111-1111-111111111111', asks = followUp => ({ json: { keepAnswers: true, followUp } });
+      await page.route('**/api/me/asks', r => r.fulfill(asks({ loopId, choice: choice.startsWith('Eat') ? 'Ate' : 'Waited' })));
+      await page.route(`**/api/me/loops/${loopId}/follow-up`, r => r.fulfill(asks(null)));
+      await page.goto(`${base}/today`);
+      await page.getByRole('heading', { name: question }).waitFor();
+      await settled(page);
+      if (choice.startsWith('Eat')) await page.screenshot({ path: `${out}/follow-up-phone.png` });
+      await answer(reply).click();
+      await page.getByText(thanks, { exact: true }).waitFor();
+      if (await page.getByRole('heading', { name: question }).count()) throw new Error('the question stayed after an answer');
+      const sent = kept.at(-1).answer;
+      if (sent !== (choice.startsWith('Eat') ? 'NotAsGood' : 'Stronger')) throw new Error(`sent ${sent}`);
+      await page.unroute('**/api/me/asks');
+      await page.unroute(`**/api/me/loops/${loopId}/follow-up`);
+    }
+  });
+
+  await step('stopping in Insights erases the answers after a second tap', async () => {
+    await page.goto(`${base}/insights`);
+    await answer('Stop remembering').click();
+    await page.getByText('Erase them for good?').waitFor();
+    await answer('Stop and erase').click();
+    await answer('Start remembering').waitFor();
   });
 
   await step('a check-in that cannot be saved says so, and the wave is still there', async () => {

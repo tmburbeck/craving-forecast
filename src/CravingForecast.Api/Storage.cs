@@ -32,6 +32,19 @@ public sealed class UserState
     /// <summary>Send times (UTC, round-trip format) of mid-zone "How are you doing?" prompts already pushed.</summary>
     public HashSet<string> CheckInPromptsSent { get; set; } = [];
 
+    /// <summary>Null until someone has been asked. Nothing below is recorded without a yes, and a no erases it.</summary>
+    public AnswerConsent? Consent { get; set; }
+    public List<HungerAnswer> Hunger { get; set; } = [];
+    public List<CravingLoop> Loops { get; set; } = [];
+
+    public void SetConsent(bool keep, DateTimeOffset at)
+    {
+        Consent = new AnswerConsent(keep, at);
+        if (keep) return;
+        Hunger.Clear();
+        Loops.Clear();
+    }
+
     public DailyContext? ContextFor(DateOnly date) => Contexts.GetValueOrDefault(Key(date));
     public static string Key(DateOnly d) => d.ToString("yyyy-MM-dd");
 }

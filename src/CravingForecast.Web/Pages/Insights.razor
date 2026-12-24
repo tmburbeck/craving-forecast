@@ -80,6 +80,7 @@
                     <p class="tiny muted">Rules below 40% trust are phased out. Your "Was this accurate?" answers move these.</p>
                 </section>
 
+                <KeptAnswers />
                 <NotificationsCard Settings="true" />
 
                 @if (State.Me?.Email is { Length: > 0 } email) { <p class="small muted center">Signed in as @email</p> }

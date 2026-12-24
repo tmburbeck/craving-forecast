@@ -1,8 +1,10 @@
 @page "/checkin/wave"
 @layout AppLayout
+@inject AppState State
 @inject NavigationManager Nav
 
-@* A few slow breaths, then a choice. All of the movement is CSS, so Pause stops every part of it at once. The choice isn't saved. *@
+@* A few slow breaths, then a choice. All of the movement is CSS, so Pause stops every part of it at once.
+   The choice is kept only by someone who has said yes to that. *@
 <PageTitle>Ride the wave · Salus</PageTitle>
 <div class="step wave light-day @(_paused ? "paused" : "")">
     <div class="sea" aria-hidden="true">
@@ -36,7 +38,7 @@
         {
             <h1 class="heading" tabindex="-1" @ref="_heading">What would you like?</h1>
             <p class="lead">Every answer is a complete one. If you're hungry, eat.</p>
-            <Choices Label="What would you like?" Options="Answers" OnPick="@(_ => Nav.NavigateTo("checkin/done"))" />
+            <Choices Label="What would you like?" Options="Answers" OnPick="Choose" />
         }
         @if (_part < 2)
         {
@@ -46,7 +48,8 @@
 </div>
 
 @code {
-    private static readonly string[] Answers = ["Eat it and enjoy it", "Wait a little", "Not this time"];
+    private static readonly LoopChoice[] Picks = [LoopChoice.Ate, LoopChoice.Waited, LoopChoice.Skipped];
+    private static readonly string[] Answers = [.. Picks.Select(c => LoopText.Choices[c])];
 
     // Each wave repeats exactly after its own length, so sliding it by that much loops without a seam (see .swell in garden.css).
     private static readonly Swell Back = new(380, 20, 1.1, 5), Middle = new(460, 18, 2.6, 6), Front = new(550, 14, 4, 9);
@@ -60,6 +63,12 @@
     private ElementReference _heading;
     private int _part;
     private bool _paused, _moved;
+
+    private void Choose(int pick)
+    {
+        State.NoteChoice(Picks[pick]);
+        Nav.NavigateTo("checkin/done");
+    }
 
     private void Next() { _part++; _moved = true; }
 

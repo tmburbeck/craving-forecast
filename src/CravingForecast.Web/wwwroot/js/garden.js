@@ -256,5 +256,14 @@
       .then(() => { svg.remove(); old.remove(); });
   }
 
-  window.salusGarden = { turnPage, blowAway };
+  // ---------- Coming back to an open app ----------
+
+  let layout = null;
+  /** Tells the app when someone returns to it. Each new layout replaces the last, so only one is ever told. */
+  function onReturn(target) { layout = target; }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) layout?.invokeMethodAsync('OnReturn').catch(() => { });
+  });
+
+  window.salusGarden = { turnPage, blowAway, onReturn };
 })();
