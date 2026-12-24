@@ -52,6 +52,9 @@ public sealed record AsksDto(bool? KeepAnswers, FollowUpDto? FollowUp, bool Agai
 /// <summary>The day to look back on, and the parts of it to choose from.</summary>
 public sealed record CheckoutDto(DateOnly Date, IReadOnlyList<DayPart> Parts);
 
+/// <summary>The weekly look back (see <see cref="WeeklyReflection"/>). No sentences: that week holds too little to say.</summary>
+public sealed record ReflectionDto(IReadOnlyList<string> Sentences);
+
 /// <summary>The GLP-1 mode as the screens need it. QuietHunger, Relearning and WorthACall are explained on <see cref="GlpMode"/>.</summary>
 public sealed record GlpDto(GlpStage Stage, IReadOnlyList<int> MealHours, bool AskComfort, bool AskChange, bool QuietHunger, bool Relearning, bool WorthACall);
 

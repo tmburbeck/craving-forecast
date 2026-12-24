@@ -473,6 +473,22 @@ try {
     await answer('Start remembering').waitFor();
   });
 
+  await step('Insights sums up last week in a few words, and says nothing when there is nothing to say', async () => {
+    const weekly = page.getByRole('heading', { name: 'Last week, in a few words' });
+    const asked = page.waitForResponse('**/api/me/reflection');
+    await page.goto(`${base}/insights`);
+    if ((await (await asked).json()).sentences.length) throw new Error('a new account already has a last week');
+    await settled(page);
+    if (await weekly.count()) throw new Error('an empty week is on the screen');
+    await page.route('**/api/me/reflection', r => r.fulfill({ json: { sentences: ['Last week, cravings showed up mostly in the afternoon.', "They often came when it had been a while since you ate. That can be hunger. If you're hungry, eat."] } }));
+    await page.reload();
+    await page.getByText('That can be hunger.').evaluate(x => x.scrollIntoView({ block: 'center' }));
+    await weekly.waitFor();
+    await settled(page);
+    await page.screenshot({ path: `${out}/weekly-phone.png` });
+    await page.unroute('**/api/me/reflection');
+  });
+
   await step('a check-in that cannot be saved says so, and the wave is still there', async () => {
     const before = errors.length;
     await page.goto(`${base}/checkin/pull`);

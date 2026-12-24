@@ -149,6 +149,13 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
         Changed?.Invoke();
     }
 
+    /// <summary>The weekly look back, asked for only by the screen that shows it.</summary>
+    public Task<ReflectionDto?> GetReflectionAsync() =>
+#if DEBUG
+        _example ? Task.FromResult<ReflectionDto?>(new([WeeklyText.Mostly([DayPart.Afternoon]), WeeklyText.Around(Cue.LongGap)])) :
+#endif
+        api.GetReflectionAsync();
+
     private readonly SemaphoreSlim _reminding = new(1, 1);
 
     /// <summary>Schedules meal reminders and the evening checkout's note. One run at a time, each with the latest answers.</summary>
@@ -198,9 +205,12 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
     }
 
 #if DEBUG
+    private bool _example;
+
     /// <summary>An example day, so the simulator can show Today without an account.</summary>
     public void ShowExample(AsksDto? asks = null, bool checkoutBody = false)
     {
+        _example = true;
         Forecast = DayLandscape.Example with
         {
             Date = DateOnly.FromDateTime(DateTime.Now),

@@ -84,7 +84,7 @@ public static class Checkout
     }
 
     // The same times of day as Noticing, on a clock that runs past 24.
-    private static DayPart PartOf(int hour) => hour switch
+    internal static DayPart PartOf(int hour) => hour switch
     {
         < 5 or >= 24 => DayPart.Night,
         < 12 => DayPart.Morning,

@@ -1,0 +1,40 @@
+@implements IDisposable
+@inject AppState State
+@inject Api Api
+
+@* The weekly look back. It's an extra, so it stays off the page until it has something to say, and when it can't be fetched. *@
+@if (_said.Count > 0)
+{
+    <section class="card soft stack" style="--gap:8px" aria-labelledby="weekly-title">
+        <h2 class="title" id="weekly-title">@WeeklyText.Title</h2>
+        @foreach (var x in _said) { <p class="body">@x</p> }
+    </section>
+}
+
+@code {
+    private IReadOnlyList<string> _said = [];
+    private bool? _kept;
+
+    protected override Task OnInitializedAsync()
+    {
+        State.Changed += OnChanged;
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _kept = State.Asks?.KeepAnswers;
+        try { _said = (await Api.GetReflectionAsync()).Sentences; }
+        catch (Exception) { _said = []; }
+    }
+
+    // Erased answers can't stay in the words, so it asks again when that permission changes.
+    private void OnChanged() => InvokeAsync(async () =>
+    {
+        if (State.Asks?.KeepAnswers == _kept) return;
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose() => State.Changed -= OnChanged;
+}

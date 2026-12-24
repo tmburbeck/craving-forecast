@@ -22,7 +22,7 @@ public sealed class InsightsView : ContentView
         _store = store;
         _auth = auth;
         _nudges = nudges;
-        var page = UI.Stack(20, _noticing, new KeptAnswersView(store), new GlpSettingView(store), UI.Stack(0,
+        var page = UI.Stack(20, _noticing, new WeeklyView(store), new KeptAnswersView(store), new GlpSettingView(store), UI.Stack(0,
             UI.WebLink("Help & FAQ", "help", color: Theme.Link),
             UI.WebLink("Find support", "support", color: Theme.Link),
             Quiet("Sign out", SignOut, 16),

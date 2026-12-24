@@ -441,6 +441,10 @@ me.MapPost("/checkout", async (CheckoutRequest r, ClaimsPrincipal user, IUserSto
     return problem ?? (dto is null ? Results.NotFound() : Results.Ok(dto));
 });
 
+// ---------- The weekly look back, worked out on request and never stored ----------
+me.MapGet("/reflection", async (ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
+    await store.GetAsync(UserId(user)) is { } u ? Results.Ok(svc.Reflection(u)) : Results.NotFound());
+
 // ---------- Nudges for the device to schedule as local notifications ----------
 me.MapGet("/nudges", async (int? days, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
     await store.GetAsync(UserId(user)) is { } u

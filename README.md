@@ -140,6 +140,7 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 | POST | `/api/me/loops` | The choice after the wave: `Ate`, `Waited` or `Skipped`, with an optional 1–10 `level` |
 | POST | `/api/me/loops/{id}/follow-up` | How it felt, or how the craving is now |
 | POST | `/api/me/checkout` | The evening checkout: the `parts` of the day when cravings showed up, or `passed`, with its `date` |
+| GET | `/api/me/reflection` | The weekly look back: up to three sentences about the last full week, or none when it holds too few answers |
 | GET | `/api/me/nudges?days=2` | Upcoming nudges for the phone to schedule |
 | GET | `/api/push/public-key` | VAPID public key for Web Push |
 | POST | `/api/me/push/subscriptions` | Save this browser's push subscription |

@@ -51,6 +51,9 @@ public sealed class ForecastService(TimeProvider clock)
         return new(true, followUp, Glp: glp, Checkout: checkout, Evenings: evenings);
     }
 
+    public ReflectionDto Reflection(UserState u) =>
+        new(WeeklyReflection.For(u.CheckIns, u.Contexts.Values, u.Profile.TimeZone, Today(u.Profile)));
+
     public ForecastDto Dto(UserState u, DateOnly date)
     {
         var f = ForecastFor(u, date);

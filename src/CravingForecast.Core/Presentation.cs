@@ -311,6 +311,47 @@ public static class CueText
     public static string Of(Mood mood) => mood.ToString();
 }
 
+/// <summary>The weekly look back's sentences. They say what was there, never how well someone did.</summary>
+public static class WeeklyText
+{
+    public const string Title = "Last week, in a few words";
+    public const string Quiet = "Your answers showed little pull last week. Some weeks are like that.";
+    public const string AnyTime = "Cravings came at different times of day last week, with no clear pattern.";
+    public const string PoorSleep = "The pull was often stronger on days after a short night.";
+
+    public static string Mostly(IReadOnlyList<DayPart> parts) => $"Last week, cravings showed up mostly {string.Join(" and ", parts.Select(During))}.";
+
+    private static string During(DayPart part) => part switch
+    {
+        DayPart.Morning => "in the morning",
+        DayPart.Afternoon => "in the afternoon",
+        DayPart.Evening => "in the evening",
+        DayPart.LateEvening => "in the late evening",
+        _ => "late at night"
+    };
+
+    public static bool MayBeHunger(Cue cue) => cue is Cue.Growling or Cue.LongGap or Cue.LowEnergy;
+
+    public static string Around(Cue cue) => cue switch
+    {
+        Cue.Growling => "Your stomach was often growling when they came. That can be hunger. If you're hungry, eat.",
+        Cue.LongGap => "They often came when it had been a while since you ate. That can be hunger. If you're hungry, eat.",
+        Cue.LowEnergy => "Your energy was often low when they came. That can be hunger. If you're hungry, eat.",
+        Cue.SeeingFood => "Seeing or smelling food was often part of it.",
+        Cue.Tv => "TV or scrolling was often part of it.",
+        Cue.Social => "Other people were often around when they came.",
+        Cue.ClockTime => "They often came at a usual time.",
+        Cue.PoorSleep => "They often came when you had slept poorly.",
+        _ => "They often came when you were up late."
+    };
+
+    public static string Around(Mood mood) => mood switch
+    {
+        Mood.Irritable or Mood.Restless => $"You often felt {mood.ToString().ToLowerInvariant()} when they came. That can be hunger. If you're hungry, eat.",
+        _ => $"You often felt {mood.ToString().ToLowerInvariant()} when they came."
+    };
+}
+
 /// <summary>The hunger and fullness scale. Words only, in order, with no answer better than another.</summary>
 public static class FullnessText
 {
