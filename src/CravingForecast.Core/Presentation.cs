@@ -59,11 +59,30 @@ public static class TimeText
         return $"{(h % 12 == 0 ? 12 : h % 12)}{(h < 12 ? "a" : "p")}";
     }
 
+    /// <summary>"3 in the afternoon", "noon": for sentences.</summary>
+    public static string Around(int hour)
+    {
+        var h = ((hour % 24) + 24) % 24;
+        if (h == 0) return "midnight";
+        if (h == 12) return "noon";
+        return $"{h % 12}\u00A0{(h < 12 ? "in the morning" : h < 18 ? "in the afternoon" : h < 21 ? "in the evening" : "at night")}";
+    }
+
+    /// <summary>"3 to 5 PM", "11 AM to 1 PM".</summary>
+    public static string Span(int from, int to)
+    {
+        string start = Hour(from), end = Hour(to);
+        return $"{(start[^2..] == end[^2..] ? start[..^3] : start)} to {end}";
+    }
+
     public static string Clock(DateTimeOffset time) => time.ToLocalTime().ToString("h:mm\u00A0tt");
 }
 
 /// <summary>The weather-style headline at the top of Today.</summary>
 public sealed record Outlook(RiskLevel Now, bool InZone, string Status, string Headline, string Detail);
+
+/// <summary>The one card on Today about what's coming. <c>Ideas</c> is empty when no heads-up is planned for that window.</summary>
+public sealed record WindowCard(string Title, string When, IReadOnlyList<string> Ideas, string? Later);
 
 public static class OutlookBuilder
 {
@@ -76,23 +95,71 @@ public static class OutlookBuilder
         var isToday = f.Date == DateOnly.FromDateTime(localNow);
         var hour = localNow.Hour;
         var risk = isToday ? f.Hours.FirstOrDefault(h => h.Hour == hour)?.Risk ?? 0 : 0;
-        var current = isToday ? f.Zones.FirstOrDefault(z => Covers(z, hour)) : null;
 
-        if (current is not null)
+        if (Current(f, localNow) is { } current)
             return new Outlook(RiskLevel.Danger, true, "Right now · Craving window",
-                $"Craving window until {TimeText.Hour(current.EndHour + 1)}",
-                $"{TriggerLabels.Of(current.Context)} tends to hit now. If you're hungry, eat.");
+                $"Your {PartOfDay(current)} window",
+                $"{TriggerLabels.Of(current.Context)} tends to hit now, until about {TimeText.Hour(current.EndHour + 1)}. If you're hungry, eat.");
 
         var level = Risk.Level(risk) == RiskLevel.Calm ? RiskLevel.Calm : RiskLevel.Watch;
         var status = level == RiskLevel.Calm ? "Right now · Calm" : "Right now · Watch";
-        var next = (isToday ? f.Zones.Where(z => z.StartHour > hour) : f.Zones).MinBy(z => z.StartHour);
-        if (next is null)
-            return new Outlook(level, false, status, "Clear for the rest of today",
+        if (Next(f, localNow) is not { } next)
+            return new Outlook(level, false, status, "Quiet for the rest of today",
                 "No craving windows left. Check in any time.");
 
         var nudge = f.NextNudge is { } n ? $" A nudge is set for {TimeText.Clock(n.SendAt)}." : "";
-        return new Outlook(level, false, status, $"Clear until {TimeText.Hour(next.StartHour)}",
-            $"{TriggerLabels.Of(next.Context)} usually hits around then.{nudge}");
+        return new Outlook(level, false, status,
+            $"{(level == RiskLevel.Calm ? "Quiet" : "Mostly quiet")} until about {TimeText.Hour(next.StartHour)}",
+            $"Then your {PartOfDay(next)} window. {TriggerLabels.Of(next.Context)} usually hits around then.{nudge}");
+    }
+
+    /// <summary>What Today says about another hour of the day, for someone looking ahead or back along the hills.</summary>
+    public static (string Headline, string Detail) At(ForecastDto f, int hour)
+    {
+        var h = ((hour % 24) + 24) % 24;
+        var around = TimeText.Around(h);
+        if (f.Zones.FirstOrDefault(z => Covers(z, h)) is { } zone)
+            return ($"Your {PartOfDay(zone)} window", $"{TriggerLabels.Of(zone.Context)} often shows up around {around}. If you're hungry, eat.");
+        return Risk.Level(f.Hours.FirstOrDefault(x => x.Hour == h)?.Risk ?? 0) == RiskLevel.Calm
+            ? ("An easy stretch", $"Usually quiet around {around}.")
+            : ("A little pull", $"You might notice something around {around}.");
+    }
+
+    public static WindowCard CardFor(ForecastDto f, DateTime localNow)
+    {
+        var later = Ahead(f, localNow).ToList();
+        if (Current(f, localNow) is { } current)
+            return new WindowCard($"You're in your {PartOfDay(current)} window", $"It usually eases around {TimeText.Hour(current.EndHour + 1)}.", [], Later(later));
+        if (later.Count == 0)
+            return new WindowCard(WithoutNudge(f, localNow), "Check in any time.", [], null);
+
+        var next = later[0];
+        var ideas = f.NextNudge is { } n && n.Zone.StartHour == next.StartHour ? n.Tips : [];
+        return new WindowCard($"Your {PartOfDay(next)} window is next", $"Around {TimeText.Span(next.StartHour, next.EndHour + 1)}. {TriggerLabels.Of(next.Context)}.", ideas, Later(later.Skip(1)));
+    }
+
+    /// <summary>"afternoon", "evening"...: windows are named by the time of day, never by the person.</summary>
+    public static string PartOfDay(ZoneDto z) => (z.StartHour % 24) switch
+    {
+        < 5 => "late-night",
+        < 12 => "morning",
+        < 17 => "afternoon",
+        < 21 => "evening",
+        _ => "late-evening"
+    };
+
+    private static ZoneDto? Current(ForecastDto f, DateTime localNow) =>
+        f.Date == DateOnly.FromDateTime(localNow) ? f.Zones.FirstOrDefault(z => Covers(z, localNow.Hour)) : null;
+
+    private static IEnumerable<ZoneDto> Ahead(ForecastDto f, DateTime localNow) =>
+        f.Zones.Where(z => f.Date != DateOnly.FromDateTime(localNow) || z.StartHour > localNow.Hour).OrderBy(z => z.StartHour);
+
+    private static ZoneDto? Next(ForecastDto f, DateTime localNow) => Ahead(f, localNow).FirstOrDefault();
+
+    private static string? Later(IEnumerable<ZoneDto> zones)
+    {
+        var texts = zones.Select(z => $"{PartOfDay(z)}, {TimeText.Span(z.StartHour, z.EndHour + 1)}").ToList();
+        return texts.Count == 0 ? null : $"Later today: {string.Join("; ", texts)}.";
     }
 
     /// <summary>
@@ -102,6 +169,61 @@ public static class OutlookBuilder
         f.Zones.Where(z => z.StartHour > localNow.Hour).MinBy(z => z.StartHour) is { } next ? $"Next craving window at {TimeText.Hour(next.StartHour)}"
         : f.Zones.Any(z => Covers(z, localNow.Hour)) ? "No more craving windows after this one"
         : "No more craving windows today";
+}
+
+/// <summary>
+/// The forecast as a smooth line through the day, for drawing. Its hills are softened, so ask <see cref="OutlookBuilder"/>,
+/// not this, whether an hour is inside a craving window.
+/// </summary>
+public sealed class DayCurve
+{
+    /// <summary>The picture starts here. Earlier hours belong to the night before.</summary>
+    public const int FirstHour = 6;
+
+    private readonly double[] _y;
+    private readonly double[] _slope;
+
+    public DayCurve(ForecastDto f)
+    {
+        var byHour = f.Hours.ToDictionary(h => h.Hour, h => h.Risk);
+        // 6 AM to midnight, and later when cravings run past midnight.
+        var count = 18;
+        for (var i = 18; i < 24; i++)
+            if (byHour.GetValueOrDefault((FirstHour + i) % 24) >= Risk.WatchThreshold) count = i + 1;
+
+        var raw = Enumerable.Range(0, count).Select(i => Math.Clamp(byHour.GetValueOrDefault((FirstHour + i) % 24), 0, 1)).ToArray();
+        _y = Soften(Soften(raw));
+
+        // Flat at every top and dip and gently sloped between, so the line never overshoots the hours it passes through.
+        _slope = new double[count];
+        for (var i = 1; i < count - 1; i++)
+        {
+            double before = _y[i] - _y[i - 1], after = _y[i + 1] - _y[i];
+            _slope[i] = before * after <= 0 ? 0 : Math.Sign(before) * Math.Min(Math.Abs(before + after) / 2, 3 * Math.Min(Math.Abs(before), Math.Abs(after)));
+        }
+    }
+
+    /// <summary>Spreads each hour a little into its neighbors.</summary>
+    private static double[] Soften(double[] y) =>
+        y.Select((v, i) => (y[Math.Max(i - 1, 0)] + 2 * v + y[Math.Min(i + 1, y.Length - 1)]) / 4).ToArray();
+
+    /// <summary>On a 24+ scale, so 1 AM tonight is 25.</summary>
+    public int LastHour => FirstHour + _y.Length;
+
+    /// <summary>Where a clock time sits in the picture. Times before 6 AM sit at its start.</summary>
+    public double Place(double hour) => Math.Clamp(hour, FirstHour, LastHour);
+
+    /// <summary>How far along the picture an hour is, 0 to 1.</summary>
+    public double Along(double hour) => (Place(hour) - FirstHour) / _y.Length;
+
+    /// <summary>The height of the line, 0 to 1. Each hour's value sits at its half-hour.</summary>
+    public double Height(double hour)
+    {
+        var x = Math.Clamp(hour - FirstHour - 0.5, 0, _y.Length - 1);
+        var i = Math.Min((int)x, _y.Length - 2);
+        double t = x - i, t2 = t * t, t3 = t2 * t;
+        return (2 * t3 - 3 * t2 + 1) * _y[i] + (t3 - 2 * t2 + t) * _slope[i] + (3 * t2 - 2 * t3) * _y[i + 1] + (t3 - t2) * _slope[i + 1];
+    }
 }
 
 public static class CheckInScale

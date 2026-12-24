@@ -1,0 +1,112 @@
+/* The living parts of Salus: the landscape on Today, vines that grow around cards, and the leafy page turn.
+   Movement settles within a few seconds, never blocks a tap, and is skipped entirely for reduced motion. */
+
+/* ---------- Today: sky, land and soil ---------- */
+.today { min-height: 100vh; display: flex; flex-direction: column; background: var(--soil); transition: background-color .7s; }
+.sky { position: relative; background: var(--sky); color: var(--sky-ink); transition: background-color .7s, color .7s; }
+/* Tall enough for a two-line headline and what follows it, so the hills hold still while someone drags along them. */
+.sky-text { position: relative; z-index: 2; box-sizing: border-box; min-height: 234px; max-width: 1184px; margin: 0 auto; padding: 16px 24px 0; }
+.sky-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; font-size: 15px; font-weight: 600; }
+.sky-top .sleep { display: inline-flex; align-items: center; gap: 8px; }
+.sky-top .sleep::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--leaf-2); }
+.sky-text .hero { margin-top: 10px; }
+.sky-text .detail { margin-top: 10px; max-width: 520px; }
+.back-now { min-height: 44px; padding: 0 18px; border: 0; border-radius: 22px; background: var(--card); color: var(--link); font-weight: 600; cursor: pointer; }
+
+.land { position: relative; height: 300px; margin-top: -72px; overflow-x: clip; }
+.land > svg { position: absolute; }
+.land .layer { left: 0; top: 0; width: 100%; height: 100%; }
+.land path { vector-effect: non-scaling-stroke; }
+.land .fill, .land stop { transition: fill .7s, stop-color .7s; }
+.land .line { fill: none; stroke: var(--contour); stroke-width: 1; }
+.land .far .line { stroke: var(--sky-ink); }
+
+.sun { position: absolute; left: var(--x); top: var(--y); width: 34px; height: 34px; margin: -33px 0 0 -17px; border-radius: 50%; background: var(--sun);
+  box-shadow: 0 0 0 13px color-mix(in srgb, var(--sun) 28%, transparent); transition: background-color .7s, box-shadow .7s; }
+.sun::before { content: ""; position: absolute; inset: -190px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--sun) 46%, transparent), color-mix(in srgb, var(--sun) 15%, transparent) 35%, transparent 70%); }
+
+.trees { width: 60px; height: 40px; margin: -38px 0 0 -30px; fill: var(--shade); opacity: .42; }
+.plant { width: 1px; height: 1px; overflow: visible; }
+.plant .size { transform: scale(.66); }
+.plant .grow { transition: transform .8s cubic-bezier(.2, .9, .3, 1.2); }
+.plant .sprout { animation: unfurl 1s cubic-bezier(.2, .9, .3, 1.15) both, sway 4s 1s ease-in-out; }
+.plant .stem { fill: none; stroke: var(--green); stroke-width: 3; stroke-linecap: round; transition: stroke .7s; }
+.plant .leaves { fill: var(--green); transition: fill .7s; }
+.plant .lit { fill: var(--sunlit); opacity: .26; }
+.plant .head { fill: var(--bloom); stroke: var(--ink); stroke-opacity: .28; stroke-width: .8; }
+.plant .heart { fill: var(--bloom-heart); }
+.plant .head, .plant .heart { transform-box: fill-box; transform-origin: center; transition: transform .6s cubic-bezier(.2, .9, .3, 1.3); }
+.plant .closed { transform: scale(0); }
+.root { width: 1px; height: 1px; overflow: visible; fill: none; stroke: var(--root); stroke-width: 2; stroke-linecap: round; opacity: .45; }
+
+/* Dragging works anywhere on the hills. The real slider sits on top for the keyboard and screen readers. */
+day-drag { position: absolute; inset: 60px 0 62px; z-index: 3; cursor: grab; touch-action: pan-y; }
+day-drag:active { cursor: grabbing; }
+day-drag input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; pointer-events: none; }
+day-drag:has(:focus-visible)::after { content: ""; position: absolute; inset: 4px 10px; border: 3px solid var(--focus); border-radius: 28px; pointer-events: none; }
+.light-night day-drag:has(:focus-visible)::after { border-color: var(--on-dark); }
+
+.hours { position: absolute; z-index: 2; inset: auto 24px 12px; height: 20px; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--on-dark); pointer-events: none; }
+.hours span { position: absolute; left: var(--x); transform: translateX(-50%); }
+.hours span:first-child { transform: none; } .hours span:last-child { left: auto; right: 0; transform: none; }
+
+.soil { flex: 1; padding: 8px 16px calc(var(--nav-height) + 52px); color: var(--on-dark); background: var(--pebbles) 0 0 / 390px 260px, linear-gradient(rgba(16, 9, 4, 0), rgba(16, 9, 4, .42)); }
+.soil > * { max-width: 1120px; margin-left: auto; margin-right: auto; }
+.soil .card { color: var(--ink); }
+.soil .aside { margin-top: 20px; padding: 0 8px; font-size: 15px; }
+.soil .aside a { display: inline-block; padding: 10px 0; color: #fff; font-weight: 600; }
+
+@media (min-width: 768px) {
+  .sky-text { min-height: 326px; padding: 124px 32px 0; }
+  .sky-top { justify-content: flex-start; gap: 24px; font-size: 17px; }
+  .sky-text .detail { margin-top: 14px; font-size: 20px; }
+  .land { height: 350px; margin-top: -56px; }
+  .plant .size { transform: none; }
+  .hours { inset: auto 32px 16px; font-size: 15px; }
+  .soil { padding: 16px 32px 48px; }
+}
+@media (max-width: 767px) {
+  .plant.roomy, .root.roomy, .trees.roomy { display: none; }
+  .trees { width: 45px; height: 30px; margin: -29px 0 0 -22px; }
+}
+
+/* ---------- Cards that grow in: a vine runs around the edge, then disappears as the card settles ---------- */
+.grow-in { position: relative; }
+.grow-in > .card { animation: appear .75s .5s ease both; }
+.sprig { background-image: var(--sprig); background-repeat: no-repeat; background-size: 74px auto; background-position: right 10px bottom -40px; }
+leaf-border { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+leaf-border svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; animation: wither 2.3s ease both; }
+leaf-border .stem { fill: none; stroke: var(--stem); stroke-width: 3.5; stroke-linecap: round; stroke-dasharray: 1; animation: draw 1s cubic-bezier(.4, .1, .3, 1) both; }
+leaf-border .leaf { animation: unfurl .5s cubic-bezier(.2, .9, .3, 1.35) both; }
+.leaf-1 { fill: var(--leaf-1); } .leaf-2 { fill: var(--leaf-2); } .leaf-3 { fill: var(--leaf-3); } .leaf-4 { fill: var(--leaf-4); } .leaf-5 { fill: var(--stem); } .petal { fill: var(--petal); }
+
+/* The full entrance plays the first time each day. After that everything arrives sooner. */
+.grown .grow-in > .card { animation-duration: .4s; animation-delay: .1s; }
+.grown leaf-border svg { animation-duration: 1.1s; }
+.grown leaf-border .stem { animation-duration: .5s; }
+.grown leaf-border .leaf { animation-duration: .3s; animation-delay: calc(var(--wait) * .45) !important; }
+.grown .plant .sprout { animation-duration: .6s, 4s; animation-delay: 0s, .6s; }
+
+/* Nothing grows behind the opening intro, where nobody would see it. */
+:root:has(#intro:not(.leaving)) :is(.grow-in > .card, leaf-border *, .sprout) { animation-play-state: paused; }
+
+@keyframes unfurl { from { transform: scale(0) rotate(-40deg); } to { transform: none; } }
+@keyframes sway { 0%, 100% { transform: none; } 30% { transform: rotate(2.5deg); } 70% { transform: rotate(-2deg); } }
+@keyframes wither { 0%, 62% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes appear { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- Page turn: a leafy vine pulls the next screen in over the old one ---------- */
+.turn-stage { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.turn-stage > main { position: absolute; inset: 0; bottom: auto; }
+.turn-stage *, .turn-stage *::before { animation: none !important; }
+.turn-edge { position: fixed; left: 0; top: 0; z-index: 4; width: 1px; height: 100vh; overflow: visible; pointer-events: none; }
+.turn-edge .stem { fill: none; stroke: var(--stem); stroke-width: 8; stroke-linecap: round; }
+.turn-edge .shadow { fill: var(--shade); opacity: .16; }
+.turn-edge .rib { fill: none; stroke: var(--rib); stroke-linecap: round; }
+
+/* Paper grain over everything, so flat color never looks flat. */
+body::after { content: ""; position: fixed; inset: 0; z-index: 8; pointer-events: none; opacity: .5; background: var(--grain); }
+
+@media (prefers-reduced-motion: reduce) {
+  .grow-in > .card, .plant .sprout, leaf-border svg, leaf-border * { animation: none; }
+}

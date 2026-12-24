@@ -45,6 +45,12 @@ async function step(name, fn) {
 /** The intro fades out on top of the app; wait for it before a screenshot. */
 const introGone = p => p.locator('#intro').waitFor({ state: 'detached', timeout: 15000 });
 
+/** Cards, vines and plants grow in for a couple of seconds; wait until everything holds still. */
+const settled = async p => {
+  await introGone(p);
+  await p.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running'), null, { timeout: 15000 });
+};
+
 function watch(page) {
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => {
@@ -141,10 +147,31 @@ try {
     await page.getByText('Thanks. Forecast updated.').waitFor();
   });
 
+  await step('drag along the day, use the keyboard, and come back to now', async () => {
+    const headline = page.getByRole('heading', { level: 1 }), slider = page.getByRole('slider', { name: 'Look through your day' });
+    await settled(page);
+    const now = await headline.innerText();
+    await page.evaluate(() => scrollTo(0, 0));
+    const hills = await page.locator('day-drag').boundingBox();
+    const y = hills.y + hills.height / 2;
+    // The end of the day is asleep for this account, so it's always an easy stretch.
+    await page.mouse.move(hills.x + hills.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(hills.x + hills.width - 2, y, { steps: 8 });
+    await page.mouse.up();
+    await page.getByRole('heading', { name: 'An easy stretch' }).waitFor();
+    await slider.focus();
+    await page.keyboard.press('Home');
+    if (!(await slider.getAttribute('aria-valuetext')).startsWith('6\u00A0in the morning')) throw new Error('the slider does not say the time in words');
+    if (/\d%/.test(await page.locator('main').innerText())) throw new Error('Today shows a percentage');
+    await page.getByRole('button', { name: 'Back to now' }).click();
+    if (await headline.innerText() !== now) throw new Error('"Back to now" did not go back to now');
+  });
+
   await step('check in', async () => {
     await page.getByRole('link', { name: 'Check in' }).first().click();
     await page.waitForURL('**/checkin');
-    await page.getByText(hungerNote).waitFor();
+    await page.getByRole('main').getByText(hungerNote).waitFor();
     await page.getByRole('link', { name: 'Find support' }).waitFor();
     await page.getByRole('button', { name: 'Level 7' }).click();
     await page.getByRole('button', { name: 'Stressed after work' }).click();
@@ -203,13 +230,35 @@ try {
       watch(p);
       for (const route of ['today', 'insights']) {
         await p.goto(`${base}/${route}`);
-        await introGone(p);
         await p.getByRole('heading', { level: 1 }).waitFor();
+        await settled(p);
+        if (await p.locator('leaf-border svg').count()) throw new Error('a vine stayed on the screen');
         const words = await p.locator('main').innerText();
         if (/danger|at risk/i.test(words)) throw new Error(`${route} still says "danger" or "at risk"`);
         if (route === 'insights') await p.getByRole('link', { name: 'Find support' }).waitFor();
         await p.screenshot({ path: `${out}/${route}-${size}.png` });
       }
+      await c.close();
+    }
+  });
+
+  await step('the page turn cleans up after itself, and reduced motion skips all of it', async () => {
+    const state = await ctx.storageState();
+    for (const reducedMotion of ['no-preference', 'reduce']) {
+      const c = await browser.newContext({ viewport: sizes.phone, storageState: state, reducedMotion, ...context });
+      const p = await c.newPage();
+      watch(p);
+      await p.goto(`${base}/today`);
+      await p.getByRole('heading', { level: 1 }).waitFor();
+      if (reducedMotion === 'reduce' && await p.evaluate(() => document.querySelectorAll('leaf-border svg').length)) throw new Error('a vine grew with reduced motion on');
+      await settled(p);
+      await p.getByRole('link', { name: 'Insights' }).click();
+      await p.waitForURL('**/insights');
+      const turning = await p.locator('.turn-edge').count();
+      if (reducedMotion === 'reduce' ? turning : !turning) throw new Error(`page turn with ${reducedMotion}: ${turning}`);
+      await p.getByRole('heading', { name: 'How it learns you' }).waitFor();
+      await settled(p);
+      if (await p.locator('.turn-edge, .turn-stage > *').count()) throw new Error('the page turn left something behind');
       await c.close();
     }
   });

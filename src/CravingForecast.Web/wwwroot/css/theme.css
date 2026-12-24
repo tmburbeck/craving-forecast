@@ -1,0 +1,33 @@
+/* The Salus theme: every color, font and texture, and nothing about layout. Screens and artwork only use these names,
+   so another theme would be another copy of this file. The phone app has its own older palette in Pages/UI.cs. */
+
+@font-face { font-family: "Newsreader"; font-weight: 500; font-display: swap; src: url("../fonts/Newsreader-Medium.woff2") format("woff2"); }
+@font-face { font-family: "Instrument Sans"; font-weight: 400 700; font-display: swap; src: url("../fonts/InstrumentSans.woff2") format("woff2"); }
+
+:root {
+  color-scheme: light;
+  --font-heading: "Newsreader", Georgia, serif;
+  --font-body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Paper */
+  --page: #EFE9DB; --card: #FBF8F0; --sage: #C9C99B; --chip: #DCD8BF; --soft: #E2E0C8; --border: #D6CFB9; --outline: #858167;
+  /* Words */
+  --ink: #26291F; --body: #4B4C38; --muted: #5C5B45; --link: #3F4F2E; --on-dark: #EFE9DB; --on-dark-muted: #D3D3BC;
+  /* Things to press */
+  --leaf: #4A5D34; --leaf-hover: #3F4F2E; --on-leaf: #FFFFFF; --night-leaf: #2F3B29; --night-leaf-raised: #3E4C36; --disabled: #A19F86;
+  --focus: #7A3F55;
+  /* Calm, some pull, craving window */
+  --calm: #A9B47A; --watch: #C8A05A; --danger: #7E4356; --watch-text: #6F5216; --danger-text: #7E4356;
+
+  /* Vines, leaves and flowers */
+  --stem: #3F4F2E; --leaf-1: #56693A; --leaf-2: #8C9A58; --leaf-3: #6E8048; --leaf-4: #B7B56F; --petal: #B8923F;
+  --bloom: #8A4B5C; --bloom-heart: #E2BE6A; --sunlit: #F4EBC8; --shade: #1E2413;
+  --root: #B89A78; --soil-line: #D8C3A0; --soil-shade: #1D130C;
+  --grain: url("../art/grain.svg"); --pebbles: url("../art/soil.svg"); --sprig: url("../art/sprig.svg");
+}
+
+/* The light changes with the hour being looked at. */
+.light-dawn { --sky: #EBDCC6; --sky-ink: #26291F; --far-hill: #CFC3A8; --hill-low: #8F9E6C; --hill-high: #B8923F; --soil: #5A4231; --sun: #D08F3C; --plant-1: #66783F; --plant-2: #9BA65C; --contour: #F4EBC8; }
+.light-day { --sky: #DDE2D6; --sky-ink: #26291F; --far-hill: #B9C2A8; --hill-low: #7F9160; --hill-high: #C8A05A; --soil: #4F3828; --sun: #DDA63A; --plant-1: #4E612F; --plant-2: #A3AC62; --contour: #F4EBC8; }
+.light-dusk { --sky: #DDBB90; --sky-ink: #26291F; --far-hill: #B8977A; --hill-low: #5F7048; --hill-high: #7A4653; --soil: #423025; --sun: #B0602C; --plant-1: #3E5028; --plant-2: #86934F; --contour: #F4EBC8; }
+.light-night { --sky: #1F2729; --sky-ink: #EFE9DB; --far-hill: #2C3A3A; --hill-low: #34452F; --hill-high: #75697E; --soil: #2A231E; --sun: #EFE3BF; --plant-1: #4E6140; --plant-2: #6B7C4C; --contour: #A8A7B0; --bloom: #CDBFCB; }

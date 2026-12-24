@@ -1,30 +1,26 @@
 @inherits LayoutComponentBase
 @implements IDisposable
 @inject AppState State
-@inject Api Api
 @inject NavigationManager Nav
-@inject PushService Push
+@inject IJSRuntime JS
 
-@* The signed-in shell: sidebar on desktops, bottom bar with the check-in button on phones and tablets. *@
+@* The signed-in shell: a floating bar with the check-in button, at the bottom on phones and across the top on larger screens. *@
 @if (_ready)
 {
     <div class="shell">
-        <nav class="sidebar" aria-label="Main">
-            <span class="brand"><Brand /></span>
-            <NavLink class="side-link" href="today"><Icon Name="chart" /> Today</NavLink>
-            <NavLink class="side-link" href="insights"><Icon Name="clock" /> Insights</NavLink>
-            <NavLink class="side-link" href="help"><Icon Name="help" /> Help & FAQ</NavLink>
-            <a class="btn btn-primary" href="checkin" style="margin-top:12px"><Icon Name="plus" Stroke="2.4" /> Check in</a>
-            <div class="push stack" style="--gap:4px">
-                <span class="tiny muted" style="padding:0 12px">@State.Me?.Email</span>
-                <button class="btn btn-plain muted" style="justify-content:flex-start" @onclick="SignOut"><Icon Name="signout" Size="18" /> Sign out</button>
-            </div>
+        <nav class="bar top-bar" aria-label="Main">
+            <Brand />
+            <NavLink class="tab" href="today">Today</NavLink>
+            <NavLink class="tab" href="insights">Insights</NavLink>
+            <NavLink class="tab" href="help">Help</NavLink>
+            <a class="tab go" href="checkin">Check in</a>
         </nav>
         <main>@Body</main>
-        <nav class="bottom-nav" aria-label="Main" hidden="@OnCheckIn">
-            <NavLink class="tab" href="today"><Icon Name="chart" /> Today</NavLink>
-            <a class="fab" href="checkin" aria-label="Check in"><Icon Name="plus" Size="26" Stroke="2.4" /></a>
-            <NavLink class="tab" href="insights"><Icon Name="clock" /> Insights</NavLink>
+        <div class="turn-stage" aria-hidden="true"></div>
+        <nav class="bar bottom-bar" aria-label="Main" hidden="@OnCheckIn">
+            <NavLink class="tab" href="today">Today</NavLink>
+            <a class="tab go" href="checkin">Check in</a>
+            <NavLink class="tab" href="insights">Insights</NavLink>
         </nav>
     </div>
 }
@@ -39,6 +35,7 @@ else
 }
 
 @code {
+    private IDisposable? _turning;
     private bool _ready;
     private bool _error;
     private string _status = "Getting today's forecast";
@@ -47,6 +44,7 @@ else
     {
         State.Changed += OnChanged;
         Nav.LocationChanged += OnLocationChanged;
+        _turning = Nav.RegisterLocationChangingHandler(TurnPageAsync);
         await LoadAsync();
     }
 
@@ -71,25 +69,24 @@ else
         }
     }
 
-    private async Task SignOut()
-    {
-        // Stop this device getting the old account's nudges.
-        try { await Push.DisableAsync(); } catch (Exception) { }
-        await Api.SignOutAsync();
-        State.Reset();
-        Nav.NavigateTo("signin");
-    }
-
-    // The check-in screen is itself what the + button opens, so the bottom bar steps aside there.
+    // The check-in screen is itself what the Check in button opens, so the bottom bar steps aside there.
     private bool OnCheckIn => Nav.Uri.Contains("/checkin", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The leafy page turn needs a picture of this screen, so it starts just before the next one is drawn.</summary>
+    private async ValueTask TurnPageAsync(LocationChangingContext context)
+    {
+        try { await JS.InvokeVoidAsync("salusGarden.turnPage", Nav.ToAbsoluteUri(context.TargetLocation).ToString()); }
+        catch (JSException) { /* decoration only: the screen still changes */ }
+    }
 
     private void OnChanged() => InvokeAsync(StateHasChanged);
 
-    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) => StateHasChanged();
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs e) => StateHasChanged();
 
     public void Dispose()
     {
         State.Changed -= OnChanged;
         Nav.LocationChanged -= OnLocationChanged;
+        _turning?.Dispose();
     }
 }

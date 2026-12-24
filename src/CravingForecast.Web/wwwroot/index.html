@@ -17,15 +17,17 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Salus on a phone: today's craving forecast and craving windows" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#F4EDE2" />
+    <meta name="theme-color" content="#EFE9DB" />
     <base href="/" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="icons/icon-180.png" />
     <link rel="manifest" href="manifest.webmanifest" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Salus" />
-    <link rel="preload" href="fonts/PlusJakartaSans-ExtraBold.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="fonts/Newsreader-Medium.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="css/theme.css" />
     <link rel="stylesheet" href="css/app.css" />
+    <link rel="stylesheet" href="css/garden.css" />
 </head>
 
 <body>
@@ -33,7 +35,7 @@
          few seconds when someone opens Salus, so it greets them instead of flashing past. -->
     <div id="intro" class="splash intro" role="status" aria-label="Welcome to Salus">
         <div class="logo">
-            <svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="#F4EDE2" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21V11 M12 11C12 7 9 4 4 4c0 4 3 7 8 7z M12 14c0-3 2.5-6 7-6 0 3.5-2.5 6-7 6z" /></svg>
+            <svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M12 21V11 M12 11C12 7 9 4 4 4c0 4 3 7 8 7z M12 14c0-3 2.5-6 7-6 0 3.5-2.5 6-7 6z" /></svg>
         </div>
         <div class="words">
             <span class="greeting" id="greeting">Welcome</span>
@@ -83,6 +85,7 @@
         // The notifications worker; registering it early means it's ready the moment someone turns notifications on.
         if ("serviceWorker" in navigator) navigator.serviceWorker.register("service-worker.js").catch(function () { });
     </script>
+    <script src="js/garden.js"></script>
     <script src="_framework/blazor.webassembly.js"></script>
 </body>
 
