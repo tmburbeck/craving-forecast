@@ -80,9 +80,6 @@ a { color: var(--link); }
 
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 14px; background: var(--chip); color: var(--body); font-size: 12px; font-weight: 600; }
 
-.meter { height: 8px; border-radius: 4px; background: var(--chip); overflow: hidden; }
-.meter > span { display: block; height: 100%; border-radius: inherit; background: var(--leaf); }
-.meter.thin { height: 6px; }
 
 .ideas { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .ideas li { position: relative; padding-left: 24px; }

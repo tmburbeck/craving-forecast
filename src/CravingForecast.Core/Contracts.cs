@@ -29,7 +29,9 @@ public sealed record FeedbackRequest(DateOnly Date, int ZoneStartHour, FeedbackV
 public sealed record ArchetypeDto(string Id, string Name, string Description, double Strength);
 public sealed record RuleDto(string Id, string Name, string StartsAt, double Trust, bool PhasedOut);
 public sealed record FactorDto(string Label, double Multiplier);
-public sealed record HourDto(int Hour, double Risk, double Baseline, double PersonalWeight, Trigger Context);
+/// <param name="OwnLevel">The average of the person's own check-ins around this hour, 0 to 1.</param>
+/// <param name="OwnCount">How many check-ins that average rests on. One an hour away counts half, and a "Was this accurate?" answer counts more.</param>
+public sealed record HourDto(int Hour, double Risk, double Baseline, double PersonalWeight, Trigger Context, double OwnLevel = 0, double OwnCount = 0);
 public sealed record ZoneDto(int StartHour, int EndHour, string Label, Trigger Context, double Peak);
 public sealed record NudgeDto(DateTimeOffset SendAt, string Title, string Body, IReadOnlyList<string> Tips, ZoneDto Zone);
 
