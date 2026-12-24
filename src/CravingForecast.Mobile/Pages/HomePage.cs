@@ -6,8 +6,8 @@ namespace CravingForecast.Mobile.Pages;
 /// <summary>The main screen: Today and Insights, with a floating bar that holds the check-in button between them.</summary>
 public sealed class HomePage : ContentPage
 {
-    /// <summary>The room the floating bar takes at the bottom, which each tab leaves free at its end.</summary>
-    public const double BarSpace = 92;
+    /// <summary>The room the floating bar and the phone's bottom edge take, which each tab leaves free at its end.</summary>
+    public const double BarSpace = 126;
 
     private readonly ForecastStore _store;
     private readonly TodayView _today;
@@ -59,11 +59,15 @@ public sealed class HomePage : ContentPage
             SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None),
             RowDefinitions = { new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Star) }
         };
-        var content = new Grid { SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.Container), Children = { _host, bar } };
+        // Pages scroll on behind the bar to the very bottom of the phone; the bar itself stays clear of the edge.
+        var content = new Grid { SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.Container, SafeAreaRegions.Container, SafeAreaRegions.Container, SafeAreaRegions.None), Children = { _host } };
+        var floating = new Grid { SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.Container), InputTransparent = true, CascadeInputTransparent = false, Children = { bar } };
         screen.Add(_above, 0, 0);
         screen.Add(_below, 0, 1);
         screen.Add(content, 0, 0);
         Grid.SetRowSpan(content, 2);
+        screen.Add(floating, 0, 0);
+        Grid.SetRowSpan(floating, 2);
         Content = screen;
 
         _today.LightChanged += Light;

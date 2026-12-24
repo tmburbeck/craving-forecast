@@ -136,7 +136,12 @@ public sealed class TodayView : ContentView
             now.IsVisible = _look is not null;
             slept.IsVisible = _look is null;
             land.Look(hour);
-            if (_look is null) { moving = true; slider.Value = curve.Place(hour); moving = false; }
+            if (Math.Abs(slider.Value - curve.Place(hour)) >= .25) // closer than that is a finger already on it
+            {
+                moving = true;
+                slider.Value = curve.Place(hour);
+                moving = false;
+            }
             SemanticProperties.SetDescription(slider, $"Look through your day. {TimeText.Around((int)hour)}: {headline.Text}");
         };
         return page;
