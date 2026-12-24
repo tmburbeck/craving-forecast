@@ -108,6 +108,14 @@ public sealed class Api(HttpClient http)
 
     public Task<AsksDto> SaveNightAsync(NightRequest r) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/night", r);
 
+    // ---------- GLP-1 mode ----------
+
+    public Task<AsksDto> SetGlpAsync(GlpStage stage) => SendAsync<AsksDto>(HttpMethod.Put, "api/me/glp", new GlpStageRequest(stage));
+    public async Task<AsksDto> TurnOffGlpAsync() => await ReadAsync<AsksDto>(await http.DeleteAsync("api/me/glp"));
+    public Task<AsksDto> SetMealsAsync(IEnumerable<int> hours) => SendAsync<AsksDto>(HttpMethod.Put, "api/me/glp/meals", new MealHoursRequest([.. hours]));
+    public Task<AsksDto> SaveComfortAsync(Comfort answer) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/glp/comfort", new ComfortRequest(answer));
+    public async Task<AsksDto> GlpSameAsync() => await ReadAsync<AsksDto>(await http.PostAsync("api/me/glp/same", null));
+
     // ---------- Notifications ----------
 
     public async Task<string> GetPushPublicKeyAsync() => (await GetAsync<PushPublicKeyResponse>("api/push/public-key")).PublicKey;

@@ -26,14 +26,15 @@ public class WordingTests
         from p in EveryProfile()
         from t in Enum.GetValues<Trigger>()
         let zone = new DangerZone(15, 16, t, 0.7, [15, 16])
-        from n in NudgePlanner.Plan(p, new Forecast(Day, 5, "Learning", 0.3, 0.2, [], [], [], [], [zone]))
+        from quiet in new[] { false, true }
+        from n in NudgePlanner.Plan(p, new Forecast(Day, 5, "Learning", 0.3, 0.2, [], [], [], [], [zone]), quiet)
         select n;
 
     private static IEnumerable<ZonePrompt> EveryPrompt()
     {
         var p = Profile(CravingType.Both, NudgeStyle.Mix);
         var f = new Forecast(Day, 5, "Learning", 0.3, 0.2, [], [], [], [], [new DangerZone(15, 16, Trigger.Slump, 0.7, [15, 16])]);
-        return [.. MidZoneCheckIns.Plan(p, f), .. FeedbackReminders.Plan(p, f)];
+        return [.. MidZoneCheckIns.Plan(p, f), .. MidZoneCheckIns.Plan(p, f, quietHunger: true), .. FeedbackReminders.Plan(p, f)];
     }
 
     [Fact]
@@ -90,6 +91,26 @@ public class WordingTests
     }
 
     [Fact]
+    public void The_GLP_1_mode_sets_no_amounts_and_never_praises_eating_less()
+    {
+        string[] texts =
+        [
+            GlpText.QuietHint, GlpText.ReturningHint, GlpText.WorthACall, MealReminders.Body,
+            .. Enum.GetValues<GlpStage>().SelectMany(g => GlpText.Ideas(g).Append(GlpText.Lead(g)).Append(GlpText.Forecast(g))),
+            .. Enum.GetValues<Comfort>().Select(c => GlpText.Reply(c) ?? "")
+        ];
+        foreach (var text in texts)
+        {
+            Assert.DoesNotMatch(@"\d", text);
+            Assert.DoesNotMatch(new Regex(@"\b(weight|weigh|kilos?|pounds?|lose|losing|loss|calorie\w*|portion\w*|eat(ing)? less|great job|well done|progress|results|inject\w*|on track|regain\w*|fail\w*)\b", RegexOptions.IgnoreCase), text);
+        }
+        // Coming off the medicine is when hunger returns, so that's where it has to say to eat.
+        Assert.Contains("If you're hungry, eat.", GlpText.Lead(GlpStage.Stopped));
+        // A notification can be read by anyone near the phone.
+        Assert.DoesNotMatch(new Regex("glp|medic|prescri|dose|wegovy|zepbound", RegexOptions.IgnoreCase), MealReminders.Title + MealReminders.Body);
+    }
+
+    [Fact]
     public void No_follow_up_answer_gets_better_thanks_than_another()
     {
         foreach (var a in Enum.GetValues<FollowUpAnswer>().Where(a => a is not (FollowUpAnswer.Passed or FollowUpAnswer.Stronger)))
@@ -131,6 +152,9 @@ public class WordingTests
             .. Enum.GetValues<LoopChoice>().Select(LoopText.Question),
             .. Enum.GetValues<FollowUpAnswer>().Select(LoopText.Answer),
             .. Enum.GetValues<FollowUpAnswer>().Select(a => LoopText.Thanks(a) ?? ""),
+            GlpText.Question, GlpText.Change, GlpText.QuietHint, GlpText.ReturningHint, GlpText.WorthACall, MealReminders.Title, MealReminders.Body,
+            .. Enum.GetValues<GlpStage>().SelectMany(g => GlpText.Ideas(g).Append(GlpText.Label(g)).Append(GlpText.Lead(g)).Append(GlpText.Forecast(g))),
+            .. Enum.GetValues<Comfort>().SelectMany(c => new[] { GlpText.Answer(c), GlpText.Reply(c) ?? "" }),
             .. OnboardingQuiz.Questions.SelectMany(q => q.Options.Select(o => o.Label).Append(q.Text))
         ];
         foreach (var text in texts) AssertCalm(text);

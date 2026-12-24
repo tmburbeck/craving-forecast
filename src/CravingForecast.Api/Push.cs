@@ -167,6 +167,7 @@ public sealed class NudgeDispatcher(IServiceScopeFactory scopes, ForecastService
                 u.NudgesSent.RemoveWhere(k => DateTimeOffset.TryParse(k, out var t) && t < cutoff);
                 u.RemindersSent.RemoveWhere(k => DateTimeOffset.TryParse(k, out var t) && t < cutoff);
                 u.CheckInPromptsSent.RemoveWhere(k => DateTimeOffset.TryParse(k, out var t) && t < cutoff);
+                u.MealsSent.RemoveWhere(k => DateTimeOffset.TryParse(k, out var t) && t < cutoff);
                 return due;
             }) ?? [];
 
@@ -184,7 +185,7 @@ public sealed class NudgeDispatcher(IServiceScopeFactory scopes, ForecastService
         return delivered;
     }
 
-    private enum Kind { Nudge, CheckInPrompt, Reminder }
+    private enum Kind { Nudge, CheckInPrompt, Reminder, Meal }
 
     private sealed record DueMessage(string Key, Kind Kind, PushMessage Message);
 
@@ -192,13 +193,14 @@ public sealed class NudgeDispatcher(IServiceScopeFactory scopes, ForecastService
     {
         Kind.Nudge => u.NudgesSent,
         Kind.CheckInPrompt => u.CheckInPromptsSent,
+        Kind.Meal => u.MealsSent,
         _ => u.RemindersSent
     };
 
     /// <summary>
     /// Nudges, mid-zone check-in prompts and "Was this accurate?" reminders that are due and unsent. Nudges look at yesterday too (a zone
     /// just after midnight is planned from yesterday); reminders only cover today's zones, which is all Today
-    /// asks about, and are skipped once the zone has been rated.
+    /// asks about, and are skipped once the zone has been rated. Meal reminders go out at the hours someone picked in the GLP-1 mode.
     /// </summary>
     private List<DueMessage> Due(UserState u)
     {
@@ -207,7 +209,7 @@ public sealed class NudgeDispatcher(IServiceScopeFactory scopes, ForecastService
         bool InWindow(DateTimeOffset at) => at <= now && at > now - CatchUp;
 
         var nudges = new[] { today.AddDays(-1), today }
-            .SelectMany(d => NudgePlanner.Plan(u.Profile, svc.ForecastFor(u, d)))
+            .SelectMany(d => NudgePlanner.Plan(u.Profile, svc.ForecastFor(u, d), svc.QuietHunger(u)))
             .Where(n => InWindow(n.SendAt) && !u.NudgesSent.Contains(Key(n.SendAt)))
             .GroupBy(n => Key(n.SendAt)).Select(g => g.First())
             .Select(n => new DueMessage(Key(n.SendAt), Kind.Nudge, new PushMessage(n.Title, n.Body, "/today", $"nudge-{Key(n.SendAt)}")));
@@ -218,7 +220,7 @@ public sealed class NudgeDispatcher(IServiceScopeFactory scopes, ForecastService
             .Select(r => new DueMessage(Key(r.SendAt), Kind.Reminder, new PushMessage(r.Title, r.Body, "/today", $"feedback-{Key(r.SendAt)}")));
 
         // Halfway through a longer zone, unless they've already checked in since it started.
-        var prompts = MidZoneCheckIns.Plan(u.Profile, svc.ForecastFor(u, today))
+        var prompts = MidZoneCheckIns.Plan(u.Profile, svc.ForecastFor(u, today), svc.QuietHunger(u))
             .Where(p => InWindow(p.SendAt) && !u.CheckInPromptsSent.Contains(Key(p.SendAt)))
             .Where(p => !u.CheckIns.Any(c => c.Source == CheckInSource.User && c.At >= ZoneStart(p) && c.At <= now))
             .Select(p => new DueMessage(Key(p.SendAt), Kind.CheckInPrompt, new PushMessage(p.Title, p.Body, "/checkin", $"checkin-{Key(p.SendAt)}")));
@@ -229,7 +231,11 @@ public sealed class NudgeDispatcher(IServiceScopeFactory scopes, ForecastService
             return new DateTimeOffset(local, u.Profile.TimeZone.GetUtcOffset(local));
         }
 
-        return nudges.Concat(prompts).Concat(reminders).ToList();
+        var meals = MealReminders.Plan(u.Profile, u.Glp?.MealHours ?? [], today)
+            .Where(m => InWindow(m.SendAt) && !u.MealsSent.Contains(Key(m.SendAt)))
+            .Select(m => new DueMessage(Key(m.SendAt), Kind.Meal, new PushMessage(m.Title, m.Body, "/today", $"meal-{Key(m.SendAt)}")));
+
+        return nudges.Concat(prompts).Concat(reminders).Concat(meals).ToList();
     }
 
     private static string Key(DateTimeOffset at) => at.UtcDateTime.ToString("O");

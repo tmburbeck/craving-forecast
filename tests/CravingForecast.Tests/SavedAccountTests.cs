@@ -40,6 +40,22 @@ public class SavedAccountTests
         Assert.Null(Assert.Single(state.CheckIns).Mood);
     }
 
+    /// <summary>The GLP-1 mode as its first version saved it.</summary>
+    [Fact]
+    public void The_first_GLP_1_mode_loads()
+    {
+        const string saved = """
+            {"id":"22222222-2222-2222-2222-222222222222","profile":{"wakeHour":7,"bedHour":23,"schedule":"Office","largestMeal":"Dinner","graze":"Boredom","skip":"None","triggers":["Slump"],"cravingType":"Sweet","nudgeStyle":"Mix","startDate":"2026-12-01","timeZoneId":"UTC"},
+             "glp":{"history":[{"at":"2026-12-24T15:00:00+00:00","stage":"Starting"},{"at":"2027-01-24T15:00:00+00:00","stage":"Steady"}],"mealHours":[8,12],"comfort":[{"at":"2027-01-24T15:00:00+00:00","answer":"TooFull"}],"askedAt":null},
+             "mealsSent":["2027-01-24T12:00:00.0000000+00:00"]}
+            """;
+        var state = JsonSerializer.Deserialize<UserState>(saved, new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } })!;
+        Assert.Equal((GlpStage.Steady, 2), (state.Glp!.Stage, state.Glp.History.Count));
+        Assert.Equal([8, 12], state.Glp.MealHours);
+        Assert.Equal(Comfort.TooFull, Assert.Single(state.Glp.Comfort).Answer);
+        Assert.Single(state.MealsSent);
+    }
+
     [Fact]
     public async Task An_account_saved_by_the_previous_version_loads_with_everything_intact()
     {
@@ -64,6 +80,7 @@ public class SavedAccountTests
         Assert.Empty(state.Hunger);
         Assert.Empty(state.Loops);
         Assert.Empty(state.Nights);
+        Assert.Null(state.Glp);
         Assert.All(state.CheckIns, c => { Assert.Null(c.Cues); Assert.Null(c.Mood); });
 
         var forecast = await client.GetFromJsonAsync<ForecastDto>("/api/me/forecast?date=2026-12-10", json);

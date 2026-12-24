@@ -93,6 +93,34 @@ public sealed class AppState(Api api)
         Changed?.Invoke();
     }
 
+    /// <summary>The comfort answer just given, so its reply can stay on screen until the person leaves the page.</summary>
+    public Comfort? ComfortGiven { get; set; }
+
+    /// <summary>Turns the GLP-1 mode on or changes its stage; null turns it off and erases it. Either can change the forecast.</summary>
+    public async Task SetGlpAsync(GlpStage? stage)
+    {
+        Asks = stage is { } s ? await api.SetGlpAsync(s) : await api.TurnOffGlpAsync();
+        ComfortGiven = null;
+        try
+        {
+            Forecast = await api.GetForecastAsync();
+            Pending = await api.GetPendingFeedbackAsync(); // the windows it asks about can move too
+        }
+        catch (Exception e) when (e is not SignedOutException) { /* the change is saved; the forecast catches up on the next load */ }
+        Changed?.Invoke();
+    }
+
+    public async Task SetMealsAsync(IEnumerable<int> hours) { Asks = await api.SetMealsAsync(hours); Changed?.Invoke(); }
+
+    public async Task GlpSameAsync() { Asks = await api.GlpSameAsync(); Notice = "Noticed. Thanks."; Changed?.Invoke(); }
+
+    public async Task ComfortAsync(Comfort answer)
+    {
+        Asks = await api.SaveComfortAsync(answer);
+        ComfortGiven = answer == Comfort.Passed ? null : answer;
+        Changed?.Invoke();
+    }
+
     private async Task QuietlyAsync(Func<Task<AsksDto>> save, Action? then = null)
     {
         if (!KeepsAnswers) return;
@@ -117,6 +145,7 @@ public sealed class AppState(Api api)
         _askedAt = null;
         WaveLevel = null;
         ChoiceKept = false;
+        ComfortGiven = null;
         Notice = null;
         Changed?.Invoke();
     }

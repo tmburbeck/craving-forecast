@@ -432,6 +432,82 @@ try {
     if (await forecast() !== before) throw new Error('opening support changed the forecast');
   });
 
+  await step('GLP-1 mode: reading about it changes nothing, and it turns on only with a stage picked', async () => {
+    const sent = [];
+    const record = r => { if (r.url().includes('/api/me/glp')) sent.push(`${r.method()} ${r.url().split('/api/me/')[1]}`); };
+    page.on('request', record);
+    await page.goto(`${base}/today`);
+    await page.getByRole('heading', { name: 'Taking a GLP-1 medicine?' }).waitFor();
+    await page.getByRole('link', { name: 'See how' }).click();
+    await page.waitForURL('**/glp-1');
+    await title('When hunger goes quiet');
+    await page.getByRole('heading', { name: 'When to call someone' }).waitFor();
+    const on = answer('Turn on GLP-1 mode');
+    if (!await on.isDisabled()) throw new Error('it can be turned on without a stage');
+    await answer('Just starting').click();
+    await settled(page);
+    await page.screenshot({ path: `${out}/glp-off-phone.png`, fullPage: true });
+    if (sent.length) throw new Error(`reading about it sent ${sent}`);
+    await on.click();
+    await title('With your medicine');
+    await page.getByRole('main').getByText("Not feeling hungry isn't a reason to skip a meal.").waitFor();
+    await answer('8\u00A0AM').click();
+    await page.getByRole('button', { name: '8\u00A0AM', pressed: true }).waitFor();
+    await settled(page);
+    await page.screenshot({ path: `${out}/glp-on-phone.png`, fullPage: true });
+    page.off('request', record);
+  });
+
+  await step('GLP-1 mode on Today and in the check-in: one tap, a kind reply, and eating comes first', async () => {
+    await page.goto(`${base}/today`);
+    const question = page.getByRole('heading', { name: 'How does eating feel today?' });
+    await question.waitFor();
+    if (await page.getByRole('heading', { name: 'Taking a GLP-1 medicine?' }).count()) throw new Error('it is still offered after being turned on');
+    await settled(page);
+    await page.screenshot({ path: `${out}/glp-today-phone.png`, fullPage: true });
+    await answer("Can't eat or drink much").click();
+    await page.getByText("If you can't keep fluids down, call your prescriber or doctor today.").waitFor();
+    await page.screenshot({ path: `${out}/glp-reply-phone.png` });
+    await page.getByRole('link', { name: 'When to call someone', exact: true }).click();
+    await page.waitForURL('**/glp-1#when-to-call');
+    await page.goto(`${base}/today`);
+    await page.getByRole('heading', { name: 'With your medicine' }).waitFor();
+    if (await question.count()) throw new Error('it asked twice in one day');
+    await page.goto(`${base}/checkin/pull`);
+    await page.getByText("If it's been a while since you ate, eat something, hungry or not.").waitFor();
+    await settled(page);
+    await page.screenshot({ path: `${out}/glp-checkin-phone.png` });
+    await page.getByRole('main').getByRole('link', { name: "I'll go eat" }).click();
+    await page.waitForURL('**/checkin/eat');
+  });
+
+  await step('GLP-1 mode: every stage has its own words, and turning it off erases it after a second tap', async () => {
+    await page.goto(`${base}/insights`);
+    await page.getByText("On. You're here: just starting.").waitFor();
+    await page.getByRole('link', { name: 'Change or turn off' }).click();
+    for (const [stage, words] of [
+      ['Changing dose', 'Things can feel new again'], ['Settled on it', 'regular meals can do some of its job'],
+      ['Pausing or planning to stop', "It's your appetite returning"], ['Starting again', 'talk with your prescriber before you begin again'],
+      ['Stopped', "you haven't done anything wrong"]
+    ]) {
+      await answer(stage).click();
+      await page.getByText(words).waitFor();
+    }
+    if (await page.getByRole('heading', { name: 'How does eating feel today?' }).count()) throw new Error('someone who stopped is still asked');
+    await title('After your medicine');
+    await settled(page);
+    await page.screenshot({ path: `${out}/glp-stopped-phone.png`, fullPage: true });
+    await answer('Turn GLP-1 mode off').click();
+    await answer('Turn off and erase').click();
+    await title('When hunger goes quiet');
+    await page.goto(`${base}/today`);
+    await answer('No thanks').click();
+    await page.reload();
+    await page.getByRole('heading', { level: 1 }).waitFor();
+    await settled(page);
+    if (await page.getByRole('heading', { name: 'Taking a GLP-1 medicine?' }).count()) throw new Error('it was offered again after "No thanks"');
+  });
+
   await step('a mid-zone notification opens the check-in straight away', async () => {
     // Tapping a "Halfway through" notification opens /checkin on a fresh load of the app.
     await page.goto(`${base}/checkin`);

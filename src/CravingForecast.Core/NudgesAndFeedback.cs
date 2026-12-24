@@ -52,7 +52,8 @@ public static class NudgePlanner
     }
 
     /// <summary>One nudge per zone, 30 minutes before it starts, in the user's time zone.</summary>
-    public static IReadOnlyList<Nudge> Plan(OnboardingProfile p, Forecast f)
+    /// <param name="quietHunger">For someone whose hunger may not speak up (see <see cref="GlpMode"/>). The words don't say why.</param>
+    public static IReadOnlyList<Nudge> Plan(OnboardingProfile p, Forecast f, bool quietHunger = false)
     {
         var tz = p.TimeZone;
         return f.Zones.Select(z =>
@@ -62,7 +63,7 @@ public static class NudgePlanner
             var start = new DateTimeOffset(local, tz.GetUtcOffset(local));
             var tips = TipsFor(p, z.Context);
             return new Nudge(start - LeadTime, z, Titles[z.Context],
-                $"Your {z.Label} window starts in 30 minutes. If you're hungry, eat. One idea: {tips[0]}.", tips);
+                $"Your {z.Label} window starts in 30 minutes. If you're hungry, eat.{(quietHunger ? " If it's been a while since you ate, eat then too." : "")} One idea: {tips[0]}.", tips);
         }).ToList();
     }
 }
@@ -113,7 +114,7 @@ public static class MidZoneCheckIns
     /// <summary>Zones shorter than this many hours get no mid-zone prompt.</summary>
     public const int MinHours = 2;
 
-    public static IReadOnlyList<ZonePrompt> Plan(OnboardingProfile p, Forecast f)
+    public static IReadOnlyList<ZonePrompt> Plan(OnboardingProfile p, Forecast f, bool quietHunger = false)
     {
         var tz = p.TimeZone;
         return f.Zones
@@ -128,7 +129,7 @@ public static class MidZoneCheckIns
             .Select(x => new ZonePrompt(
                 new DateTimeOffset(x.local, tz.GetUtcOffset(x.local)), x.z,
                 $"Halfway through {x.z.Label}",
-                "How are you doing? If you're hungry, eat. A quick check-in helps Salus learn this window."))
+                $"How are you doing? If you're hungry, eat.{(quietHunger ? " If it's been a while since you ate, eat then too." : "")} A quick check-in helps Salus learn this window."))
             .ToList();
     }
 }

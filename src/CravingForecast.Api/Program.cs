@@ -362,6 +362,52 @@ static async Task<IResult> RecordAsync(ClaimsPrincipal user, IUserStore store, F
         : Results.Ok(dto);
 }
 
+// ---------- GLP-1 mode: off until someone turns it on, and turning it off erases it ----------
+me.MapPut("/glp", async (GlpStageRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
+{
+    if (!Enum.IsDefined(r.Stage)) return Invalid("stage", "Pick one of the stages.");
+    var dto = await store.UpdateAsync(UserId(user), u =>
+    {
+        u.Glp = u.Glp?.MoveTo(r.Stage, svc.Now, u.RuleStats) ?? GlpMode.Start(r.Stage, svc.Now, u.RuleStats);
+        return svc.Asks(u);
+    });
+    return dto is null ? Results.NotFound() : Results.Ok(dto);
+});
+
+me.MapDelete("/glp", async (ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
+{
+    var dto = await store.UpdateAsync(UserId(user), u => { u.Glp = null; u.MealsSent.Clear(); return svc.Asks(u); });
+    return dto is null ? Results.NotFound() : Results.Ok(dto);
+});
+
+me.MapPut("/glp/meals", (MealHoursRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
+    r.Hours is null || r.Hours.Any(h => h is < 0 or > 23) || r.Hours.Distinct().Count() > GlpMode.MostMeals
+        ? Task.FromResult(Invalid("hours", $"Pick up to {GlpMode.MostMeals} hours, each 0–23."))
+        : ChangeGlpAsync(user, store, svc, g => g with { MealHours = [.. r.Hours.Distinct().Order()] }));
+
+me.MapPost("/glp/comfort", (ComfortRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
+    Enum.IsDefined(r.Answer)
+        ? ChangeGlpAsync(user, store, svc, g => g.Add(r.Answer, svc.Now))
+        : Task.FromResult(Invalid("answer", "Pick one of the answers.")));
+
+// "Has anything changed with your medicine?" No.
+me.MapPost("/glp/same", (ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
+    ChangeGlpAsync(user, store, svc, g => g with { AskedAt = svc.Now }));
+
+static async Task<IResult> ChangeGlpAsync(ClaimsPrincipal user, IUserStore store, ForecastService svc, Func<GlpMode, GlpMode> change)
+{
+    var off = false;
+    var dto = await store.UpdateAsync(UserId(user), u =>
+    {
+        if (u.Glp is { } g) u.Glp = change(g);
+        else off = true;
+        return svc.Asks(u);
+    });
+    return dto is null ? Results.NotFound()
+        : off ? Results.Conflict(new { message = "The GLP-1 mode is off." })
+        : Results.Ok(dto);
+}
+
 // ---------- Daily context (Layer 2): sleep tap / HealthKit / Health Connect / calendar ----------
 me.MapPut("/context/{date}", async (DateOnly date, ContextRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
 {

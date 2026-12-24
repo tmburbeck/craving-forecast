@@ -71,6 +71,13 @@
                 }
 
                 <KeptAnswers />
+                <section class="stack" style="--gap:10px" aria-labelledby="glp-settings">
+                    <h2 class="caps" id="glp-settings">GLP-1 medicine</h2>
+                    <div class="card compact stack" style="--gap:10px">
+                        <p>@(State.Asks?.Glp is { } g ? $"On. You're here: {GlpText.Label(g.Stage).ToLowerInvariant()}." : "If you take one, such as Wegovy or Zepbound, Salus can adjust to a quieter appetite.")</p>
+                        <div class="wrap"><a class="btn pill" href="glp-1">@(State.Asks?.Glp is null ? "See how" : "Change or turn off")</a></div>
+                    </div>
+                </section>
                 <NotificationsCard Settings="true" />
 
                 @if (State.Me?.Email is { Length: > 0 } email) { <p class="small muted center">Signed in as @email</p> }

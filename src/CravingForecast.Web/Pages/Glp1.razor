@@ -1,0 +1,144 @@
+@page "/glp-1"
+@layout AppLayout
+@implements IDisposable
+@inject AppState State
+@inject NavigationManager Nav
+
+@* "When to call someone" follows the official guides for Zepbound (revised November 2026) and Wegovy. Check it against the
+   current ones before changing it: pi.lilly.com/us/zepbound-us-mg.pdf and wegovy.com/obesity/wegovy-side-effects.html. *@
+<PageTitle>With your medicine · Salus</PageTitle>
+@if (State.Forecast is { } forecast)
+{
+    <div class="wide stack" style="--gap:24px">
+        @if (Mode is { } mode)
+        {
+            <div class="stack" style="--gap:8px">
+                <p class="caps">GLP-1 mode · @GlpText.Label(mode.Stage)</p>
+                <h1 class="heading">@GlpText.Heading(mode.Stage)</h1>
+                <p class="body">@GlpText.Lead(mode.Stage)</p>
+            </div>
+            <div class="columns">
+                <div class="col">
+                    @if (mode.Stage != GlpStage.Stopped) { <GlpAsk Glp="mode" Always="true" /> }
+                    <section class="card sprig stack" style="--gap:8px" aria-labelledby="ideas-title">
+                        <h2 class="title" id="ideas-title">A few ideas</h2>
+                        <ul class="ideas body">@foreach (var idea in GlpText.Ideas(mode.Stage)) { <li>@idea</li> }</ul>
+                        @if (mode.Relearning) { <p class="small body">@GlpText.Forecast(mode.Stage)</p> }
+                        <p class="small body">If you're skipping meals on purpose, or eating feels frightening, <a href="support">find support</a>.</p>
+                    </section>
+                    <section class="card stack" style="--gap:12px" aria-labelledby="meals-title">
+                        <div class="stack" style="--gap:4px">
+                            <h2 class="title" id="meals-title">Meal reminders</h2>
+                            <p class="body">Pick any times that suit you. The reminder doesn't mention your medicine.</p>
+                        </div>
+                        <div class="wrap" role="group" aria-labelledby="meals-title">
+                            @foreach (var hour in Hours(forecast))
+                            {
+                                var on = mode.MealHours.Contains(hour);
+                                <button class="pill" aria-pressed="@(on ? "true" : "false")" disabled="@(_busy || !on && mode.MealHours.Count >= GlpMode.MostMeals)"
+                                        @onclick="() => Run(() => State.SetMealsAsync(on ? mode.MealHours.Where(h => h != hour) : mode.MealHours.Append(hour)))">@TimeText.Hour(hour)</button>
+                            }
+                        </div>
+                    </section>
+                    @if (mode.MealHours.Count > 0) { <NotificationsCard Settings="true" /> }
+                </div>
+                <div class="col">
+                    <GlpCare />
+                    <section class="card soft stack" style="--gap:12px" aria-labelledby="stage-title">
+                        <h2 class="title" id="stage-title">Has something changed?</h2>
+                        <p class="body">Pick where you are now. There's no need to say why.</p>
+                        <div class="wrap" role="group" aria-labelledby="stage-title">
+                            @foreach (var stage in Enum.GetValues<GlpStage>())
+                            {
+                                <button class="pill" aria-pressed="@(stage == mode.Stage ? "true" : "false")" disabled="@_busy" @onclick="() => Run(() => State.SetGlpAsync(stage))">@GlpText.Label(stage)</button>
+                            }
+                        </div>
+                        @if (_confirming)
+                        {
+                            <p style="font-weight:600">Turn this off and erase what it kept? Your check-ins and ratings stay, and your forecast goes back to using all of them.</p>
+                            <div class="wrap">
+                                <button class="pill" disabled="@_busy" @onclick="() => Run(TurnOff)">Turn off and erase</button>
+                                <button class="pill" disabled="@_busy" @onclick="() => _confirming = false">Keep it on</button>
+                            </div>
+                        }
+                        else { <button class="btn btn-plain muted" style="align-self:flex-start;padding-left:0" @onclick="() => _confirming = true">Turn GLP-1 mode off</button> }
+                    </section>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="stack" style="--gap:8px">
+                <h1 class="heading">When hunger goes quiet</h1>
+                <p class="body">GLP-1 medicines, such as Wegovy, Ozempic, Zepbound and Mounjaro, can turn hunger down. Then hunger alone can't tell you when to eat, so Salus can help in other ways.</p>
+            </div>
+            <div class="columns">
+                <div class="col">
+                    <section class="card sprig stack" style="--gap:8px" aria-labelledby="what-title">
+                        <h2 class="title" id="what-title">What changes</h2>
+                        <ul class="ideas body">
+                            <li>Meal reminders at times you pick</li>
+                            <li>One tap for how eating feels</li>
+                            <li>Ideas for starting, changing dose, pausing, stopping or starting again</li>
+                            <li>A forecast that keeps up as your appetite changes</li>
+                        </ul>
+                    </section>
+                    <section class="card soft stack" style="--gap:12px" aria-labelledby="start-title">
+                        <h2 class="title" id="start-title">Where are you with it?</h2>
+                        <div class="wrap" role="group" aria-labelledby="start-title">
+                            @foreach (var stage in Enum.GetValues<GlpStage>())
+                            {
+                                <button class="pill" aria-pressed="@(_picked == stage ? "true" : "false")" disabled="@_busy" @onclick="() => _picked = stage">@GlpText.Label(stage)</button>
+                            }
+                        </div>
+                        <p class="body">If you turn this on, Salus keeps where you are with your medicine, how eating feels, and your reminder times. It doesn't ask which medicine or dose you take. None of it is sold or used for ads, and turning the mode off erases it. <a href="privacy">Privacy policy</a></p>
+                        <button class="btn btn-primary" disabled="@(_busy || _picked is null)" @onclick="() => Run(() => State.SetGlpAsync(_picked))">Turn on GLP-1 mode</button>
+                    </section>
+                </div>
+                <div class="col"><GlpCare /></div>
+            </div>
+        }
+        @if (_error) { <p class="error" role="alert">That didn't go through. Check your connection and try again.</p> }
+    </div>
+}
+
+@code {
+    private GlpDto? Mode => State.Asks?.Glp;
+    private GlpStage? _picked;
+    private bool _busy, _confirming, _error;
+
+    /// <summary>The hours the forecast treats as awake, starting from the morning.</summary>
+    private static IEnumerable<int> Hours(ForecastDto f)
+    {
+        var awake = f.Hours.Where(h => h.Baseline > 0).Select(h => h.Hour).ToHashSet();
+        return Enumerable.Range(4, 24).Select(h => h % 24).Where(h => awake.Contains(h));
+    }
+
+    protected override void OnInitialized() => State.Changed += OnChanged;
+
+    private async Task TurnOff()
+    {
+        await State.SetGlpAsync(null);
+        _confirming = false;
+        _picked = null;
+    }
+
+    private async Task Run(Func<Task> action)
+    {
+        if (_busy) return;
+        _busy = true;
+        _error = false;
+        try { await action(); }
+        catch (SignedOutException) { State.Reset(); Nav.NavigateTo("signin"); }
+        catch (Exception) { _error = true; }
+        finally { _busy = false; }
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose()
+    {
+        State.Changed -= OnChanged;
+        State.ComfortGiven = null;
+    }
+}
