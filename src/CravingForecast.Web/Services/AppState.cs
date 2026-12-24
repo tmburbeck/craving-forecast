@@ -9,7 +9,6 @@ public sealed class AppState(Api api)
 {
     public MeResponse? Me { get; private set; }
     public ForecastDto? Forecast { get; private set; }
-    public IReadOnlyList<ZoneDto> Pending { get; private set; } = [];
 
     /// <summary>What Salus may keep and what it would like to ask. Null when the server couldn't say, and then it asks and keeps nothing.</summary>
     public AsksDto? Asks { get; private set; }
@@ -40,7 +39,6 @@ public sealed class AppState(Api api)
     public async Task LoadAsync()
     {
         Forecast = await api.GetForecastAsync();
-        Pending = await api.GetPendingFeedbackAsync();
         await RefreshAsksAsync();
         Changed?.Invoke();
     }
@@ -94,14 +92,21 @@ public sealed class AppState(Api api)
         var quiet = Asks?.Glp is { QuietHunger: true } glp ? glp.Stage == GlpStage.Stopped ? GlpText.ReturningHint : GlpText.QuietHint : null;
         var reply = FullnessText.Reply(feeling, quiet);
         if (moment != MealMoment.Anytime) Notice = reply; // the question leaves the screen, so the reply goes to the top of Today
+        if (moment == MealMoment.EndOfDay) CheckoutBody = false;
         Changed?.Invoke();
         return reply;
     }
 
-    public async Task NightAsync(DateOnly day, NightAnswer answer)
+    /// <summary>True between the two halves of the evening checkout: cravings are answered, and how the body feels comes next.</summary>
+    public bool CheckoutBody { get; private set; }
+
+    /// <param name="parts">When cravings showed up; none for hardly any; null to skip tonight's checkout.</param>
+    public async Task CheckoutAsync(CheckoutDto ask, IReadOnlyCollection<DayPart>? parts)
     {
-        Asks = await api.SaveNightAsync(new NightRequest(day, answer));
-        Notice = NightText.Thanks(answer);
+        Forecast = await api.CheckoutAsync(new CheckoutRequest(ask.Date, parts is null ? null : [.. parts], parts is null));
+        Asks = Asks is { } asks ? asks with { Checkout = null } : null;
+        CheckoutBody = parts is not null;
+        Notice = null;
         Changed?.Invoke();
     }
 
@@ -116,7 +121,6 @@ public sealed class AppState(Api api)
         try
         {
             Forecast = await api.GetForecastAsync();
-            Pending = await api.GetPendingFeedbackAsync(); // the windows it asks about can move too
         }
         catch (Exception e) when (e is not SignedOutException) { /* the change is saved; the forecast catches up on the next load */ }
         Changed?.Invoke();
@@ -152,7 +156,7 @@ public sealed class AppState(Api api)
     {
         Me = null;
         Forecast = null;
-        Pending = [];
+        CheckoutBody = false;
         Asks = null;
         _askedAt = null;
         WaveLevel = null;
@@ -172,14 +176,9 @@ public sealed class AppState(Api api)
         return ApplyAsync(() => api.CheckInAsync(new CheckInRequest(level, [.. Cues.Context(cues, mood, DateTime.Now.Hour)], null, [.. cues], KeepsAnswers ? mood : null)), null);
     }
 
-    public Task FeedbackAsync(ZoneDto zone, FeedbackVerdict verdict, int? hour) =>
-        ApplyAsync(() => api.SendFeedbackAsync(new FeedbackRequest(DateOnly.FromDateTime(DateTime.Now), zone.StartHour, verdict, hour)),
-            Replies.Feedback(verdict));
-
     private async Task ApplyAsync(Func<Task<ForecastDto>> call, string? notice)
     {
         Forecast = await call();
-        Pending = await api.GetPendingFeedbackAsync();
         Notice = notice;
         Changed?.Invoke();
     }

@@ -53,22 +53,13 @@
                         </GrowIn>
                     }
 
-                    else if (State.ComfortGiven is null && State.Asks?.Fullness is { } meal)
+                    else if (State.CheckoutBody)
                     {
-                        <GrowIn Vine="true"><FullnessAsk Moment="meal" /></GrowIn>
+                        <GrowIn Vine="true"><FullnessAsk Moment="MealMoment.EndOfDay" /></GrowIn>
                     }
-                    else if (State.Asks?.Night is { } night)
+                    else if (State.Asks?.Checkout is { } checkout)
                     {
-                        <GrowIn Vine="true">
-                            <section class="card sage stack" style="--gap:12px" aria-labelledby="night-title">
-                                <h2 class="title" id="night-title">@NightText.Question</h2>
-                                <div class="wrap">
-                                    <button class="pill" disabled="@_busy" @onclick="() => Run(() => State.NightAsync(night, NightAnswer.Noticed))">@NightText.Answer(NightAnswer.Noticed)</button>
-                                    <button class="pill" disabled="@_busy" @onclick="() => Run(() => State.NightAsync(night, NightAnswer.DidntNotice))">@NightText.Answer(NightAnswer.DidntNotice)</button>
-                                    <button class="btn btn-plain muted" disabled="@_busy" @onclick="() => Run(() => State.NightAsync(night, NightAnswer.Passed))">@NightText.Answer(NightAnswer.Passed)</button>
-                                </div>
-                            </section>
-                        </GrowIn>
+                        <GrowIn Vine="true"><CheckoutAsk Ask="checkout" /></GrowIn>
                     }
                     else if (State.Asks?.Glp is { } glp && (glp.AskComfort || glp.AskChange || State.ComfortGiven is not null))
                     {
@@ -124,37 +115,7 @@
                         </GrowIn>
                     }
 
-                    @* One look back at a time: the follow-up and the evening question fade sooner. *@
-                    @if (!Asking && State.Pending.FirstOrDefault() is { } p)
-                    {
-                        <GrowIn Vine="@(!State.NeedsSleepTap)">
-                            <section class="card sage stack" style="--gap:12px" aria-labelledby="fb-title">
-                                <div class="stack" style="--gap:4px">
-                                    <h2 class="title" id="fb-title">Was this accurate?</h2>
-                                    <p class="body">@TriggerLabels.FeedbackPrompt(p)</p>
-                                </div>
-                                <div class="wrap">
-                                    <button class="pill" disabled="@_busy" @onclick="() => Feedback(p, FeedbackVerdict.Accurate, null)">Yes, it hit</button>
-                                    <button class="pill" disabled="@_busy" @onclick="() => Feedback(p, FeedbackVerdict.Missed, null)">I was fine</button>
-                                    <button class="pill" aria-pressed="@(_pickingHour ? "true" : "false")" disabled="@_busy" @onclick="() => _pickingHour = !_pickingHour">Different time</button>
-                                </div>
-                                @if (_pickingHour)
-                                {
-                                    <span class="small body" style="font-weight:600">When did it hit?</span>
-                                    <div class="wrap">
-                                        @for (var h = 6; h < 24; h++)
-                                        {
-                                            var picked = h;
-                                            <button class="pill" disabled="@_busy" @onclick="() => Feedback(p, FeedbackVerdict.DifferentTime, picked)">@TimeText.Hour(picked)</button>
-                                        }
-                                    </div>
-                                }
-                                <p class="small body">Either answer teaches Salus your days.</p>
-                            </section>
-                        </GrowIn>
-                    }
-
-                    @if (State.Asks is { Fullness: null }) { <FullnessAsk /> }
+                    @if (State.Asks is not null && !State.CheckoutBody) { <FullnessAsk /> }
                     <GlpOffer />
                     <NotificationsCard />
                 </div>
@@ -166,10 +127,9 @@
 }
 
 @code {
-    private bool Asking => State.Asks is { FollowUp: not null } or { Fullness: not null } or { Night: not null } or { Glp: { AskComfort: true } or { AskChange: true } };
+    private bool Asking => State.CheckoutBody || State.Asks is { FollowUp: not null } or { Checkout: not null } or { Glp: { AskComfort: true } or { AskChange: true } };
 
     private bool _busy;
-    private bool _pickingHour;
     private double? _look; // the hour someone dragged to; null follows the clock
 
     protected override async Task OnInitializedAsync()
@@ -178,12 +138,6 @@
         // Left open overnight: get the new day's forecast.
         if (State.Forecast is not null && !State.IsToday) await Run(State.LoadAsync);
         else _ = Run(State.RefreshAsksAsync, quiet: true);
-    }
-
-    private Task Feedback(ZoneDto z, FeedbackVerdict v, int? hour)
-    {
-        _pickingHour = false;
-        return Run(() => State.FeedbackAsync(z, v, hour));
     }
 
     private async Task Run(Func<Task> action, bool quiet = false)

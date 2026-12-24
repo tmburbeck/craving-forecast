@@ -260,14 +260,14 @@ public sealed class DayCurve
 public static class LoopText
 {
     public const string AskTitle = "Can Salus remember your answers?";
-    public const string AskBody = "Whether you're hungry, how full you feel around meals, how you're feeling, what you choose after the wave, how it felt later, and one small question in the evening. Checking in works the same either way.";
+    public const string AskBody = "Whether you're hungry, how hungry or full you feel, how you're feeling, what you choose after the wave, how it felt later, and one small question in the evening. Checking in works the same either way.";
     public const string AskSmall = "They're never sold or used for ads, and you can stop and erase them any time in Insights.";
 
-    public const string AskAgain = "You said yes before, and the list has grown since. The newest part is how hungry or full you feel around meals. Saying no also erases what Salus kept.";
+    public const string AskAgain = "You said yes before, and the list has grown since. The newest part is how hungry or full you feel. Saying no also erases what Salus kept.";
 
     // Insights says what Salus keeps: with a yes to a shorter list, with a yes, and with a no.
-    public const string KeptBefore = "Salus still has your earlier answers. The list has grown since, most recently with how hungry or full you feel around meals, so it isn't keeping anything new until you decide.";
-    public const string KeptOn = "Salus remembers whether you were hungry, how full you felt around meals, how you were feeling, what you chose after the wave, how it felt later, and your evening answer.";
+    public const string KeptBefore = "Salus still has your earlier answers. The list has grown since, most recently with how hungry or full you feel, so it isn't keeping anything new until you decide.";
+    public const string KeptOn = "Salus remembers whether you were hungry, how hungry or full you felt, how you were feeling, what you chose after the wave, how it felt later, and your evening answer.";
     public const string KeptOff = "Salus isn't keeping your hunger or fullness answers, how you're feeling, what you choose after the wave, how it felt later, or an evening answer. Stressed and bored are still saved as tags if you pick them.";
 
     public static readonly IReadOnlyDictionary<LoopChoice, string> Choices = new Dictionary<LoopChoice, string>
@@ -335,6 +335,7 @@ public static class FullnessText
     {
         MealMoment.After => "You were hungry a little while ago. Any answer is fine.",
         MealMoment.Before => "A meal may be coming up. Any answer is fine.",
+        MealMoment.EndOfDay => "Last one for today. Any answer is fine.",
         _ => "Go by feel. Any answer is fine."
     };
 
@@ -359,6 +360,27 @@ public static class FullnessText
         _ when quiet is not null => quiet,
         BodyFeeling.NotSure => "Not sure is fine. If it's been a while since you ate, eating is a good answer.",
         _ => "Noticed. Thanks."
+    };
+}
+
+/// <summary>The evening checkout. Broad on purpose: a time of day, never an hour or an amount.</summary>
+public static class CheckoutText
+{
+    public const string Question = "When did cravings show up today?";
+    public const string Lead = "A broad look back. Tap any that fit.";
+    public const string None = "Hardly any";
+    public const string Done = "Done";
+    public const string Skip = "Not tonight";
+    public const string PushTitle = "How was today?";
+    public const string PushBody = "When cravings showed up, and how your body feels now. A few taps, or skip it.";
+
+    public static string Of(DayPart part) => part switch
+    {
+        DayPart.Morning => "Morning",
+        DayPart.Afternoon => "Afternoon",
+        DayPart.Evening => "Evening",
+        DayPart.LateEvening => "Late evening",
+        _ => "After midnight"
     };
 }
 

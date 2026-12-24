@@ -30,6 +30,9 @@ public sealed record HungerRequest(PhysicalHunger Answer);
 public sealed record LoopRequest(LoopChoice Choice, int? Level);
 public sealed record FollowUpRequest(FollowUpAnswer Answer);
 public sealed record FullnessRequest(MealMoment Moment, BodyFeeling Feeling);
+
+/// <summary>The evening checkout. Parts: when cravings showed up, or none for hardly any. Passed: skipped, so it teaches nothing.</summary>
+public sealed record CheckoutRequest(DateOnly Date, List<DayPart>? Parts, bool Passed = false);
 public sealed record NightRequest(DateOnly Date, NightAnswer Answer);
 
 // The optional GLP-1 mode (see GlpMode). Sending a stage turns it on.
@@ -45,8 +48,12 @@ public sealed record FollowUpDto(Guid LoopId, LoopChoice Choice);
 /// What Salus may keep (null: needs asking) and the small question to ask now, if there is one.
 /// Again: they said yes to a shorter list before. Night: the day the evening question is about. Glp: null unless they turned that mode on.
 /// Fullness: the meal to ask "How does your body feel right now?" around.
+/// Checkout: the evening look back, which needs no permission. The web app asks it in place of Night and Fullness, which the phone app still uses.
 /// </summary>
-public sealed record AsksDto(bool? KeepAnswers, FollowUpDto? FollowUp, DateOnly? Night = null, bool Again = false, GlpDto? Glp = null, MealMoment? Fullness = null);
+public sealed record AsksDto(bool? KeepAnswers, FollowUpDto? FollowUp, DateOnly? Night = null, bool Again = false, GlpDto? Glp = null, MealMoment? Fullness = null, CheckoutDto? Checkout = null);
+
+/// <summary>The day to look back on, and the parts of it to choose from.</summary>
+public sealed record CheckoutDto(DateOnly Date, IReadOnlyList<DayPart> Parts);
 
 /// <summary>The GLP-1 mode as the screens need it. QuietHunger, Relearning and WorthACall are explained on <see cref="GlpMode"/>.</summary>
 public sealed record GlpDto(GlpStage Stage, IReadOnlyList<int> MealHours, bool AskComfort, bool AskChange, bool QuietHunger, bool Relearning, bool WorthACall);
