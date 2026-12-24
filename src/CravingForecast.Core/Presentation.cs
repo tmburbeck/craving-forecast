@@ -249,15 +249,15 @@ public sealed class DayCurve
 public static class LoopText
 {
     public const string AskTitle = "Can Salus remember your answers?";
-    public const string AskBody = "Whether you're hungry, how hungry or full you feel, how you're feeling, what you choose after the wave, how it felt later, and one small question in the evening. Checking in works the same either way.";
+    public const string AskBody = "Whether you're hungry, how hungry or full you feel, how you're feeling, what you choose after the wave, and how it felt later. Checking in works the same either way.";
     public const string AskSmall = "They're never sold or used for ads, and you can stop and erase them any time in Insights.";
 
     public const string AskAgain = "You said yes before, and the list has grown since. The newest part is how hungry or full you feel. Saying no also erases what Salus kept.";
 
     // Insights says what Salus keeps: with a yes to a shorter list, with a yes, and with a no.
     public const string KeptBefore = "Salus still has your earlier answers. The list has grown since, most recently with how hungry or full you feel, so it isn't keeping anything new until you decide.";
-    public const string KeptOn = "Salus remembers whether you were hungry, how hungry or full you felt, how you were feeling, what you chose after the wave, how it felt later, and your evening answer.";
-    public const string KeptOff = "Salus isn't keeping your hunger or fullness answers, how you're feeling, what you choose after the wave, how it felt later, or an evening answer. Stressed and bored are still saved as tags if you pick them.";
+    public const string KeptOn = "Salus remembers whether you were hungry, how hungry or full you felt, how you were feeling, what you chose after the wave, and how it felt later.";
+    public const string KeptOff = "Salus isn't keeping your hunger or fullness answers, how you're feeling, what you choose after the wave, or how it felt later. Stressed and bored are still saved as tags if you pick them.";
 
     public static readonly IReadOnlyDictionary<LoopChoice, string> Choices = new Dictionary<LoopChoice, string>
     {
@@ -322,8 +322,6 @@ public static class FullnessText
 
     public static string Lead(MealMoment moment) => moment switch
     {
-        MealMoment.After => "You were hungry a little while ago. Any answer is fine.",
-        MealMoment.Before => "A meal may be coming up. Any answer is fine.",
         MealMoment.EndOfDay => "Last one for today. Any answer is fine.",
         _ => "Go by feel. Any answer is fine."
     };
@@ -370,20 +368,6 @@ public static class CheckoutText
         DayPart.Evening => "Evening",
         DayPart.LateEvening => "Late evening",
         _ => "After midnight"
-    };
-}
-
-public static class NightText
-{
-    public const string Question = "Did you check in with your hunger today?";
-
-    public static string Answer(NightAnswer answer) => answer switch { NightAnswer.Noticed => "I noticed it", NightAnswer.DidntNotice => "Didn't notice", _ => "Skip" };
-
-    public static string? Thanks(NightAnswer answer) => answer switch
-    {
-        NightAnswer.Noticed => "Noticed. Thanks.",
-        NightAnswer.DidntNotice => "That's okay. Thanks.",
-        _ => null
     };
 }
 

@@ -22,8 +22,6 @@ public sealed record CheckInRequest(int Level, List<Trigger>? Context, DateTimeO
 /// <summary>Any field left null keeps its current value, so the app can send sleep and calendar separately.</summary>
 public sealed record ContextRequest(SleepQuality? Sleep, bool? BackToBackMeetings, ActivityLevel? Activity);
 
-public sealed record FeedbackRequest(DateOnly Date, int ZoneStartHour, FeedbackVerdict Verdict, int? ActualHour);
-
 // Answers someone has to agree to first (see AnswerConsent)
 public sealed record KeepAnswersRequest(bool Keep);
 public sealed record HungerRequest(PhysicalHunger Answer);
@@ -33,7 +31,6 @@ public sealed record FullnessRequest(MealMoment Moment, BodyFeeling Feeling);
 
 /// <summary>The evening checkout. Parts: when cravings showed up, or none for hardly any. Passed: skipped, so it teaches nothing.</summary>
 public sealed record CheckoutRequest(DateOnly Date, List<DayPart>? Parts, bool Passed = false);
-public sealed record NightRequest(DateOnly Date, NightAnswer Answer);
 
 // The optional GLP-1 mode (see GlpMode). Sending a stage turns it on.
 public sealed record GlpStageRequest(GlpStage Stage);
@@ -46,12 +43,11 @@ public sealed record FollowUpDto(Guid LoopId, LoopChoice Choice);
 
 /// <summary>
 /// What Salus may keep (null: needs asking) and the small question to ask now, if there is one.
-/// Again: they said yes to a shorter list before. Night: the day the evening question is about. Glp: null unless they turned that mode on.
-/// Fullness: the meal to ask "How does your body feel right now?" around.
-/// Checkout: the evening look back, which needs no permission. It took the place of Night and Fullness, which no screen asks any more.
+/// Again: they said yes to a shorter list before. Glp: null unless they turned that mode on.
+/// Checkout: the evening look back, which needs no permission.
 /// Evenings: when to remind someone of the checkout over the next days, for a phone that schedules its own notifications.
 /// </summary>
-public sealed record AsksDto(bool? KeepAnswers, FollowUpDto? FollowUp, DateOnly? Night = null, bool Again = false, GlpDto? Glp = null, MealMoment? Fullness = null, CheckoutDto? Checkout = null, IReadOnlyList<DateTimeOffset>? Evenings = null);
+public sealed record AsksDto(bool? KeepAnswers, FollowUpDto? FollowUp, bool Again = false, GlpDto? Glp = null, CheckoutDto? Checkout = null, IReadOnlyList<DateTimeOffset>? Evenings = null);
 
 /// <summary>The day to look back on, and the parts of it to choose from.</summary>
 public sealed record CheckoutDto(DateOnly Date, IReadOnlyList<DayPart> Parts);

@@ -268,7 +268,7 @@ internal static class UI
 
     public static Button Pill(string text, bool selected, Action onTap)
     {
-        var b = new Button
+        var b = new RoomyButton
         {
             Text = text,
             FontSize = 14,
@@ -332,7 +332,7 @@ internal static class UI
 
     public static Button Plain(string text, Action onTap, Color? color = null)
     {
-        var b = new Button
+        var b = new RoomyButton
         {
             Text = text,
             FontSize = 16,
@@ -344,6 +344,16 @@ internal static class UI
         };
         b.Clicked += (_, _) => onTap();
         return b;
+    }
+
+    /// <summary>iOS can measure a label a hair too narrow and clip its last letter, so this asks for a little more width.</summary>
+    private sealed class RoomyButton : Button
+    {
+        protected override Size MeasureOverride(double widthConstraint, double heightConstraint)
+        {
+            var size = base.MeasureOverride(widthConstraint, heightConstraint);
+            return new Size(Math.Min(size.Width + 2, widthConstraint), size.Height);
+        }
     }
 
     /// <summary>A round icon button (close, back) with a spoken label.</summary>

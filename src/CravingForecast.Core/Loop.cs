@@ -17,12 +17,12 @@ public sealed record HungerAnswer(DateTimeOffset At, PhysicalHunger Answer);
 public sealed record CravingLoop(Guid Id, DateTimeOffset At, LoopChoice Choice, int? Level = null, FollowUpAnswer? After = null, DateTimeOffset? AfterAt = null);
 
 /// <summary>
-/// Whether someone lets Salus keep their hunger, fullness, mood, choices, follow-ups and evening answers, and since when.
+/// Whether someone lets Salus keep their hunger, fullness, mood, choices, and follow-ups, and since when.
 /// Covers says which list they were shown. Raise <see cref="Latest"/> when the list grows, and they're asked again.
 /// </summary>
 public sealed record AnswerConsent(bool Keep, DateTimeOffset At, int Covers = 1)
 {
-    /// <summary>1: hunger, choices and follow-ups. 2: also mood and the evening question. 3: also how hungry or full they feel around meals.</summary>
+    /// <summary>1: hunger, choices and follow-ups. 2: also mood and the evening question. 3: also how hungry or full they feel. The evening question is gone since.</summary>
     public const int Latest = 3;
 
     /// <summary>Null when a yes was for a shorter list. A no stays a no.</summary>
@@ -93,20 +93,5 @@ public static class Cues
     }
 }
 
+/// <summary>An evening question that isn't asked any more. Saved accounts still hold the answers.</summary>
 public enum NightAnswer { Noticed, DidntNotice, Passed }
-
-/// <summary>One light question in the evening. Each answer stands alone: nothing counts them or compares days.</summary>
-public static class NightQuestion
-{
-    public const int HoursBeforeBed = 3;
-    public const int HoursAfterBed = 4; // for a late night, but not for an early morning
-
-    /// <summary>The day to ask about, or null outside the evening. Past midnight it's still the day that just ended.</summary>
-    public static DateOnly? DayFor(OnboardingProfile p, DateTime localNow)
-    {
-        var today = DateOnly.FromDateTime(localNow);
-        var pastMidnight = localNow.Hour < p.WakeHour;
-        var hour = pastMidnight ? localNow.Hour + 24 : localNow.Hour;
-        return hour >= p.BedHourExtended - HoursBeforeBed && hour < p.BedHourExtended + HoursAfterBed ? pastMidnight ? today.AddDays(-1) : today : null;
-    }
-}

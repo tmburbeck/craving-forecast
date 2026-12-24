@@ -298,7 +298,7 @@ me.MapPost("/checkins", async (CheckInRequest r, ClaimsPrincipal user, IUserStor
     return dto is null ? Results.NotFound() : Results.Ok(dto);
 });
 
-// ---------- Answers kept only with permission: hunger, fullness, the choice after the wave, its follow-up and the evening question ----------
+// ---------- Answers kept only with permission: hunger, fullness, the choice after the wave, and its follow-up ----------
 me.MapGet("/asks", async (ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
     await store.GetAsync(UserId(user)) is { } u ? Results.Ok(svc.Asks(u)) : Results.NotFound());
 
@@ -333,19 +333,6 @@ me.MapPost("/loops/{id:guid}/follow-up", async (Guid id, FollowUpRequest r, Clai
         if (i < 0) problem = Results.NotFound();
         else if (!FollowUps.Fits(u.Loops[i].Choice, r.Answer)) problem = Invalid("answer", "That answer doesn't fit the question.");
         else if (u.Loops[i].After is null) u.Loops[i] = u.Loops[i] with { After = r.Answer, AfterAt = svc.Now }; // a double tap keeps the first answer
-    });
-    return problem ?? result;
-});
-
-me.MapPost("/night", async (NightRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
-{
-    if (!Enum.IsDefined(r.Answer)) return Invalid("answer", "Pick one of the answers.");
-    IResult? problem = null;
-    var result = await RecordAsync(user, store, svc, u =>
-    {
-        var today = svc.Today(u.Profile);
-        if (r.Date > today || r.Date < today.AddDays(-1)) problem = Invalid("date", "That day has passed.");
-        else u.Nights.TryAdd(UserState.Key(r.Date), r.Answer); // a double tap keeps the first answer
     });
     return problem ?? result;
 });
@@ -428,42 +415,6 @@ me.MapPut("/context/{date}", async (DateOnly date, ContextRequest r, ClaimsPrinc
         return svc.Dto(u, date);
     });
     return dto is null ? Results.NotFound() : Results.Ok(dto);
-});
-
-// ---------- "Was this accurate?" ----------
-me.MapGet("/feedback/pending", async (ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
-    await store.GetAsync(UserId(user)) is { } u
-        ? Results.Ok(svc.PendingFeedback(u).Select(Map.Zone))
-        : Results.NotFound());
-
-me.MapPost("/feedback", async (FeedbackRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
-{
-    if (r.Verdict == FeedbackVerdict.DifferentTime && r.ActualHour is not (>= 0 and <= 23))
-        return Results.ValidationProblem(new Dictionary<string, string[]> { ["actualHour"] = ["Give the hour (0–23) the craving hit."] });
-
-    string? error = null;
-    var dto = await store.UpdateAsync(UserId(user), u =>
-    {
-        var key = $"{UserState.Key(r.Date)}@{r.ZoneStartHour}";
-        if (u.FeedbackGiven.Contains(key)) { error = "already"; return null; }
-
-        var forecast = svc.ForecastFor(u, r.Date);
-        var zone = forecast.Zones.FirstOrDefault(z => z.StartHour == r.ZoneStartHour);
-        if (zone is null) { error = "zone"; return null; }
-
-        var result = FeedbackProcessor.Apply(u.Profile, forecast, zone, r.Verdict, r.ActualHour, u.RuleStats);
-        u.RuleStats = new Dictionary<string, RuleStats>(result.RuleStats);
-        u.CheckIns.AddRange(result.NewCheckIns);
-        u.FeedbackGiven.Add(key);
-        return svc.Dto(u, svc.Today(u.Profile));
-    });
-
-    return error switch
-    {
-        "already" => Results.Conflict(new { message = "That zone was already rated." }),
-        "zone" => Results.NotFound(new { message = "No zone starts at that hour on that date." }),
-        _ => dto is null ? Results.NotFound() : Results.Ok(dto)
-    };
 });
 
 // ---------- The evening checkout: one broad answer in place of one after every window ----------

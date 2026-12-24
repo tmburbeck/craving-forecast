@@ -56,7 +56,7 @@ public class ApiTests
         using var api = new SalusApi();
         var anonymous = api.CreateClient();
 
-        foreach (var url in new[] { "/api/me", "/api/me/forecast", "/api/me/nudges?days=2", "/api/me/feedback/pending" })
+        foreach (var url in new[] { "/api/me", "/api/me/forecast", "/api/me/nudges?days=2" })
             Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync(url)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsJsonAsync("/api/me/profile", Quiz, Json)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsJsonAsync("/api/me/checkins", new CheckInRequest(5, null, null), Json)).StatusCode);

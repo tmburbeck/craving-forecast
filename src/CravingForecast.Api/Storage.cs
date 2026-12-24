@@ -20,7 +20,7 @@ public sealed class UserState
     public Dictionary<string, DailyContext> Contexts { get; set; } = [];
     public Dictionary<string, RuleStats> RuleStats { get; set; } = [];
 
-    /// <summary>"yyyy-MM-dd@startHour" for zones the user already rated.</summary>
+    /// <summary>"yyyy-MM-dd@startHour" for zones an evening checkout (or, before it, "Was this accurate?") already settled.</summary>
     public HashSet<string> FeedbackGiven { get; set; } = [];
 
     /// <summary>Send times (UTC, round-trip format) of nudges already pushed, so each goes out once.</summary>
@@ -38,7 +38,7 @@ public sealed class UserState
     public List<CravingLoop> Loops { get; set; } = [];
     public List<FullnessAnswer> Fullness { get; set; } = [];
 
-    /// <summary>Keyed by yyyy-MM-dd, like Contexts. Only used to ask once a day.</summary>
+    /// <summary>Keyed by yyyy-MM-dd, like Contexts. Answers to an evening question that isn't asked any more, kept until someone erases them.</summary>
     public Dictionary<string, NightAnswer> Nights { get; set; } = [];
 
     /// <summary>Null unless someone turned the GLP-1 mode on. Turning it off deletes it.</summary>
