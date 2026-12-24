@@ -13,7 +13,7 @@ public sealed class TodayView : ContentView
     private readonly ForecastStore _store;
     private readonly RefreshView _refresh = new() { RefreshColor = Theme.Leaf };
     private readonly ScrollView _scroll = new();
-    private bool _pickingHour;
+    private readonly HashSet<DayPart> _came = []; // times of day picked in the evening checkout, until it is sent
     private bool _busy;
     private string? _notice;
     private double? _look; // the hour someone moved to; null follows the clock
@@ -80,25 +80,22 @@ public sealed class TodayView : ContentView
         soil.Clear();
         if (_notice is not null) soil.Add(Notice(_notice));
         var asks = _store.Asks;
+        if (asks?.Checkout is null) _came.Clear();
 
         // One of these small questions at a time.
         if (asks?.FollowUp is { } ask)
             soil.Add(SmallQuestion(LoopText.Question(ask.Choice), [.. FollowUps.AnswersFor(ask.Choice), FollowUpAnswer.Passed],
                 LoopText.Answer, a => Run(() => _store.FollowUpAsync(ask, a), LoopText.Thanks(a))));
-        else if (_store.ComfortGiven is null && asks?.Fullness is { } meal) soil.Add(Fullness(meal));
-        else if (asks?.Night is { } night)
-            soil.Add(SmallQuestion(NightText.Question, [NightAnswer.Noticed, NightAnswer.DidntNotice, NightAnswer.Passed],
-                NightText.Answer, a => Run(() => _store.NightAsync(night, a), NightText.Thanks(a))));
+        else if (_store.CheckoutBody) soil.Add(Fullness(MealMoment.EndOfDay));
+        else if (asks?.Checkout is { } checkout) soil.Add(CheckoutAsk(checkout));
         else if (asks?.Glp is { } due && (due.AskComfort || due.AskChange || _store.ComfortGiven is not null))
             soil.Add(new GlpAskView(_store, due, reply => { _notice = reply; Render(); }));
-        var asking = asks is { FollowUp: not null } or { Fullness: not null } or { Night: not null } or { Glp: { AskComfort: true } or { AskChange: true } };
 
         soil.Add(NextWindow(f));
         if (Preferences.Get(TipSkippedKey, "") != Today) soil.Add(TipCard());
         if (asks?.Glp is { } mode) soil.Add(Medicine(mode));
         if (_store.NeedsSleepTap) soil.Add(SleepPrompt());
-        if (!asking && _store.Pending.FirstOrDefault() is { } pending) soil.Add(FeedbackPrompt(pending));
-        if (asks is { Fullness: null }) soil.Add(FullnessOffer());
+        if (asks is not null && !_store.CheckoutBody) soil.Add(FullnessOffer());
         if (asks is { Glp: null } && !Preferences.Get(GlpDismissedKey, false)) soil.Add(GlpOffer());
 
         var support = UI.WebLink("Eating feels harder lately? Find support", "support", 15, Theme.OnLeaf);
@@ -340,23 +337,23 @@ public sealed class TodayView : ContentView
     public void ShowSleep() { Preferences.Set($"sleepTap:{Today}", nameof(SleepQuality.Ok)); _drawn = null; Render(); _sleepWhy!.IsVisible = true; }
 #endif
 
-    private View FeedbackPrompt(ZoneDto z)
+    // ---------- The evening checkout ----------
+
+    /// <summary>The first half. Any number of times can be picked, and how the body feels comes after it.</summary>
+    private View CheckoutAsk(CheckoutDto ask)
     {
-        var answers = UI.Stack(12, UI.Wrap(
-        [
-            UI.Pill("Yes, it hit", false, () => Feedback(z, FeedbackVerdict.Accurate, null)),
-            UI.Pill("I was fine", false, () => Feedback(z, FeedbackVerdict.Missed, null)),
-            UI.Pill("Different time", _pickingHour, () => { _pickingHour = !_pickingHour; Render(); })
-        ]));
-        if (_pickingHour)
+        var parts = UI.Wrap(ask.Parts.Select(part => (View)UI.Pill(CheckoutText.Of(part), _came.Contains(part), () =>
         {
-            answers.Children.Add(UI.Text("When did it hit?", 14, Weight.SemiBold, Theme.Body));
-            answers.Children.Add(UI.Wrap(Enumerable.Range(6, 18).Select(h => (View)UI.Pill(TimeText.Hour(h), false,
-                () => Feedback(z, FeedbackVerdict.DifferentTime, h)))));
-        }
-        answers.Children.Add(UI.Text("Either answer teaches Salus your days.", 14, Weight.Regular, Theme.Body));
-        return Question("Was this accurate?", TriggerLabels.FeedbackPrompt(z), answers);
+            if (!_came.Remove(part)) _came.Add(part);
+            Render();
+        })));
+        var send = _came.Count > 0
+            ? UI.Primary(CheckoutText.Done, () => Checkout(ask, [.. _came])).Also(b => { b.HeightRequest = 48; b.CornerRadius = 24; b.FontSize = 16; b.Padding = new Thickness(24, 0); b.Margin = new Thickness(0, 0, 8, 0); })
+            : UI.Pill(CheckoutText.None, false, () => Checkout(ask, []));
+        return Question(CheckoutText.Question, CheckoutText.Lead, UI.Stack(12, parts, UI.Wrap([send, UI.Plain(CheckoutText.Skip, () => Checkout(ask, null), Theme.Body)])));
     }
+
+    private void Checkout(CheckoutDto ask, IReadOnlyCollection<DayPart>? parts) => Run(() => _store.CheckoutAsync(ask, parts), null);
 
     private static View Question(string title, string body, View answers) =>
         UI.Card(UI.Stack(12, UI.Stack(4, UI.Title(title), UI.Body(body)), answers), Theme.Sage, outline: false, padding: 22);
@@ -366,12 +363,6 @@ public sealed class TodayView : ContentView
         UI.Card(UI.Stack(12, UI.Title(question), UI.Wrap(answers.Select((a, i) => (View)(i < answers.Count - 1
             ? UI.Pill(label(a), false, () => pick(a))
             : UI.Plain(label(a), () => pick(a), Theme.Body))))), Theme.Sage, outline: false, padding: 22);
-
-    private void Feedback(ZoneDto z, FeedbackVerdict verdict, int? hour)
-    {
-        _pickingHour = false;
-        Run(() => _store.FeedbackAsync(z, verdict, hour), Replies.Feedback(verdict));
-    }
 
     private static View Notice(string text)
     {

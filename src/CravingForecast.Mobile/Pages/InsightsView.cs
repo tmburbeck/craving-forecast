@@ -96,7 +96,7 @@ public sealed class InsightsView : ContentView
             times.Add(label);
             times.SizeChanged += (_, _) => times.SetLayoutBounds(label, new Rect(Math.Min(curve.Along(hour) * times.Width - 45, times.Width - 82), 8, 90, 24));
         }
-        var note = UI.Text("Not quite right? Check-ins and your \"Was this accurate?\" answers on Today both change what Salus notices.", 14, Weight.Regular, Theme.OnDark);
+        var note = UI.Text("Not quite right? Check-ins and the evening checkout on Today both change what Salus notices.", 14, Weight.Regular, Theme.OnDark);
         note.LineHeight = 1.15;
 
         return UI.Card(UI.Stack(0,

@@ -11,7 +11,6 @@ namespace CravingForecast.Mobile.Services;
 public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeScheduler nudges)
 {
     public ForecastDto? Forecast { get; private set; }
-    public IReadOnlyList<ZoneDto> Pending { get; private set; } = [];
     public bool NeedsSleepTap { get; private set; }
 
     /// <summary>What Salus may keep and what it would like to ask. Null when the server couldn't say, and then it asks and keeps nothing.</summary>
@@ -21,9 +20,12 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
         private set
         {
             field = value;
-            if (value is not null) _ = RemindAsync(value.Glp?.MealHours ?? []); // also catches a change made on the web
+            if (value is not null) _ = RemindAsync(); // also catches a change made on the web
         }
     }
+
+    /// <summary>True between the two halves of the evening checkout: cravings are answered, and how the body feels comes next.</summary>
+    public bool CheckoutBody { get; private set; }
 
     public bool KeepsAnswers => Asks?.KeepAnswers == true;
 
@@ -51,7 +53,6 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
         var result = await sync.RunAsync(force);
         Forecast = result.Forecast ?? await api.GetForecastAsync();
         NeedsSleepTap = !result.SleepFromHealth && SleepTapToday is null;
-        Pending = await api.GetPendingFeedbackAsync();
         Synced = true;
         await RefreshAsksAsync();
         Changed?.Invoke();
@@ -102,6 +103,7 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
     public async Task<string?> FullnessAsync(MealMoment moment, BodyFeeling feeling)
     {
         if (KeepsAnswers) Asks = await api.SaveFullnessAsync(new FullnessRequest(moment, feeling));
+        if (moment == MealMoment.EndOfDay) CheckoutBody = false;
         var quiet = Asks?.Glp is { QuietHunger: true } glp ? glp.Stage == GlpStage.Stopped ? GlpText.ReturningHint : GlpText.QuietHint : null;
         Changed?.Invoke();
         return FullnessText.Reply(feeling, quiet);
@@ -115,7 +117,6 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
         try
         {
             Forecast = await api.GetForecastAsync() ?? Forecast;
-            Pending = await api.GetPendingFeedbackAsync(); // the windows it asks about can move too
             await nudges.RescheduleAsync(await api.GetNudgesAsync(2));
         }
         catch (Exception) { /* the change is saved; the forecast catches up on the next load */ }
@@ -148,18 +149,32 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
         Changed?.Invoke();
     }
 
-    private async Task RemindAsync(IReadOnlyList<int> meals)
+    private readonly SemaphoreSlim _reminding = new(1, 1);
+
+    /// <summary>Schedules meal reminders and the evening checkout's note. One run at a time, each with the latest answers.</summary>
+    private async Task RemindAsync()
     {
-        if (!Synced) return;
-        try { await nudges.SetMealsAsync(meals); }
-        catch (Exception) { /* no reminders on this phone; the mode's screen says so */ }
+        await _reminding.WaitAsync();
+        try
+        {
+            if (!Synced || Asks is not { } asks) return;
+            await nudges.SetMealsAsync(asks.Glp?.MealHours ?? []);
+            await nudges.SetEveningsAsync(asks.Evenings ?? []);
+        }
+        catch (Exception) { /* no reminders on this phone; the GLP-1 mode's screen says so */ }
+        finally { _reminding.Release(); }
     }
 
-    public async Task NightAsync(DateOnly day, NightAnswer answer)
+    /// <param name="ask">The evening being looked back on.</param>
+    /// <param name="parts">When cravings showed up; none for hardly any; null to skip tonight's checkout.</param>
+    public Task CheckoutAsync(CheckoutDto ask, IReadOnlyCollection<DayPart>? parts) => ApplyAsync(async () =>
     {
-        Asks = await api.SaveNightAsync(new NightRequest(day, answer));
-        Changed?.Invoke();
-    }
+        var forecast = await api.CheckoutAsync(new CheckoutRequest(ask.Date, parts is null ? null : [.. parts], parts is null));
+        CheckoutBody = parts is not null;
+        // Tonight's note isn't needed any more.
+        if (Asks is { } asks) Asks = asks with { Checkout = null, Evenings = [.. (asks.Evenings ?? []).Where(at => DateOnly.FromDateTime(at.DateTime) != ask.Date)] };
+        return forecast;
+    });
 
     private async Task QuietlyAsync(Func<Task<AsksDto?>> save, Action? then = null)
     {
@@ -172,7 +187,7 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
     public void Reset()
     {
         Forecast = null;
-        Pending = [];
+        CheckoutBody = false;
         NeedsSleepTap = false;
         Synced = false;
         Asks = null;
@@ -184,7 +199,7 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
 
 #if DEBUG
     /// <summary>An example day, so the simulator can show Today without an account.</summary>
-    public void ShowExample(AsksDto? asks = null)
+    public void ShowExample(AsksDto? asks = null, bool checkoutBody = false)
     {
         Forecast = DayLandscape.Example with
         {
@@ -192,7 +207,7 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
             Zones = [new(14, 16, "2–4 PM", Trigger.Slump, .85), new(19, 20, "7–8 PM", Trigger.Tv, .7)]
         };
         NeedsSleepTap = true;
-        Pending = [Forecast.Zones[0]];
+        CheckoutBody = checkoutBody;
         Asks = asks ?? new AsksDto(true, null);
         Synced = true;
     }
@@ -218,15 +233,11 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
         return ApplyAsync(() => api.CheckInAsync(new CheckInRequest(level, [.. Cues.Context(cues, mood, DateTime.Now.Hour)], null, [.. cues], KeepsAnswers ? mood : null)));
     }
 
-    public Task FeedbackAsync(ZoneDto zone, FeedbackVerdict verdict, int? actualHour) =>
-        ApplyAsync(() => api.SendFeedbackAsync(new FeedbackRequest(DateOnly.FromDateTime(DateTime.Now), zone.StartHour, verdict, actualHour)));
-
     private async Task ApplyAsync(Func<Task<ForecastDto?>> call)
     {
         Forecast = await call() ?? Forecast;
         try
         {
-            Pending = await api.GetPendingFeedbackAsync();
             await nudges.RescheduleAsync(await api.GetNudgesAsync(2));
         }
         catch (Exception) { /* the answer is saved; the rest catches up on the next load, and trying again would save it twice */ }

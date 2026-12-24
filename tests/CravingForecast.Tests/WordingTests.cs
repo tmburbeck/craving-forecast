@@ -125,7 +125,6 @@ public class WordingTests
 
         string[] texts =
         [
-            TriggerLabels.FeedbackPrompt(zone),
             .. outlooks.SelectMany(o => new[] { o.Status, o.Headline, o.Detail }),
             .. EveryNudge().SelectMany(n => new[] { n.Title, n.Body }),
             .. factors,

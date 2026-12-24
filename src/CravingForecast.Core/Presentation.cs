@@ -25,10 +25,6 @@ public static class TriggerLabels
     };
 
     public static string Of(Trigger trigger) => All[trigger];
-
-    /// <summary>The "Was this accurate?" question, worded to read well for every trigger.</summary>
-    public static string FeedbackPrompt(ZoneDto zone) =>
-        $"I predicted a craving window from {zone.Label}: {Of(zone.Context).ToLowerInvariant()}.";
 }
 
 public enum RiskLevel { Calm, Watch, Danger }
@@ -83,13 +79,6 @@ public static class Replies
 {
     public static string Sleep(SleepQuality answer) =>
         answer == SleepQuality.Poor ? "Thanks. Cravings may feel stronger today, so go easy on yourself." : "Thanks. Forecast updated.";
-
-    public static string Feedback(FeedbackVerdict verdict) => verdict switch
-    {
-        FeedbackVerdict.Accurate => "Confirmed. Those rules gained trust.",
-        FeedbackVerdict.Missed => "Got it. That window will cool down.",
-        _ => "Thanks. I'll shift that window."
-    };
 
     public const string Failed = "That didn't go through. Check your connection and try again.";
 }

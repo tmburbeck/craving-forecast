@@ -73,7 +73,8 @@ public class App : Application
                 _services.GetRequiredService<ForecastStore>().ShowExample();
                 return _services.GetRequiredService<HomePage>().Also(page => page.Look(screen == "today" ? 13.5 : 21));
             case "today-question": return Home(new AsksDto(true, new FollowUpDto(Guid.Empty, LoopChoice.Ate)));
-            case "today-fullness": return Home(new AsksDto(true, null, Fullness: MealMoment.Before));
+            case "today-checkout": return Home(new AsksDto(true, null, Checkout: new CheckoutDto(DateOnly.FromDateTime(DateTime.Now), [DayPart.Morning, DayPart.Afternoon, DayPart.Evening, DayPart.LateEvening])));
+            case "today-fullness": return Home(checkoutBody: true);
             case "today-comfort": return Home(new AsksDto(true, null, Glp: ExampleGlp));
             case "today-lower": return Home(new AsksDto(true, null, Glp: ExampleGlp with { AskComfort = false })).Also(page => page.ShowLower());
             case "today-sleep": return Home().Also(page => page.ShowSleep());
@@ -99,9 +100,9 @@ public class App : Application
 #if DEBUG
     private static readonly GlpDto ExampleGlp = new(GlpStage.Starting, [8, 13], AskComfort: true, AskChange: false, QuietHunger: true, Relearning: true, WorthACall: false);
 
-    private HomePage Home(AsksDto? asks = null)
+    private HomePage Home(AsksDto? asks = null, bool checkoutBody = false)
     {
-        _services.GetRequiredService<ForecastStore>().ShowExample(asks);
+        _services.GetRequiredService<ForecastStore>().ShowExample(asks, checkoutBody);
         return _services.GetRequiredService<HomePage>();
     }
 

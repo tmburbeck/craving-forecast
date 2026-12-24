@@ -119,7 +119,7 @@ public sealed class WelcomePage : ContentPage
             UI.Text("Afternoon slump in 30 minutes", 16, Weight.SemiBold),
             UI.Text("If you're hungry, eat. One idea: yogurt with berries.", 14, Weight.Regular, Theme.Body)), 1);
         var notification = UI.Card(row, outline: false, radius: 22, padding: new Thickness(16));
-        var behind = UI.Card(UI.Text("Was last night accurate? One tap helps.", 14, Weight.Regular, Theme.Body), outline: false, radius: 22, padding: new Thickness(16));
+        var behind = UI.Card(UI.Text("How was today? A few taps, or skip it.", 14, Weight.Regular, Theme.Body), outline: false, radius: 22, padding: new Thickness(16));
         behind.Opacity = 0.75;
         behind.Margin = new Thickness(14, 0);
         var stack = UI.Stack(10, notification, behind);
