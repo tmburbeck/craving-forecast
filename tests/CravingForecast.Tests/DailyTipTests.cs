@@ -8,7 +8,7 @@ namespace CravingForecast.Tests;
 public class DailyTipTests
 {
     private static readonly Regex Never = new(
-        @"\d|\b(calorie\w*|weigh\w*|pounds?|kilos?|burn\w*|earn\w*|portion\w*|servings?|slim\w*|diet\w*|instead|avoid|limit|only|less food|swap|better|best|bad|junk|guilt\w*|clean|superfood\w*|should|must|goal|target|streak|prevents?|cures?|treats?|heals?|boosts?|detox\w*|proven|cravings?|appetite)\b",
+        @"\d|\b(calorie\w*|weigh\w*|pounds?|kilos?|burn\w*|earn\w*|portion\w*|servings?|spoonfuls?|handfuls?|cupfuls?|slim\w*|diet\w*|instead|avoid|limit|only|less food|swap|better|best|bad|junk|guilt\w*|clean|superfood\w*|should|must|goal|target|streak|prevents?|cures?|treats?|heals?|boosts?|detox\w*|proven|cravings?|appetite)\b",
         RegexOptions.IgnoreCase);
 
     [Fact]
