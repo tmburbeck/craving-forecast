@@ -44,7 +44,6 @@ public static class Theme
     public static readonly Color DangerText = Color.FromArgb("#7E4356");
 
     // Plants and soil
-    public static readonly Color Bloom = Color.FromArgb("#8A4B5C");
     public static readonly Color BloomHeart = Color.FromArgb("#E2BE6A");
     public static readonly Color Sunlit = Color.FromArgb("#F4EBC8");
     public static readonly Color Shade = Color.FromArgb("#1E2413");
@@ -52,16 +51,27 @@ public static class Theme
     public static readonly Color SoilLine = Color.FromArgb("#D8C3A0");
     public static readonly Color SoilShade = Color.FromArgb("#1D130C");
 
-    /// <summary>The landscape in the middle of the day.</summary>
-    public static readonly Light Day = new("#DDE2D6", "#26291F", "#B9C2A8", "#7F9160", "#C8A05A", "#4F3828", "#DDA63A", "#4E612F", "#A3AC62", "#F4EBC8");
+    // The light changes with the hour being looked at
+    private static readonly Light Dawn = new("#EBDCC6", "#26291F", "#CFC3A8", "#8F9E6C", "#B8923F", "#5A4231", "#D08F3C", "#66783F", "#9BA65C", "#F4EBC8", "#8A4B5C");
+    private static readonly Light Day = new("#DDE2D6", "#26291F", "#B9C2A8", "#7F9160", "#C8A05A", "#4F3828", "#DDA63A", "#4E612F", "#A3AC62", "#F4EBC8", "#8A4B5C");
+    private static readonly Light Dusk = new("#DDBB90", "#26291F", "#B8977A", "#5F7048", "#7A4653", "#423025", "#B0602C", "#3E5028", "#86934F", "#F4EBC8", "#8A4B5C");
+    private static readonly Light Night = new("#1F2729", "#EFE9DB", "#2C3A3A", "#34452F", "#75697E", "#2A231E", "#EFE3BF", "#4E6140", "#6B7C4C", "#A8A7B0", "#CDBFCB");
+
+    public static Light LightAt(double hour) => DayLandscape.LightAt(hour) switch
+    {
+        DayLight.Dawn => Dawn,
+        DayLight.Day => Day,
+        DayLight.Dusk => Dusk,
+        _ => Night
+    };
 }
 
 /// <summary>The colors of the land at one time of day.</summary>
-public sealed record Light(Color Sky, Color SkyInk, Color FarHill, Color HillLow, Color HillHigh, Color Soil, Color Sun, Color Plant1, Color Plant2, Color Contour)
+public sealed record Light(Color Sky, Color SkyInk, Color FarHill, Color HillLow, Color HillHigh, Color Soil, Color Sun, Color Plant1, Color Plant2, Color Contour, Color Bloom)
 {
-    public Light(string sky, string skyInk, string farHill, string hillLow, string hillHigh, string soil, string sun, string plant1, string plant2, string contour)
+    public Light(string sky, string skyInk, string farHill, string hillLow, string hillHigh, string soil, string sun, string plant1, string plant2, string contour, string bloom)
         : this(Color.FromArgb(sky), Color.FromArgb(skyInk), Color.FromArgb(farHill), Color.FromArgb(hillLow), Color.FromArgb(hillHigh),
-            Color.FromArgb(soil), Color.FromArgb(sun), Color.FromArgb(plant1), Color.FromArgb(plant2), Color.FromArgb(contour)) { }
+            Color.FromArgb(soil), Color.FromArgb(sun), Color.FromArgb(plant1), Color.FromArgb(plant2), Color.FromArgb(contour), Color.FromArgb(bloom)) { }
 }
 
 public enum Weight { Regular, SemiBold, Bold }
@@ -71,12 +81,9 @@ public static class Icons
 {
     public const string Sprout = "M12 21V11 M12 11C12 7 9 4 4 4c0 4 3 7 8 7z M12 14c0-3 2.5-6 7-6 0 3.5-2.5 6-7 6z";
     public const string Chart = "M3 3v18h18 M7 15l4-4 3 3 5-6";
-    public const string Clock = "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M12 7v5l3 2";
-    public const string Plus = "M12 5v14 M5 12h14";
     public const string Close = "M6 6l12 12 M18 6 6 18";
     public const string Back = "M15 18l-6-6 6-6";
     public const string Check = "M20 6 9 17l-5-5";
-    public const string Bell = "M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9 M10.3 21a1.94 1.94 0 0 0 3.4 0";
     public const string Moon = "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z";
     public const string Calendar = "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2V7a2 2 0 0 1 2 -2z M16 3v4 M8 3v4 M3 11h18";
 }
@@ -84,8 +91,6 @@ public static class Icons
 /// <summary>Small helpers so pages read as layout, not property soup.</summary>
 internal static class UI
 {
-    public const double WatchThreshold = Risk.WatchThreshold;
-
     public const string HeadingFont = "Newsreader";
 
     public static string Font(Weight w) => w switch
@@ -112,6 +117,14 @@ internal static class UI
         heading.LineHeight = 1.1;
         SemanticProperties.SetHeadingLevel(heading, SemanticHeadingLevel.Level1);
         return heading;
+    }
+
+    /// <summary>The title of a card.</summary>
+    public static Label Title(string text)
+    {
+        var title = Text(text, 19, Weight.SemiBold);
+        SemanticProperties.SetHeadingLevel(title, SemanticHeadingLevel.Level2);
+        return title;
     }
 
     /// <summary>A paragraph.</summary>
@@ -300,17 +313,6 @@ internal static class UI
         if (value > 0) g.Add(new Border { BackgroundColor = fill, StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = height / 2 } }, 0);
         return g;
     }
-
-    public static Color RiskColor(double risk) => Risk.Level(risk) switch
-    {
-        RiskLevel.Danger => Theme.Danger,
-        RiskLevel.Watch => Theme.Watch,
-        _ => Theme.Calm
-    };
-
-    public static string Hour(int h) => TimeText.Hour(h);
-
-    public static string ShortHour(int h) => TimeText.ShortHour(h);
 
     public static Task Alert(string title, string message) =>
         Application.Current?.Windows.FirstOrDefault()?.Page?.DisplayAlertAsync(title, message, "OK") ?? Task.CompletedTask;

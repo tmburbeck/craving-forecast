@@ -50,11 +50,16 @@ public class App : Application
     private Page FirstPage()
     {
 #if DEBUG
-        // Lets ios-launch-check.sh photograph the signed-out screens, since it can't tap.
-        switch (Environment.GetEnvironmentVariable("SALUS_SCREEN"))
+        // Lets ios-launch-check.sh photograph screens it can't reach by tapping.
+        var screen = Environment.GetEnvironmentVariable("SALUS_SCREEN");
+        switch (screen)
         {
             case "slide-2": return new WelcomePage(1);
             case "slide-3": return new WelcomePage(2);
+            case "quiz": return _services.GetRequiredService<OnboardingPage>();
+            case "today" or "today-night":
+                _services.GetRequiredService<ForecastStore>().ShowExample();
+                return _services.GetRequiredService<HomePage>().Also(page => page.Look(screen == "today" ? 13.5 : 21));
             case "sign-up": return _services.GetRequiredService<AccountPage>();
             case "sign-in": return _services.GetRequiredService<AccountPage>().Also(page => page.SigningIn = true);
         }

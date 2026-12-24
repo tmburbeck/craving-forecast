@@ -1,18 +1,22 @@
 using CravingForecast.Mobile.Services;
 using Microsoft.Maui.Controls.Shapes;
-using ShapePath = Microsoft.Maui.Controls.Shapes.Path;
 
 namespace CravingForecast.Mobile.Pages;
 
-/// <summary>The main screen: Today and Insights tabs with the check-in button between them.</summary>
+/// <summary>The main screen: Today and Insights, with a floating bar that holds the check-in button between them.</summary>
 public sealed class HomePage : ContentPage
 {
+    /// <summary>The room the floating bar takes at the bottom, which each tab leaves free at its end.</summary>
+    public const double BarSpace = 92;
+
     private readonly ForecastStore _store;
     private readonly TodayView _today;
     private readonly InsightsView _insights;
     private readonly ContentView _host = new();
-    private readonly TabButton _todayTab;
-    private readonly TabButton _insightsTab;
+    private readonly BoxView _above = new();
+    private readonly BoxView _below = new();
+    private readonly Button _todayTab;
+    private readonly Button _insightsTab;
     private bool _showingInsights;
 
     public HomePage(ForecastStore store, AuthService auth, NudgeScheduler nudges)
@@ -20,45 +24,66 @@ public sealed class HomePage : ContentPage
         _store = store;
         _today = new TodayView(store);
         _insights = new InsightsView(store, auth, nudges);
-        _todayTab = new TabButton(Icons.Chart, "Today", () => Select(false));
-        _insightsTab = new TabButton(Icons.Clock, "Insights", () => Select(true));
+        _todayTab = Tab("Today", () => Select(false));
+        _insightsTab = Tab("Insights", () => Select(true));
+        var checkIn = Tab("Check in", async () => await Navigation.PushModalAsync(App.Instance.Create<CheckInPage>()));
+        checkIn.BackgroundColor = Theme.Leaf;
+        checkIn.TextColor = Theme.OnLeaf;
+        checkIn.HeightRequest = 60;
+        checkIn.CornerRadius = 30;
+        checkIn.MinimumWidthRequest = 112;
 
-        var plus = UI.Tile(Icons.Plus, Theme.Leaf, Colors.White, 60, 20, 26, 2.4);
-        plus.TranslationY = -22;
-        plus.Shadow = new Shadow { Brush = new SolidColorBrush(Theme.Link), Opacity = 0.32f, Radius = 20, Offset = new Point(0, 8) };
-        SemanticProperties.SetDescription(plus, "Check in");
-        plus.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(async () => await Navigation.PushModalAsync(App.Instance.Create<CheckInPage>())) });
-
-        var tabs = new Grid { Padding = new Thickness(24, 8, 24, 10), HeightRequest = 64 };
-        tabs.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-        tabs.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
-        tabs.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-        tabs.Add(_todayTab, 0);
-        tabs.Add(plus, 1);
-        tabs.Add(_insightsTab, 2);
-
-        var nav = new VerticalStackLayout
+        var tabs = new Grid
         {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star) }
+        };
+        tabs.Add(_todayTab, 0);
+        tabs.Add(checkIn, 1);
+        tabs.Add(_insightsTab, 2);
+        var bar = new Border
+        {
+            Content = tabs,
+            HeightRequest = 76,
+            Padding = new Thickness(8, 0),
+            Margin = new Thickness(16, 0, 16, 8),
+            VerticalOptions = LayoutOptions.End,
             BackgroundColor = Theme.Card,
-            Children = { new BoxView { HeightRequest = 1, Color = Theme.Border }, tabs }
+            StrokeThickness = 0,
+            StrokeShape = new RoundRectangle { CornerRadius = 38 },
+            Shadow = new Shadow { Brush = new SolidColorBrush(Theme.Shade), Opacity = 0.22f, Radius = 30, Offset = new Point(0, 10) }
         };
 
-        var grid = new Grid();
-        grid.RowDefinitions.Add(new RowDefinition(GridLength.Star));
-        grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        grid.Add(_host, 0, 0);
-        grid.Add(nav, 0, 1);
-        Content = grid;
+        // Two plain halves behind everything carry the sky up behind the clock and the soil down to the bottom edge.
+        var screen = new Grid
+        {
+            SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None),
+            RowDefinitions = { new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Star) }
+        };
+        var content = new Grid { SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.Container), Children = { _host, bar } };
+        screen.Add(_above, 0, 0);
+        screen.Add(_below, 0, 1);
+        screen.Add(content, 0, 0);
+        Grid.SetRowSpan(content, 2);
+        Content = screen;
+
+        _today.LightChanged += Light;
         Select(false);
     }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        Light();
         // Coming straight from the quiz, only the forecast is known; run the morning sync for nudges and prompts.
         if (_store.Synced) return;
         try { await _store.LoadAsync(); }
         catch { /* keep showing the forecast from onboarding; pull to refresh retries */ }
+    }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        SystemBars.UseDarkText(true);
     }
 
     protected override bool OnBackButtonPressed()
@@ -68,43 +93,41 @@ public sealed class HomePage : ContentPage
         return true;
     }
 
+    /// <summary>Shows another hour on Today.</summary>
+    public void Look(double hour) => _today.Look(hour);
+
     private void Select(bool insights)
     {
         _showingInsights = insights;
         _host.Content = insights ? _insights : _today;
-        _todayTab.SetActive(!insights);
-        _insightsTab.SetActive(insights);
+        Mark(_todayTab, "Today", !insights);
+        Mark(_insightsTab, "Insights", insights);
+        Light();
     }
 
-    private sealed class TabButton : VerticalStackLayout
+    private void Light()
     {
-        private readonly ShapePath _icon;
-        private readonly Label _label;
-        private readonly string _name;
+        var light = _showingInsights ? null : _today.Light;
+        _above.Color = light?.Sky ?? Theme.Page;
+        _below.Color = light?.Soil ?? Theme.Page;
+        SystemBars.UseDarkText(_above.Color.GetLuminosity() > .5f);
+    }
 
-        public TabButton(string icon, string label, Action onTap)
-        {
-            _name = label;
-            _icon = UI.Icon(icon, Theme.Muted, 22);
-            _label = UI.Text(label, 11, Weight.SemiBold, Theme.Muted);
-            _label.HorizontalOptions = LayoutOptions.Center;
-            Spacing = 4;
-            MinimumWidthRequest = 64;
-            MinimumHeightRequest = 44;
-            HorizontalOptions = LayoutOptions.Center;
-            VerticalOptions = LayoutOptions.Center;
-            Children.Add(_icon);
-            Children.Add(_label);
-            GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(onTap) });
-        }
+    private static Button Tab(string text, Action onTap)
+    {
+        var tab = UI.Plain(text, onTap, Theme.Ink);
+        tab.HeightRequest = 52;
+        tab.CornerRadius = 26;
+        tab.Padding = new Thickness(18, 0);
+        tab.MinimumWidthRequest = 88;
+        tab.HorizontalOptions = LayoutOptions.Center;
+        tab.VerticalOptions = LayoutOptions.Center;
+        return tab;
+    }
 
-        public void SetActive(bool active)
-        {
-            var color = active ? Theme.Link : Theme.Muted;
-            _icon.Stroke = new SolidColorBrush(color);
-            _label.TextColor = color;
-            _label.FontFamily = UI.Font(active ? Weight.Bold : Weight.SemiBold);
-            SemanticProperties.SetDescription(this, active ? $"{_name} tab, selected" : $"{_name} tab");
-        }
+    private static void Mark(Button tab, string name, bool active)
+    {
+        tab.BackgroundColor = active ? Theme.Soft : Colors.Transparent;
+        SemanticProperties.SetDescription(tab, active ? $"{name}, selected" : name);
     }
 }

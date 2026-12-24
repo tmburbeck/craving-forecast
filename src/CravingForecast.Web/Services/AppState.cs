@@ -152,7 +152,7 @@ public sealed class AppState(Api api)
 
     public Task SetSleepAsync(SleepQuality q) =>
         ApplyAsync(() => api.PutContextAsync(DateOnly.FromDateTime(DateTime.Now), new ContextRequest(q, null, null)),
-            q == SleepQuality.Poor ? "Thanks. Cravings may feel stronger today, so go easy on yourself." : "Thanks. Forecast updated.");
+            Replies.Sleep(q));
 
     public Task CheckInAsync(int level, IReadOnlyCollection<Cue> cues, Mood? mood)
     {
@@ -162,12 +162,7 @@ public sealed class AppState(Api api)
 
     public Task FeedbackAsync(ZoneDto zone, FeedbackVerdict verdict, int? hour) =>
         ApplyAsync(() => api.SendFeedbackAsync(new FeedbackRequest(DateOnly.FromDateTime(DateTime.Now), zone.StartHour, verdict, hour)),
-            verdict switch
-            {
-                FeedbackVerdict.Accurate => "Confirmed. Those rules gained trust.",
-                FeedbackVerdict.Missed => "Got it. That window will cool down.",
-                _ => "Thanks. I'll shift that window."
-            });
+            Replies.Feedback(verdict));
 
     private async Task ApplyAsync(Func<Task<ForecastDto>> call, string? notice)
     {

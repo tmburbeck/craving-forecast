@@ -36,6 +36,16 @@ public sealed class DayLandscape
         return t * t * (3 - 2 * t);
     }
 
+    /// <summary>The light at an hour, on a 24+ scale after midnight.</summary>
+    public static DayLight LightAt(double hour) => (hour % 24) switch
+    {
+        < 5 => DayLight.Night,
+        < 9 => DayLight.Dawn,
+        < 16.5 => DayLight.Day,
+        < 20 => DayLight.Dusk,
+        _ => DayLight.Night
+    };
+
     /// <summary>The top of the soil, <paramref name="x"/> being 0 to 1 across the sheet.</summary>
     public static double Ground(double x) => 232 + 12 * Math.Sin(x * 5.2 + 2.2);
 
@@ -71,6 +81,9 @@ public sealed class DayLandscape
     private static string Line(Func<double, double> y) =>
         "M" + string.Join("L", Enumerable.Range(0, 121).Select(i => $"{N(i / 120.0 * 1000)} {N(Math.Round(y(i / 120.0), 1))}"));
 }
+
+/// <summary>Four lights through the day. Each app's theme gives them colors.</summary>
+public enum DayLight { Dawn, Day, Dusk, Night }
 
 public enum PlantKind { Leafy, Flower, Grass }
 

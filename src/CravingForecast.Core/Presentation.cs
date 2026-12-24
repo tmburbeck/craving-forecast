@@ -78,6 +78,22 @@ public static class TimeText
     public static string Clock(DateTimeOffset time) => time.ToLocalTime().ToString("h:mm\u00A0tt");
 }
 
+/// <summary>The short reply on Today after someone answers a question there.</summary>
+public static class Replies
+{
+    public static string Sleep(SleepQuality answer) =>
+        answer == SleepQuality.Poor ? "Thanks. Cravings may feel stronger today, so go easy on yourself." : "Thanks. Forecast updated.";
+
+    public static string Feedback(FeedbackVerdict verdict) => verdict switch
+    {
+        FeedbackVerdict.Accurate => "Confirmed. Those rules gained trust.",
+        FeedbackVerdict.Missed => "Got it. That window will cool down.",
+        _ => "Thanks. I'll shift that window."
+    };
+
+    public const string Failed = "That didn't go through. Check your connection and try again.";
+}
+
 /// <summary>The weather-style headline at the top of Today.</summary>
 public sealed record Outlook(RiskLevel Now, bool InZone, string Status, string Headline, string Detail);
 

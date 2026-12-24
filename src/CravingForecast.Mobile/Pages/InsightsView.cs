@@ -38,7 +38,7 @@ public sealed class InsightsView : ContentView
                 .Also(b => { b.HorizontalOptions = LayoutOptions.Center; b.FontSize = 13; }),
             UI.Plain("Sign out", SignOut, Theme.Muted).Also(b => b.HorizontalOptions = LayoutOptions.Center),
             UI.Plain("Delete my account", DeleteAccount, Theme.Muted).Also(b => { b.HorizontalOptions = LayoutOptions.Center; b.FontSize = 13; }));
-        page.Padding = new Thickness(20, 16, 20, 28);
+        page.Padding = new Thickness(20, 16, 20, HomePage.BarSpace + 28);
         Content = new ScrollView { Content = page };
     }
 

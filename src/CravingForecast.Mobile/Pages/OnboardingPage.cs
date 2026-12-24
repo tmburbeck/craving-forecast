@@ -6,7 +6,7 @@ using Microsoft.Maui.Controls.Shapes;
 
 namespace CravingForecast.Mobile.Pages;
 
-/// <summary>Layer 1: the ~60 second quiz that picks the user's archetypes.</summary>
+/// <summary>Layer 1: the one-minute quiz that gives Salus a starting pattern.</summary>
 public sealed class OnboardingPage : ContentPage
 {
     private readonly ApiClient _api;
@@ -44,10 +44,10 @@ public sealed class OnboardingPage : ContentPage
         for (var i = 0; i < Quiz.Count; i++)
         {
             segments.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
-            segments.Add(new BoxView { HeightRequest = 6, CornerRadius = 3, Color = i < _step ? Theme.NightLeaf : i == _step ? Theme.Leaf : Theme.Chip }, i);
+            segments.Add(new BoxView { HeightRequest = 6, CornerRadius = 3, Color = i < _step ? Theme.Leaf : i == _step ? Theme.Watch : Theme.Chip }, i);
         }
         var bar = new Grid { ColumnSpacing = 12 };
-        bar.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(44)));
+        bar.ColumnDefinitions.Add(new ColumnDefinition(new GridLength(48)));
         bar.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
         if (_step > 0) bar.Add(UI.IconButton(Icons.Back, "Back", () => { _step--; Render(); }), 0);
         bar.Add(segments, 1);
@@ -55,9 +55,9 @@ public sealed class OnboardingPage : ContentPage
 
         var body = UI.Stack(18);
         if (_step == 0)
-            body.Children.Add(UI.Text("Nine quick taps match you to a craving archetype, so your forecast works from today.", 15, Weight.Regular, Theme.Body));
+            body.Children.Add(UI.Body("Nine quick taps give Salus a starting pattern, so your forecast works from today."));
         body.Children.Add(UI.Heading(q.Text));
-        if (q.Multi) body.Children.Add(UI.Text("Pick all that apply", 13, Weight.SemiBold, Theme.Muted));
+        if (q.Multi) body.Children.Add(UI.Text("Pick all that apply", 14, Weight.SemiBold, Theme.Muted));
         var options = UI.Stack(10);
         foreach (var o in q.Options) options.Children.Add(Option(o.Label, IsSelected(q, o.Value), () => Pick(q, o.Value)));
         body.Children.Add(options);
@@ -68,10 +68,10 @@ public sealed class OnboardingPage : ContentPage
         grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
         grid.RowDefinitions.Add(new RowDefinition(GridLength.Star));
         grid.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        grid.Add(UI.Stack(14, bar, UI.Text($"Question {_step + 1} of {Quiz.Count} · about a minute", 13, Weight.SemiBold, Theme.Muted))
+        grid.Add(UI.Stack(14, bar, UI.Text($"Question {_step + 1} of {Quiz.Count} · about a minute", 14, Weight.SemiBold, Theme.Muted))
             .WithPadding(new Thickness(20, 16, 20, 0)), 0, 0);
         grid.Add(new ScrollView { Content = body.WithPadding(new Thickness(20, 18, 20, 20)) }, 0, 1);
-        grid.Add(UI.Footer(action), 0, 2);
+        grid.Add(new ContentView { Content = action, Padding = new Thickness(20, 12, 20, 24) }, 0, 2);
         Content = grid;
     }
 
@@ -81,25 +81,24 @@ public sealed class OnboardingPage : ContentPage
         var dot = new Ellipse
         {
             WidthRequest = 22, HeightRequest = 22,
-            Stroke = new SolidColorBrush(selected ? Theme.Leaf : Theme.Outline), StrokeThickness = 2,
-            Fill = new SolidColorBrush(selected ? Theme.Leaf : Theme.Card),
+            Stroke = new SolidColorBrush(selected ? Theme.OnDark : Theme.Outline), StrokeThickness = 2,
+            Fill = new SolidColorBrush(selected ? Theme.OnDark : Theme.Card),
             VerticalOptions = LayoutOptions.Center
         };
         var row = new Grid { ColumnSpacing = 12 };
         row.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
         row.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
-        row.Add(UI.Text(label, 16, Weight.SemiBold).Also(l => l.VerticalOptions = LayoutOptions.Center), 0);
+        row.Add(UI.Text(label, 17, Weight.SemiBold, selected ? Theme.OnDark : Theme.Ink).Also(l => l.VerticalOptions = LayoutOptions.Center), 0);
         row.Add(dot, 1);
 
         var card = new Border
         {
             Content = row,
-            MinimumHeightRequest = 56,
-            Padding = new Thickness(18, 12),
-            BackgroundColor = selected ? Theme.Soft : Theme.Card,
-            Stroke = selected ? Theme.Leaf : Theme.Border,
-            StrokeThickness = 2,
-            StrokeShape = new RoundRectangle { CornerRadius = 16 }
+            MinimumHeightRequest = 58,
+            Padding = new Thickness(22, 12),
+            BackgroundColor = selected ? Theme.NightLeaf : Theme.Card,
+            StrokeThickness = 0,
+            StrokeShape = new RoundRectangle { CornerRadius = 29 }
         };
         card.GestureRecognizers.Add(new TapGestureRecognizer { Command = new Command(onTap) });
         SemanticProperties.SetDescription(card, selected ? $"{label}, selected" : label);
@@ -137,9 +136,9 @@ public sealed class OnboardingPage : ContentPage
             _store.Seed(res.Forecast);
             App.Instance.Show<HomePage>();
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            await DisplayAlertAsync("Couldn't save your answers", $"Check your connection and try again.\n\n{ex.Message}", "OK");
+            await DisplayAlertAsync("Couldn't save your answers", "Check your connection and try again.", "OK");
             _busy = false; Render();
         }
     }

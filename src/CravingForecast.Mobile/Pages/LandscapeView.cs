@@ -6,32 +6,53 @@ namespace CravingForecast.Mobile.Pages;
 
 /// <summary>
 /// The day as hills, with the sun on the hour being looked at. The shapes come from <see cref="DayLandscape"/>, which the web app draws too.
-/// Plants follow the clock only, never what someone did. Give it a height of 300.
+/// Plants follow the clock only, never what someone did. The land fills the bottom 300; anything above it is sky.
 /// </summary>
 internal sealed class LandscapeView : GraphicsView
 {
-    public LandscapeView(ForecastDto forecast, double hour, Light light)
+    private readonly LandscapeDrawing _drawing;
+
+    public LandscapeView(ForecastDto forecast, double hour)
     {
         HeightRequest = DayLandscape.Height;
         InputTransparent = true;
-        Drawable = new LandscapeDrawing(new DayLandscape(forecast), hour, light);
+        Drawable = _drawing = new LandscapeDrawing(new DayLandscape(forecast)) { Hour = hour };
+    }
+
+    public void Look(double hour)
+    {
+        _drawing.Hour = hour;
+        Invalidate();
     }
 }
 
-internal sealed class LandscapeDrawing(DayLandscape land, double hour, Light light) : IDrawable
+internal sealed class LandscapeDrawing(DayLandscape land) : IDrawable
 {
+    // Reading a path from text is slow enough to notice while someone looks through their day, so keep the ones that don't change.
+    private readonly Dictionary<(string Path, float Down), PathF> _wide = [];
+    private float _wideFor;
+
+    public double Hour { get; set; }
+
     public void Draw(ICanvas canvas, RectF area)
     {
         canvas.SaveState();
         canvas.ClipRectangle(area);
-        canvas.Translate(area.X, area.Y);
+        canvas.Translate(area.X, area.Bottom - (float)DayLandscape.Height);
         canvas.Antialias = true;
         canvas.StrokeLineCap = LineCap.Round;
         canvas.StrokeLineJoin = LineJoin.Round;
-        float width = area.Width, height = (float)DayLandscape.Height;
+        var light = Theme.LightAt(Hour);
+        float width = area.Width, height = (float)DayLandscape.Height, above = Math.Max(0, area.Height - height);
+        if (width != _wideFor) { _wide.Clear(); _wideFor = width; }
 
         // Lines keep their thickness because only the shapes stretch, not the canvas.
-        PathF Wide(string path, float down = 0) => Shape(path, Matrix3x2.CreateScale(width / (float)DayLandscape.Width, 1) * Matrix3x2.CreateTranslation(0, down));
+        PathF Wide(string path, float down = 0)
+        {
+            if (!_wide.TryGetValue((path, down), out var shape))
+                _wide[(path, down)] = shape = Shape(path, Matrix3x2.CreateScale(width / (float)DayLandscape.Width, 1) * Matrix3x2.CreateTranslation(0, down));
+            return shape;
+        }
         void Fade(PathF shape, float top, float bottom, Color from, Color to)
         {
             canvas.SetFillPaint(new LinearGradientPaint([new PaintGradientStop(0, from), new PaintGradientStop(1, to)], new Point(0, 0), new Point(0, 1)), new RectF(0, top, width, bottom - top));
@@ -50,14 +71,14 @@ internal sealed class LandscapeDrawing(DayLandscape land, double hour, Light lig
         }
 
         canvas.FillColor = light.Sky;
-        canvas.FillRectangle(0, 0, width, height);
+        canvas.FillRectangle(0, -above, width, height + above);
 
         Fill(Wide(DayLandscape.Closed(DayLandscape.FarHill)), light.FarHill.WithAlpha(.5f));
         Fill(Wide(DayLandscape.Closed(DayLandscape.BackHill)), light.FarHill);
         for (var i = 0; i < 4; i++) Line(Wide(DayLandscape.BackHill, 8 + i * 9), light.SkyInk, .16 - i * .033);
         Fade(Box(0, 110, width, 110), 110, 220, light.Sky.WithAlpha(0), light.Sky.WithAlpha(.5f));
 
-        Sun(canvas, (float)land.Curve.Along(hour) * width, (float)land.Y(hour) - 16);
+        Sun(canvas, light, (float)land.Curve.Along(Hour) * width, (float)land.Y(Hour) - 16);
 
         var hill = Wide(DayLandscape.Closed(land.Ridge));
         Fade(hill, 65, 165, light.HillHigh, light.HillLow);
@@ -69,7 +90,7 @@ internal sealed class LandscapeDrawing(DayLandscape land, double hour, Light lig
             Fill(Shape(DayLandscape.TreeShape, Matrix3x2.CreateTranslation((float)x * width - 30, height * .69f - 38)), Theme.Shade.WithAlpha(.42f));
 
         var plants = DayLandscape.Plants.Where(p => roomy || !p.Roomy).ToList();
-        foreach (var p in plants) DrawPlant(canvas, p, (float)p.X * width, (float)DayLandscape.Ground(p.X) + 9);
+        foreach (var p in plants) DrawPlant(canvas, light, p, (float)p.X * width, (float)DayLandscape.Ground(p.X) + 9);
 
         Fill(Wide(DayLandscape.Closed(DayLandscape.FrontHill)), light.Soil);
         Line(Wide(DayLandscape.FrontHill, 17), Theme.SoilLine, .3);
@@ -87,7 +108,7 @@ internal sealed class LandscapeDrawing(DayLandscape land, double hour, Light lig
         canvas.RestoreState();
     }
 
-    private void Sun(ICanvas canvas, float x, float y)
+    private static void Sun(ICanvas canvas, Light light, float x, float y)
     {
         const float glow = 205;
         canvas.SetFillPaint(new RadialGradientPaint(
@@ -100,9 +121,9 @@ internal sealed class LandscapeDrawing(DayLandscape land, double hour, Light lig
         canvas.FillCircle(x, y, 17);
     }
 
-    private void DrawPlant(ICanvas canvas, Plant p, float x, float y)
+    private void DrawPlant(ICanvas canvas, Light light, Plant p, float x, float y)
     {
-        var open = land.Opened(hour, p.X);
+        var open = land.Opened(Hour, p.X);
         var size = (float)(.66 * (.3 + .7 * open));
         var place = Matrix3x2.CreateScale(size) * Matrix3x2.CreateTranslation(x, y);
         var green = p.Shade == 1 ? light.Plant1 : light.Plant2;
@@ -122,7 +143,7 @@ internal sealed class LandscapeDrawing(DayLandscape land, double hour, Light lig
         }
         if (p.Head.Length == 0 || open < .55) return;
         var head = Shape(p.Head, place);
-        canvas.FillColor = Theme.Bloom;
+        canvas.FillColor = light.Bloom;
         canvas.FillPath(head);
         canvas.StrokeColor = Theme.Ink.WithAlpha(.28f);
         canvas.StrokeSize = .8f * size;

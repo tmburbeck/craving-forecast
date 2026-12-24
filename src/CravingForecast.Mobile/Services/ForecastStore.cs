@@ -44,6 +44,21 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
         Changed?.Invoke();
     }
 
+#if DEBUG
+    /// <summary>An example day, so the simulator can show Today without an account.</summary>
+    public void ShowExample()
+    {
+        Forecast = CravingForecast.Core.Presentation.DayLandscape.Example with
+        {
+            Date = DateOnly.FromDateTime(DateTime.Now),
+            Zones = [new(14, 16, "2–4 PM", Trigger.Slump, .85), new(19, 20, "7–8 PM", Trigger.Tv, .7)]
+        };
+        NeedsSleepTap = true;
+        Pending = [Forecast.Zones[0]];
+        Synced = true;
+    }
+#endif
+
     public void Seed(ForecastDto forecast)
     {
         Forecast = forecast;

@@ -46,7 +46,7 @@ public sealed class WelcomePage : ContentPage
         {
             HeightRequest = 300,
             Padding = _slide == 0 ? 0 : 24,
-            BackgroundColor = _slide == 0 ? Theme.Day.Sky : Theme.Soft,
+            BackgroundColor = _slide == 0 ? Theme.LightAt(13.5).Sky : Theme.Soft,
             StrokeThickness = 0,
             StrokeShape = new RoundRectangle { CornerRadius = 28 },
             Content = _slide switch { 0 => DayArt(), 1 => NudgeArt(), _ => PrivacyArt() }
@@ -99,7 +99,7 @@ public sealed class WelcomePage : ContentPage
 
     private static View DayArt()
     {
-        var land = new LandscapeView(DayLandscape.Example, 13.5, Theme.Day);
+        var land = new LandscapeView(DayLandscape.Example, 13.5);
         SemanticProperties.SetDescription(land, "A day drawn as hills, rising in the afternoon and again in the evening");
         return land;
     }
