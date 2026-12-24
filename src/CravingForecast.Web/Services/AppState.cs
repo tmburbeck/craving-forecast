@@ -10,7 +10,7 @@ public sealed class AppState(Api api)
     public ForecastDto? Forecast { get; private set; }
     public IReadOnlyList<ZoneDto> Pending { get; private set; } = [];
 
-    /// <summary>The last confirmation to show on Today ("Logged. Your forecast just updated.").</summary>
+    /// <summary>The last confirmation to show on Today ("Thanks. Forecast updated."). A check-in ends on its own screen instead.</summary>
     public string? Notice { get; set; }
 
     public event Action? Changed;
@@ -51,7 +51,7 @@ public sealed class AppState(Api api)
             q == SleepQuality.Poor ? "Thanks. Cravings may feel stronger today, so go easy on yourself." : "Thanks. Forecast updated.");
 
     public Task CheckInAsync(int level, IEnumerable<Trigger> context) =>
-        ApplyAsync(() => api.CheckInAsync(new CheckInRequest(level, [.. context], null)), "Logged. Your forecast just updated.");
+        ApplyAsync(() => api.CheckInAsync(new CheckInRequest(level, [.. context], null)), null);
 
     public Task FeedbackAsync(ZoneDto zone, FeedbackVerdict verdict, int? hour) =>
         ApplyAsync(() => api.SendFeedbackAsync(new FeedbackRequest(DateOnly.FromDateTime(DateTime.Now), zone.StartHour, verdict, hour)),
@@ -62,7 +62,7 @@ public sealed class AppState(Api api)
                 _ => "Thanks. I'll shift that window."
             });
 
-    private async Task ApplyAsync(Func<Task<ForecastDto>> call, string notice)
+    private async Task ApplyAsync(Func<Task<ForecastDto>> call, string? notice)
     {
         Forecast = await call();
         Pending = await api.GetPendingFeedbackAsync();

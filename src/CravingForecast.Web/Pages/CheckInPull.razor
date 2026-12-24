@@ -1,0 +1,78 @@
+@page "/checkin/pull"
+@layout AppLayout
+@inject AppState State
+@inject NavigationManager Nav
+
+<PageTitle>Check in · Salus</PageTitle>
+<div class="step">
+    <div class="step-body">
+        <a class="btn icon-btn" href="checkin" aria-label="Back"><Icon Name="back" Size="20" Stroke="2.2" /></a>
+        <h1 class="heading">What's the pull like?</h1>
+        <p class="body">Slide, and let it open until it feels right.</p>
+
+        <flower-drag>
+            <craving-flower level="@_level" aria-hidden="true"></craving-flower>
+            @if (CheckInScale.ShowNumbers && _level > 0) { <span class="flower-number" aria-hidden="true">@_level</span> }
+            <span class="flower-word" aria-hidden="true">@Word</span>
+            <span class="flower-track" style="--at:@(_level * 10)%" aria-hidden="true"></span>
+            <input type="range" min="0" max="10" step="1" value="@_level" @oninput="Slide" aria-label="Strength of the craving" aria-valuetext="@Word" />
+        </flower-drag>
+
+        <div class="stack" style="--gap:10px">
+            <h2 class="label" id="around">Anything around it? <span class="muted" style="font-weight:500">Optional</span></h2>
+            <div class="wrap" role="group" aria-labelledby="around">
+                @foreach (var (tag, label) in TriggerLabels.All)
+                {
+                    var on = _tags.Contains(tag);
+                    <button class="pill" aria-pressed="@(on ? "true" : "false")" @onclick="() => Toggle(tag)">
+                        @if (on) { <svg class="pill-leaf" viewBox="0 0 22 20" aria-hidden="true"><path d="M1 18C2 6 10 1 21 2C21 13 13 19 1 18Z" /></svg> }@label
+                    </button>
+                }
+            </div>
+        </div>
+
+        <p class="small" style="font-weight:600">@Notes.Hunger</p>
+        <div class="pair">
+            @if (_error) { <p class="error" role="alert">Couldn't save that. Check your connection and try again, or ride the wave anyway.</p> }
+            <button class="btn btn-primary quiet" disabled="@(_level == 0 || _busy)" @onclick="@(() => SaveThen("checkin/done"))">Just note it</button>
+            <button class="btn btn-primary" disabled="@_busy" @onclick="Ride">Ride the wave</button>
+        </div>
+        <a class="btn btn-plain muted small support" href="support">Find support</a>
+    </div>
+</div>
+
+@code {
+    private readonly HashSet<Trigger> _tags = [];
+    private int _level; // 0 until someone moves the flower, so nobody saves an answer they didn't give
+    private bool _busy;
+    private bool _error;
+
+    private string Word => _level == 0 ? "Slide to open it" : CheckInScale.Word(_level);
+
+    private void Slide(ChangeEventArgs e) => _level = int.TryParse(e.Value?.ToString(), out var level) ? level : _level;
+
+    private void Toggle(Trigger t) { if (!_tags.Remove(t)) _tags.Add(t); }
+
+    /// <summary>The wave is there for anyone who wants it: with nothing to save, or after saving has failed once.</summary>
+    private Task Ride()
+    {
+        if (_level > 0 && !_error) return SaveThen("checkin/wave");
+        Nav.NavigateTo("checkin/wave");
+        return Task.CompletedTask;
+    }
+
+    private async Task SaveThen(string next)
+    {
+        if (_busy || _level == 0) return;
+        _busy = true;
+        _error = false;
+        try
+        {
+            await State.CheckInAsync(_level, _tags);
+            Nav.NavigateTo(next);
+        }
+        catch (SignedOutException) { State.Reset(); Nav.NavigateTo("signin"); }
+        catch (Exception) { _error = true; }
+        finally { _busy = false; }
+    }
+}
