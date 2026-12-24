@@ -46,7 +46,7 @@ for screen in slide-2 slide-3 sign-up sign-in quiz today today-night today-quest
   check-in-ask check-in-hunger check-in-eat check-in-pull check-in-wave check-in-choices check-in-done insights delete-account; do
   SIMCTL_CHILD_SALUS_API_URL=http://localhost:9/ SIMCTL_CHILD_SALUS_SCREEN=$screen \
     xcrun simctl launch --terminate-running-process "$phone" "$id"
-  sleep 8
+  sleep 16 # a busy Mac can still be showing the launch screen after 8
   xcrun simctl io "$phone" screenshot "$shots/iphone-$screen.png"
 done
 xcrun simctl shutdown "$phone"

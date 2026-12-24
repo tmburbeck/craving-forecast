@@ -137,7 +137,7 @@ public sealed class CheckInPage : ContentPage
 
     private static VerticalStackLayout Column(params View[] views) => UI.Stack(14, views).WithPadding(new Thickness(24, 16, 24, 20));
 
-    private static View End(params View[] views) => UI.Stack(12, views).WithPadding(new Thickness(24, 8, 24, 16));
+    private static View End(params View[] views) => UI.Stack(12, views).WithPadding(new Thickness(24, 16));
 
     private static Label Lead(string text, Color? color = null)
     {
