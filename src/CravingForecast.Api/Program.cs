@@ -445,6 +445,13 @@ me.MapPost("/checkout", async (CheckoutRequest r, ClaimsPrincipal user, IUserSto
 me.MapGet("/week", async (ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
     await store.GetAsync(UserId(user)) is { } u ? Results.Ok(svc.Week(u)) : Results.NotFound());
 
+// Takes on the last slide's idea, or lets it go. The server works out which idea that is, so nothing about it comes from the app.
+me.MapPut("/week/experiment", async (TryRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
+{
+    var dto = await store.UpdateAsync(UserId(user), u => { svc.Try(u, r.Try); return svc.Week(u); });
+    return dto is null ? Results.NotFound() : Results.Ok(dto);
+});
+
 // ---------- Nudges for the device to schedule as local notifications ----------
 me.MapGet("/nudges", async (int? days, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
     await store.GetAsync(UserId(user)) is { } u

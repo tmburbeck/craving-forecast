@@ -485,13 +485,20 @@ try {
     const slides = [
       { scene: 'Opening', title: 'Your week', lines: ['A short look back, from your own answers.'] },
       { scene: 'When', title: 'When cravings came', lines: ['Mostly in the afternoon.', 'The pull often felt lighter than the week before.'], hills: [0.25, 1, 0.5, 0.25] },
-      { scene: 'Around', title: 'What was around them', lines: [`It had often been a while since you ate. That can be hunger. ${hungry}`],
+      { scene: 'Tried', title: 'What you tried', lines: ['You chose “Check in before the screen”.', 'The pull was quieter than the week before. What you tried may be part of that.'], hills: [0.9, 0.45] },
+      { scene: 'Around', title: 'What was around them', lines: ['The bigger the cloud, the more often it was there.'],
         clouds: [{ text: 'A while since eating', size: 3 }, { text: 'TV or scrolling', size: 2 }, { text: 'Stressed', size: 2 }, { text: 'The usual time', size: 1 }] },
+      { scene: 'Rhythm', title: 'Your hunger rhythm', lines: [`Your cravings often followed a long gap without food. That's hunger, not a lack of willpower. ${hungry}`] },
       { scene: 'Sleep', title: 'Sleep made a difference', lines: ['The pull was often stronger on days after a short night.'] },
       { scene: 'Working', title: "What's working", lines: ['You noticed when you were hungry. Listening to that is a real skill.', 'Eating what you wanted often felt better than you expected.', "You checked in with yourself, and that's what makes the forecast yours."] },
       { scene: 'Focus', title: 'Eat before the pull gets loud', lines: ["Signs of hunger were often there. Try eating something you like a little earlier in the afternoon. Any time you're hungry, eat."] },
     ];
-    await page.route('**/api/me/week', r => r.fulfill({ json: { from: '2026-12-14', to: '2026-12-20', slides } }));
+    const story = { from: '2026-12-14', to: '2026-12-20', slides, offer: true, trying: null };
+    await page.route('**/api/me/week', r => r.fulfill({ json: story }));
+    await page.route('**/api/me/week/experiment', r => {
+      story.trying = r.request().postDataJSON().try ? slides.at(-1).title : null;
+      return r.fulfill({ json: story });
+    });
     await page.reload();
     await open.scrollIntoViewIfNeeded();
     await settled(page);
@@ -515,16 +522,24 @@ try {
       else if (i === 1) await page.mouse.click(340, 380);
       else if (i < slides.length - 1) await page.keyboard.press('ArrowRight');
     }
+    // One tap takes the last idea on, and another lets it go.
+    await page.getByRole('button', { name: "I'll try it" }).click();
+    await page.getByText("You're trying this.").waitFor();
+    await page.screenshot({ path: `${out}/week-trying-phone.png` });
+    await page.getByRole('button', { name: 'Not this week' }).click();
+    await page.getByRole('button', { name: "I'll try it" }).click();
     await page.setViewportSize(sizes.desktop);
     await settled(page);
     await page.screenshot({ path: `${out}/week-desktop.png` });
     await page.setViewportSize(sizes.phone);
-    await page.mouse.click(40, 380);
+    await page.mouse.click(40, 600);
     await heading(slides.length - 2).waitFor();
     await page.getByRole('button', { name: 'Next' }).click();
     await page.getByRole('link', { name: 'Done' }).click();
     await page.waitForURL('**/insights');
+    await page.getByText("You're trying: Eat before the pull gets loud.").waitFor();
     await page.unroute('**/api/me/week');
+    await page.unroute('**/api/me/week/experiment');
   });
 
   await step('a check-in that cannot be saved says so, and the wave is still there', async () => {

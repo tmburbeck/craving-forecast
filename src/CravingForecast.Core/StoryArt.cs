@@ -34,6 +34,8 @@ public sealed record StoryArt(double Hour, IReadOnlyList<StoryShape> Shapes, IRe
         StoryScene.Around => new(12, [Far(250), .. Hill(x => 300 + 16 * Math.Sin(x / 62)), .. Earth], Meadow(.62), []),
         StoryScene.Sleep => new(23, [.. Disc(110, 96, 24), Far(262), .. Hill(x => 312 - 160 * Bump(x, 110, 52) - 62 * Bump(x, 290, 52)), .. Earth], [],
             [(110, "After a short night"), (290, "Other days")]),
+        StoryScene.Tried => Tried(slide.Hills ?? [0, 0]),
+        StoryScene.Rhythm => new(18, [.. Disc(330, 118, 24), Far(262), .. Hill(x => 306 - 36 * Bump(x, 60, 34) - 78 * Bump(x, 180, 40) - 138 * Bump(x, 330, 56)), .. Earth], Meadow(.5, .4), []),
         StoryScene.Working => new(12, [.. Rays(200, 214), .. Disc(200, 214, 44), Far(268), .. Hill(x => 296 + 14 * Math.Sin(x / 70 + 2)), .. Earth], Meadow(.9), []),
         StoryScene.Focus => new(18, [.. Disc(276, 132, 24), Far(236), .. Hill(x => 306 - 146 * Bump(x, 276, 92)), Path, .. Earth], Meadow(.6, .5), []),
         _ => new(7, [.. Disc(292, 196, 34), Far(236), .. Hill(x => 278 + 26 * Math.Sin(x / 74 + .4)), .. Earth], Meadow(.86), [])
@@ -45,6 +47,10 @@ public sealed record StoryArt(double Hour, IReadOnlyList<StoryShape> Shapes, IRe
         double Y(double x) => 316 - 150 * Math.Cbrt(Enumerable.Range(0, 4).Sum(i => Math.Pow(hills[i] * Bump(x, Places[i], 40), 3))) + 4 * Math.Sin(x / 30);
         return new(Hours[top], [.. Disc(Places[top], Y(Places[top]) - 38, 17), Far(262), .. Hill(Y), .. Earth], [], [.. Places.Zip(Names)]);
     }
+
+    private static StoryArt Tried(IReadOnlyList<double> weeks) => new(9,
+        [.. Disc(200, 124, 22), Far(262), .. Hill(x => 316 - 150 * (weeks[0] * Bump(x, 110, 50) + weeks[1] * Bump(x, 290, 50)) + 3 * Math.Sin(x / 30)), .. Earth], [],
+        [(110, "The week before"), (290, "Last week")]);
 
     private static double Bump(double x, double at, double wide) => Math.Exp(-(x - at) * (x - at) / (2 * wide * wide));
 

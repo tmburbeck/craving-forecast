@@ -41,6 +41,9 @@ public sealed class UserState
     /// <summary>Keyed by yyyy-MM-dd, like Contexts. Answers to an evening question that isn't asked any more, kept until someone erases them.</summary>
     public Dictionary<string, NightAnswer> Nights { get; set; } = [];
 
+    /// <summary>What someone chose to try after a weekly story: at most last week's, for its result, and the current one.</summary>
+    public List<Experiment> Experiments { get; set; } = [];
+
     /// <summary>Null unless someone turned the GLP-1 mode on. Turning it off deletes it.</summary>
     public GlpMode? Glp { get; set; }
 
@@ -55,6 +58,7 @@ public sealed class UserState
         Loops.Clear();
         Fullness.Clear();
         Nights.Clear();
+        Experiments.Clear(); // one can be about a feeling
         CheckIns = [.. CheckIns.Select(c => c with { Mood = null, Cues = c.Cues is { } cues ? [.. cues.Where(x => !Core.Cues.NeedsPermission(x))] : null })];
     }
 

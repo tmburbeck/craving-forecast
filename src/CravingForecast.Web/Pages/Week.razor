@@ -33,6 +33,18 @@
                     {
                         @foreach (var x in slide.Lines) { <p>@x</p> }
                     }
+                    @if (slide.Scene == StoryScene.Focus && story.Offer)
+                    {
+                        <div class="story-try" role="status">
+                            @if (story.Trying is null) { <button class="btn story-btn go" disabled="@_busy" @onclick="() => Try(true)">@WeeklyText.Try</button> }
+                            else
+                            {
+                                <p><b>@WeeklyText.Trying</b></p>
+                                <button class="btn story-undo" disabled="@_busy" @onclick="() => Try(false)">@WeeklyText.StopTrying</button>
+                            }
+                            @if (_failed) { <p role="alert">That didn't go through. Check your connection and try again.</p> }
+                        </div>
+                    }
                     @if (slide.Clouds is { } clouds)
                     {
                         <ul class="story-clouds" aria-label="@slide.Title">@foreach (var c in clouds) { <li class="size-@c.Size">@c.Text</li> }</ul>
@@ -65,7 +77,7 @@ else if (_story is not null || _error)
     private StoryDto? _story;
     private StoryArt? _art;
     private int _at;
-    private bool _error, _moved;
+    private bool _error, _moved, _busy, _failed;
     private ElementReference _title;
 
     private string StoryLight => DayLandscape.LightAt(_art!.Hour).ToString().ToLowerInvariant();
@@ -78,6 +90,22 @@ else if (_story is not null || _error)
         try { _story = await Api.GetWeekAsync(); Show(0); }
         catch (SignedOutException) { State.Reset(); Nav.NavigateTo("signin"); }
         catch (Exception) { _error = true; }
+    }
+
+    private async Task Try(bool yes)
+    {
+        if (_busy) return;
+        _busy = true;
+        _failed = false;
+        try
+        {
+            var story = await Api.TryAsync(yes);
+            _story = story;
+            _at = Math.Max(0, story.Slides.Count - 1);
+        }
+        catch (SignedOutException) { State.Reset(); Nav.NavigateTo("signin"); }
+        catch (Exception) { _failed = true; }
+        finally { _busy = false; }
     }
 
     private void OnKey(KeyboardEventArgs e)

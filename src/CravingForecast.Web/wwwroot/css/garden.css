@@ -269,7 +269,8 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 8; pointer-events
 .story-art { position: absolute; left: 0; bottom: 0; width: 100%; display: block; overflow: visible; }
 .story-art text { fill: var(--on-dark); font: 600 14px var(--font-body); text-anchor: middle; }
 .story-art .plant .size { transform: none; }
-.story-words { position: relative; z-index: 1; padding: 22px 24px 0; font-size: 19px; line-height: 1.4; display: flex; flex-direction: column; gap: 12px; animation: rise .5s cubic-bezier(.2, .8, .3, 1) both; }
+/* Taps pass through the words to the halves behind them, except on their own buttons. */
+.story-words { position: relative; z-index: 2; pointer-events: none; padding: 22px 24px 0; font-size: 19px; line-height: 1.4; display: flex; flex-direction: column; gap: 12px; animation: rise .5s cubic-bezier(.2, .8, .3, 1) both; }
 .story-words .hero { font-size: 40px; line-height: 1.08; outline: none; }
 .story-kicker { font-weight: 600; font-size: 16px; }
 .story-list { gap: 12px; } .story-list li::before { top: .55em; }
@@ -278,7 +279,7 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 8; pointer-events
 .story-clouds li::before, .story-clouds li::after { content: ""; position: absolute; z-index: -1; border-radius: 50%; background: inherit; }
 .story-clouds li::before { width: 44px; height: 38px; left: 20%; top: -14px; } .story-clouds li::after { width: 32px; height: 28px; left: 48%; top: -9px; }
 .story-clouds .size-1 { font-size: 15px; } .story-clouds .size-2 { font-size: 19px; padding: 16px 28px; } .story-clouds .size-3 { font-size: 24px; padding: 20px 36px; }
-.story-taps { position: absolute; z-index: 2; inset: 0; display: grid; grid-template-columns: 1fr 2fr; }
+.story-taps { position: absolute; z-index: 1; inset: 0; display: grid; grid-template-columns: 1fr 2fr; }
 .story-foot { position: relative; z-index: 3; display: flex; justify-content: space-between; gap: 12px; padding: 0 20px max(18px, env(safe-area-inset-bottom)); }
 .story-btn { min-width: 104px; min-height: 50px; padding: 0 22px; border-radius: 25px; background: rgba(251, 248, 240, .16); color: var(--on-dark); font-size: 17px; font-weight: 600; }
 .story-btn.go { margin-left: auto; background: var(--card); color: var(--ink); }
@@ -293,3 +294,7 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 8; pointer-events
 .card.weekly .story-art { bottom: -60px; }
 @media (min-width: 500px) { .card.weekly .story-art { bottom: -130px; } }
 @media (prefers-reduced-motion: reduce) { .story-words { animation: none; } }
+.story-try .btn { pointer-events: auto; }
+.story-try { align-self: flex-start; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.story-try .go { margin-left: 0; background: var(--leaf); color: var(--on-leaf); }
+.story-undo { min-height: 44px; padding: 0; background: none; color: inherit; font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }

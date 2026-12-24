@@ -41,7 +41,7 @@ internal sealed class WeeklyView : ContentView
     {
         var picture = new GraphicsView { Drawable = new StoryDrawing(below: 60), BackgroundColor = Colors.Transparent, InputTransparent = true };
         AutomationProperties.SetIsInAccessibleTree(picture, false);
-        var words = UI.Stack(6, UI.Title(WeeklyText.CardTitle), UI.Text(WeeklyText.CardLine, 16).Also(l => l.LineHeight = 1.15));
+        var words = UI.Stack(6, UI.Title(WeeklyText.CardTitle), UI.Text(story.Trying is { } trying ? WeeklyText.CardTrying(trying) : WeeklyText.CardLine, 16).Also(l => l.LineHeight = 1.15));
         words.HorizontalOptions = LayoutOptions.Start;
         words.MaximumWidthRequest = 200; // clear of the sun
         words.Margin = new Thickness(22);
@@ -61,7 +61,7 @@ internal sealed class WeeklyView : ContentView
     {
         if (_opening) return; // a double tap opens it once
         _opening = true;
-        try { await Navigation.PushModalAsync(new StoryPage(story)); }
+        try { await Navigation.PushModalAsync(new StoryPage(_store, story) { Changed = changed => Content = Card(changed) }); }
         finally { _opening = false; }
     }
 }

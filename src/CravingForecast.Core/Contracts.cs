@@ -53,11 +53,15 @@ public sealed record AsksDto(bool? KeepAnswers, FollowUpDto? FollowUp, bool Agai
 public sealed record CheckoutDto(DateOnly Date, IReadOnlyList<DayPart> Parts);
 
 /// <summary>The weekly look back (see <see cref="WeeklyStory"/>). No slides: that week holds too little to say.</summary>
-public sealed record StoryDto(DateOnly From, DateOnly To, IReadOnlyList<StorySlide> Slides);
+/// <param name="Offer">Whether the last slide's idea can be taken on as this week's experiment.</param>
+/// <param name="Trying">The title of the experiment this week is for, once someone has taken it on.</param>
+public sealed record StoryDto(DateOnly From, DateOnly To, IReadOnlyList<StorySlide> Slides, bool Offer = false, string? Trying = null);
 
-public enum StoryScene { Opening, When, Around, Sleep, Working, Focus }
+public sealed record TryRequest(bool Try);
 
-/// <param name="Hills">For When: how high the hills stand in the morning, afternoon, evening and late, each from 0 to 1.</param>
+public enum StoryScene { Opening, When, Tried, Around, Rhythm, Sleep, Working, Focus }
+
+/// <param name="Hills">For When: how high the hills stand in the morning, afternoon, evening and late, each from 0 to 1. For Tried: the week before, then last week.</param>
 /// <param name="Clouds">For Around: what was there.</param>
 public sealed record StorySlide(StoryScene Scene, string Title, IReadOnlyList<string> Lines, IReadOnlyList<double>? Hills = null, IReadOnlyList<StoryCloud>? Clouds = null);
 

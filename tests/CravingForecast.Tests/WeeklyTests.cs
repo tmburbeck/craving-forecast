@@ -19,7 +19,7 @@ public class WeeklyTests
         new(new DateTimeOffset(Monday.AddDays(day).ToDateTime(new TimeOnly(hour, 15)), TimeSpan.Zero), level, [], 1, source, cues, mood);
 
     private static StoryDto Story(IEnumerable<CheckIn> checkIns, params DailyContext[] days) =>
-        WeeklyStory.For(new([.. checkIns], days, [], []), TimeZoneInfo.Utc, Today);
+        WeeklyStory.For(new([.. checkIns], days, [], [], [], []), TimeZoneInfo.Utc, Today);
 
     private static StorySlide Slide(StoryDto story, StoryScene scene) => story.Slides.Single(s => s.Scene == scene);
 
@@ -73,7 +73,7 @@ public class WeeklyTests
     public void Times_are_read_in_the_persons_own_time_zone()
     {
         // 1 AM UTC is the evening before in Chicago.
-        var story = WeeklyStory.For(new([At(1, 1), At(2, 1), At(3, 1)], [], [], []), TimeZoneInfo.FindSystemTimeZoneById("America/Chicago"), Today);
+        var story = WeeklyStory.For(new([At(1, 1), At(2, 1), At(3, 1)], [], [], [], [], []), TimeZoneInfo.FindSystemTimeZoneById("America/Chicago"), Today);
         Assert.Equal([WeeklyText.Mostly([DayPart.Evening])], Slide(story, StoryScene.When).Lines);
     }
 
@@ -83,7 +83,8 @@ public class WeeklyTests
         var story = Story([At(0, 15, 2), At(1, 15, 1), At(2, 15, 3)]);
         Assert.Equal([WeeklyText.Quiet], Slide(story, StoryScene.When).Lines);
         Assert.Equal([WeeklyText.Noticed], Slide(story, StoryScene.Working).Lines);
-        Assert.Equal(WeeklyText.QuietFocus.Title, Slide(story, StoryScene.Focus).Title);
+        Assert.Equal(WeeklyText.Of(new(FocusKind.Quiet)).Title, Slide(story, StoryScene.Focus).Title);
+        Assert.False(story.Offer);
     }
 
     [Fact]
@@ -91,9 +92,10 @@ public class WeeklyTests
     {
         var story = Story([At(0, 20, cues: [Cue.Tv, Cue.LongGap]), At(1, 20, cues: [Cue.Tv, Cue.LongGap]), At(2, 20, cues: [Cue.Tv], mood: Mood.Stressed)]);
         var around = Slide(story, StoryScene.Around);
-        Assert.Equal([WeeklyText.Around(Cue.LongGap)], around.Lines);
+        Assert.Equal([WeeklyText.CloudSizes], around.Lines); // the next slide explains the hunger
+        Assert.Equal([WeeklyText.AfterLongGaps], Slide(story, StoryScene.Rhythm).Lines);
         Assert.Equal([new(CueText.Of(Cue.Tv), 2), new(CueText.Of(Cue.LongGap), 2), new("Stressed", 1)], around.Clouds!);
-        Assert.Equal(WeeklyText.HungerFocus([DayPart.Evening]), (Slide(story, StoryScene.Focus).Title, Slide(story, StoryScene.Focus).Lines[0]));
+        Assert.Equal(WeeklyText.Of(new(FocusKind.EatEarlier, DayPart.Evening)), (Slide(story, StoryScene.Focus).Title, Slide(story, StoryScene.Focus).Lines[0]));
 
         Assert.Equal([WeeklyText.Around(Mood.Stressed)], Slide(Story([At(0, 20, mood: Mood.Stressed), At(1, 20, mood: Mood.Stressed), At(2, 20)]), StoryScene.Around).Lines);
         // On one day only, or calm, isn't worth a slide.
@@ -121,7 +123,7 @@ public class WeeklyTests
         Assert.Single(Slide(Story(Weeks(6, 7)), StoryScene.When).Lines);
         Assert.Equal(Slide(Story(Weeks(5, 5)), StoryScene.Working).Lines, Slide(Story(Weeks(8, 5)), StoryScene.Working).Lines);
         // A medicine that quiets hunger can make a week look lighter, so that's left alone and the focus is on eating.
-        var quieted = WeeklyStory.For(new(Weeks(8, 5), [], [], [], QuietHunger: true), TimeZoneInfo.Utc, Today);
+        var quieted = WeeklyStory.For(new(Weeks(8, 5), [], [], [], [], [], QuietHunger: true), TimeZoneInfo.Utc, Today);
         Assert.Single(Slide(quieted, StoryScene.When).Lines);
         Assert.Equal([GlpText.QuietHint], Slide(quieted, StoryScene.Focus).Lines);
     }
@@ -133,7 +135,7 @@ public class WeeklyTests
         DateTimeOffset On(int day) => week[0].At.AddDays(day);
         CravingLoop Loop(int day, LoopChoice choice, FollowUpAnswer? after = null) => new(Guid.NewGuid(), On(day), choice, 6, after);
         IReadOnlyList<string> Praise(HungerAnswer[] hunger, params CravingLoop[] loops) =>
-            Slide(WeeklyStory.For(new(week, [], hunger, loops), TimeZoneInfo.Utc, Today), StoryScene.Working).Lines;
+            Slide(WeeklyStory.For(new(week, [], hunger, loops, [], []), TimeZoneInfo.Utc, Today), StoryScene.Working).Lines;
 
         Assert.Equal([WeeklyText.Noticed], Praise([]));
         Assert.Equal([WeeklyText.HeardHunger, WeeklyText.Noticed], Praise([new(On(0), PhysicalHunger.Yes), new(On(1), PhysicalHunger.Yes), new(On(1), PhysicalHunger.No)]));
@@ -147,17 +149,15 @@ public class WeeklyTests
     [Fact]
     public void The_words_never_count_score_or_scold()
     {
-        DayPart[][] times = [[], .. Enum.GetValues<DayPart>().Select(p => new[] { p })];
-        (string Title, string How)[] focuses =
-        [
-            WeeklyText.QuietFocus, WeeklyText.SleepFocus, WeeklyText.QuietHungerFocus, .. times.Select(WeeklyText.HungerFocus), .. times.Select(WeeklyText.TimeFocus),
-            .. Enum.GetValues<Cue>().Select(WeeklyText.Focus), .. Enum.GetValues<Mood>().Select(WeeklyText.Focus)
-        ];
+        Focus[] every = [.. from kind in Enum.GetValues<FocusKind>() from part in Enum.GetValues<DayPart>().Cast<DayPart?>().Append(null) from mood in Enum.GetValues<Mood>() select new Focus(kind, part, mood)];
+        (string Title, string How)[] focuses = [.. every.Select(WeeklyText.Of).Distinct()];
+        string[] rhythms = [WeeklyText.AfterLongGaps, WeeklyText.HungryEvenings, WeeklyText.HungerSigns, WeeklyText.VeryFullEvenings];
         string[] all =
         [
             WeeklyText.CardTitle, WeeklyText.CardLine, WeeklyText.Open, WeeklyText.OpeningTitle, WeeklyText.OpeningLine, WeeklyText.WhenTitle, WeeklyText.Quiet, WeeklyText.Lighter, WeeklyText.Louder,
             WeeklyText.AroundTitle, WeeklyText.SleepTitle, WeeklyText.ShortNights, WeeklyText.WorkingTitle, WeeklyText.HeardHunger, WeeklyText.EatingFeltGood, WeeklyText.CravingEased,
-            WeeklyText.Paused, WeeklyText.Noticed, WeeklyText.LookedBack, .. Enum.GetValues<DayPart>().Select(p => WeeklyText.Mostly([p])),
+            WeeklyText.Paused, WeeklyText.Noticed, WeeklyText.LookedBack, WeeklyText.Try, WeeklyText.Trying, WeeklyText.StopTrying, WeeklyText.TriedTitle, WeeklyText.CameTheSame, WeeklyText.CameMore,
+            .. every.Select(WeeklyText.Chose), .. every.Select(f => WeeklyText.CameLess(f.Part)), .. rhythms, WeeklyText.RhythmTitle, WeeklyText.CloudSizes, .. Enum.GetValues<DayPart>().Select(p => WeeklyText.Mostly([p])),
             .. Enum.GetValues<Cue>().Select(WeeklyText.Around), .. Enum.GetValues<Mood>().Select(WeeklyText.Around), .. focuses.SelectMany(f => new[] { f.Title, f.How })
         ];
         foreach (var text in all)
@@ -165,9 +165,74 @@ public class WeeklyTests
             Assert.DoesNotMatch(@"\d", text);
             Assert.DoesNotMatch(new Regex(@"\b(times|only|good job|well done|worse|progress|streak\w*|fail\w*|resist\w*|gave in|bad|too much|binge\w*|risk|danger|limit|avoid|instead|less|distract\w*)\b", RegexOptions.IgnoreCase), text);
         }
-        foreach (var how in focuses.Select(f => f.How).Where(h => h != GlpText.QuietHint)) Assert.Matches("(If|Any time) you're hungry, eat\\.$", how);
+        foreach (var how in rhythms.Append(WeeklyText.CameMore).Concat(focuses.Select(f => f.How)).Where(h => h != GlpText.QuietHint)) Assert.Matches("(If|Any time) you're hungry, eat\\.$", how);
         foreach (var cue in Enum.GetValues<Cue>().Where(WeeklyText.MayBeHunger)) Assert.EndsWith("If you're hungry, eat.", WeeklyText.Around(cue));
         foreach (var mood in Enum.GetValues<Mood>().Where(m => Cues.Unclear(m))) Assert.EndsWith("If you're hungry, eat.", WeeklyText.Around(mood));
+    }
+
+    [Fact]
+    public void The_hunger_rhythm_explains_hunger_kindly_and_only_from_what_was_there()
+    {
+        CheckIn[] week = [At(0, 19), At(1, 19), At(2, 19)];
+        IEnumerable<string> Rhythm(CheckIn[] checkIns, params BodyFeeling[] evenings) =>
+            WeeklyStory.For(new(checkIns, [], [], [], [.. evenings.Select((f, day) => new FullnessAnswer(At(day, 22).At, MealMoment.EndOfDay, f))], []), TimeZoneInfo.Utc, Today)
+                .Slides.Where(s => s.Scene == StoryScene.Rhythm).SelectMany(s => s.Lines);
+
+        Assert.Empty(Rhythm(week, BodyFeeling.ComfortablyFull, BodyFeeling.Neutral, BodyFeeling.Hungry));
+        Assert.Equal([WeeklyText.HungryEvenings], Rhythm(week, BodyFeeling.Hungry, BodyFeeling.VeryHungry));
+        Assert.Equal([WeeklyText.VeryFullEvenings], Rhythm(week, BodyFeeling.TooFull, BodyFeeling.TooFull));
+        Assert.Equal([WeeklyText.HungerSigns], Rhythm([At(0, 19, cues: [Cue.Growling]), At(1, 19, cues: [Cue.Growling]), At(2, 19)], BodyFeeling.TooFull, BodyFeeling.TooFull));
+    }
+
+    [Fact]
+    public void An_experiment_is_for_this_week_or_when_chosen_late_for_the_next()
+    {
+        var focus = new Focus(FocusKind.AskFirst);
+        Assert.Equal(Monday, Experiment.Start(Monday, focus).Week);
+        Assert.Equal(Monday, Experiment.Start(Monday.AddDays(3), focus).Week);
+        Assert.Equal(Monday.AddDays(7), Experiment.Start(Monday.AddDays(4), focus).Week);
+        Assert.Equal(Monday.AddDays(7), Experiment.Start(Monday.AddDays(6), focus).Week);
+    }
+
+    [Fact]
+    public void The_story_after_an_experiment_says_what_changed_and_blames_nobody()
+    {
+        StoryDto After(FocusKind kind, int[] afternoonsBefore, int[] afternoonsNow) =>
+            WeeklyStory.For(new([.. Enumerable.Range(0, 4).SelectMany(day => new[] { At(day - 7, 9, 2), At(day, 9, 2) }), .. afternoonsBefore.Select(d => At(d - 7, 15)), .. afternoonsNow.Select(d => At(d, 15))],
+                [], [], [], [], [new(Monday, new(kind, DayPart.Afternoon))]), TimeZoneInfo.Utc, Today);
+        string Said(StoryDto story) => Slide(story, StoryScene.Tried).Lines[1];
+
+        var less = After(FocusKind.AskFirst, [0, 1, 2, 3], [0, 1]);
+        Assert.Equal(WeeklyText.CameLess(DayPart.Afternoon), Said(less));
+        Assert.Equal([1, .5], Slide(less, StoryScene.Tried).Hills!);
+        Assert.Equal(WeeklyText.CameMore, Said(After(FocusKind.AskFirst, [0], [0, 1, 2])));
+
+        // No real change: said plainly, and the next idea is a different one.
+        var same = After(FocusKind.AskFirst, [0, 1, 2], [0, 1, 2]);
+        Assert.Equal(WeeklyText.CameTheSame, Said(same));
+        Assert.NotEqual(WeeklyText.Of(new(FocusKind.AskFirst, DayPart.Afternoon)).Title, Slide(same, StoryScene.Focus).Title);
+        Assert.Equal(WeeklyText.Of(new(FocusKind.AskFirst, DayPart.Afternoon)).Title, Slide(less, StoryScene.Focus).Title);
+
+        // Too little the week before to compare with, or an experiment from longer ago.
+        CheckIn[] now = [At(0, 15), At(1, 15), At(2, 15)];
+        foreach (var week in new[] { Monday, Monday.AddDays(-7) })
+            Assert.DoesNotContain(WeeklyStory.For(new(now, [], [], [], [], [new(week, new(FocusKind.AskFirst))]), TimeZoneInfo.Utc, Today).Slides, s => s.Scene == StoryScene.Tried);
+    }
+
+    [Fact]
+    public void Taking_an_idea_on_keeps_last_weeks_result_and_can_be_undone()
+    {
+        CheckIn[] checkIns = [.. new[] { -7, -6, -5, 0, 1, 2 }.Select(d => At(d, 15))];
+        WeekAnswers With(List<Experiment> experiments) => new(checkIns, [], [], [], [], experiments);
+        var last = new Experiment(Monday, new(FocusKind.Screen));
+        var chosen = WeeklyStory.Choose(With([new(Monday.AddDays(-7), new(FocusKind.Company)), last]), TimeZoneInfo.Utc, Today, yes: true);
+        Assert.Equal([last, new(Monday.AddDays(7), new(FocusKind.AskFirst, DayPart.Afternoon))], chosen);
+        Assert.Equal(chosen, WeeklyStory.Choose(With(chosen), TimeZoneInfo.Utc, Today, yes: true)); // a double tap
+
+        var story = WeeklyStory.For(With(chosen), TimeZoneInfo.Utc, Today);
+        Assert.Equal((true, "Ask about hunger first"), (story.Offer, story.Trying));
+        Assert.Contains(story.Slides, s => s.Scene == StoryScene.Tried);
+        Assert.Equal([last], WeeklyStory.Choose(With(chosen), TimeZoneInfo.Utc, Today, yes: false));
     }
 
     [Fact]
@@ -209,7 +274,12 @@ public class WeeklyTests
 
         c = await SignInOn(7);
         Assert.Contains(WeeklyText.Around(Mood.Lonely), await Said(c));
+        async Task<StoryDto> Try(bool yes) => (await (await c.PutAsJsonAsync("/api/me/week/experiment", new TryRequest(yes), json)).Content.ReadFromJsonAsync<StoryDto>(json))!;
+        Assert.Equal("Give the feeling a name", (await Try(true)).Trying);
+        Assert.Null((await Try(false)).Trying);
+        Assert.NotNull((await Try(true)).Trying);
         (await c.PutAsJsonAsync("/api/me/keep-answers", new KeepAnswersRequest(false), json)).EnsureSuccessStatusCode();
+        Assert.Null((await c.GetFromJsonAsync<StoryDto>("/api/me/week", json))!.Trying);
         Assert.DoesNotContain(WeeklyText.Around(Mood.Lonely), await Said(c));
         Assert.Contains(WeeklyText.Mostly([DayPart.Afternoon]), await Said(c));
     }

@@ -8,7 +8,8 @@ namespace CravingForecast.Mobile.Pages;
 /// <summary>The weekly look back as a few full-screen slides. Nothing moves on by itself: a tap or the buttons do that.</summary>
 public sealed class StoryPage : ContentPage
 {
-    private readonly StoryDto _story;
+    private readonly ForecastStore _store;
+    private StoryDto _story;
     private readonly StoryDrawing _drawing = new();
     private readonly GraphicsView _picture;
     private readonly AbsoluteLayout _labels = new() { InputTransparent = true };
@@ -16,9 +17,14 @@ public sealed class StoryPage : ContentPage
     private readonly Grid _bars = new() { ColumnSpacing = 6, HeightRequest = 4, VerticalOptions = LayoutOptions.Center };
     private readonly Button _back, _next;
     private int _at;
+    private bool _busy;
 
-    public StoryPage(StoryDto story, int at = 0)
+    /// <summary>Called when someone takes on the last slide's idea or lets it go.</summary>
+    public Action<StoryDto>? Changed { get; init; }
+
+    public StoryPage(ForecastStore store, StoryDto story, int at = 0)
     {
+        _store = store;
         _story = story;
         _picture = new GraphicsView { Drawable = _drawing, BackgroundColor = Colors.Transparent, InputTransparent = true };
         AutomationProperties.SetIsInAccessibleTree(_picture, false); // the words say the same
@@ -115,6 +121,7 @@ public sealed class StoryPage : ContentPage
         if (slide.Scene == StoryScene.Working) words.Add(UI.List(slide.Lines, 19));
         else foreach (var line in slide.Lines) words.Add(Line(line));
         if (slide.Clouds is { } clouds) words.Add(Clouds(clouds));
+        if (slide.Scene == StoryScene.Focus && _story.Offer) words.Add(Offer(ink));
         words.Padding = new Thickness(24, 20, 24, 16);
         words.MaximumWidthRequest = 520;
         _words.Content = words;
@@ -128,6 +135,42 @@ public sealed class StoryPage : ContentPage
         title.Loaded += (_, _) => title.SetSemanticFocus();
         if (!Motion.Reduced)
             words.Loaded += (_, _) => new Animation(v => { words.Opacity = v; words.TranslationY = 12 * (1 - v); }, 0, 1, Easing.CubicOut).Commit(words, "Arrive", 16, 400);
+    }
+
+    /// <summary>One tap takes the idea on as this week's experiment, and another lets it go.</summary>
+    private View Offer(Color ink)
+    {
+        var offer = UI.Stack(6);
+        if (_story.Trying is null)
+        {
+            var yes = UI.Primary(WeeklyText.Try, () => Try(true));
+            yes.HeightRequest = 50;
+            yes.CornerRadius = 25;
+            yes.Padding = new Thickness(24, 0);
+            yes.HorizontalOptions = LayoutOptions.Start;
+            offer.Add(yes);
+        }
+        else
+        {
+            offer.Add(UI.Text(WeeklyText.Trying, 17, Weight.SemiBold, ink));
+            offer.Add(UI.Plain(WeeklyText.StopTrying, () => Try(false), ink).Also(b => { b.Padding = 0; b.HorizontalOptions = LayoutOptions.Start; }));
+        }
+        return offer;
+    }
+
+    private async void Try(bool yes)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            if (await _store.TryAsync(yes) is not { Slides.Count: > 0 } story || story.Slides.Count != _story.Slides.Count) { Close(); return; } // a new week began meanwhile
+            _story = story;
+            Changed?.Invoke(story);
+            Show(_at);
+        }
+        catch (Exception) { await UI.Alert("That didn't go through", "Check your connection and try again."); }
+        finally { _busy = false; }
     }
 
     private void PlaceLabels()
