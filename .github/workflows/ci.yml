@@ -151,6 +151,8 @@ jobs:
     name: iPhone app
     runs-on: xcode-27
     timeout-minutes: 60
+    permissions:
+      contents: write        # push screenshots to the "screenshots" branch
     env:
       # Each .NET iOS release works with one Xcode version, so these three change together.
       IOS_DOTNET_VERSION: 10.0.405
@@ -178,6 +180,15 @@ jobs:
           name: iphone-screenshots
           path: ios-shots
           if-no-files-found: ignore
+      # Shown at github.com/<repository>/tree/screenshots, under main-iphone or pr-N-iphone. Not for forks (no write access).
+      - name: Publish the simulator screenshots
+        if: >-
+          (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+          (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: bash .github/scripts/publish-screenshots.sh ios-shots iphone
       # The optimized build a real iPhone would get. Unsigned: signing needs an Apple Developer account.
       - name: Build for a real iPhone (unsigned)
         run: dotnet build src/CravingForecast.Mobile -c Release -f net10.0-ios -r ios-arm64 -p:MobileTarget=net10.0-ios -p:EnableCodeSigning=false

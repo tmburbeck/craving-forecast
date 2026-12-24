@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Publishes the walk-through screenshots to the "screenshots" branch, then, for a pull request,
 # posts them as a comment (updating the same comment on later pushes).
-#   publish-screenshots.sh <folder of .png files>
+#   publish-screenshots.sh <folder of .png files> [suffix]
+# With a suffix, such as "iphone", they go in their own folder (pr-N-iphone or main-iphone) and no comment is posted.
 # Needs GH_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA, RUNNER_TEMP, and PR (the pull request number) for pull requests.
 set -euo pipefail
 
 src="$(cd "$1" && pwd)"
 dest="main"; [ -n "${PR:-}" ] && dest="pr-$PR"
+suffix="${2:-}"; dest="$dest${suffix:+-$suffix}"
 repo="$GITHUB_REPOSITORY"
 url="https://x-access-token:${GH_TOKEN}@github.com/${repo}.git"
 work="$RUNNER_TEMP/screenshots-branch"
@@ -39,7 +41,7 @@ else
   done
 fi
 
-[ -z "${PR:-}" ] && exit 0
+[ -z "${PR:-}" ] || [ -n "$suffix" ] && exit 0
 
 # Pin image links to this commit so older comments keep showing the screens they were posted with.
 sha="$(git rev-parse HEAD)"
