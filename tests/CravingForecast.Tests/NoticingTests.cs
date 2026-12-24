@@ -74,7 +74,7 @@ public class NoticingTests
     {
         var f = ForecastEngine.Build(Profile, Start, null, [], new Dictionary<string, RuleStats>());
         var zone = new DangerZone(from, to, Trigger.Slump, 0.7, Hours.Range(from, to));
-        var learned = FeedbackProcessor.Apply(Profile, f, zone, FeedbackVerdict.Accurate, null, new Dictionary<string, RuleStats>()).NewCheckIns;
+        var learned = FeedbackProcessor.Apply(Profile, f, zone, FeedbackVerdict.Accurate, new Dictionary<string, RuleStats>()).NewCheckIns;
         Assert.False(Noticing.From(On(14, learned)).FoundCravings);
     }
 

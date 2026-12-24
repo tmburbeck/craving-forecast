@@ -41,7 +41,7 @@ I built Salus with [Claude Code](https://claude.com/claude-code), Anthropic's AI
 | **2. Daily context** | Days 2–7 | Passive signals adjust each day: sleep (HealthKit or a one-tap morning question), steps, back-to-back meetings from the calendar, plus Friday-evening and Sunday-afternoon rules. Poor sleep raises the forecast across the whole day. |
 | **3. Bayesian personalization** | Day 7 onward | Each hour blends baseline and personal data: `risk = (1 − w) · baseline + w · personal`, where `w = ceiling(day) × n / (n + 2)`. The ceiling is 0% on day 1, 50% on day 7 and 100% on day 14. The `n / (n + 2)` term is confidence weighting: an hour only moves to personal data once it has enough check-ins. |
 
-**The evening checkout.** Once a day, the user taps the times of day when cravings showed up. A window in a picked part of the day counts as right, and one that ended in an unpicked part counts as missed. Every rule covering that window has a trust score, modeled as Beta(3 + accurate, 1 + 1.5 × missed). Misses count more because they carry more information. A rule whose trust drops below 40% is phased out. Answers also become weighted check-ins (×3 for a confirmed or relocated craving, ×2 for a miss), so the personal layer learns faster than it would from routine check-ins alone.
+**The evening checkout.** Once a day, the user taps the times of day when cravings showed up. A window in a picked part of the day counts as right, and one that ended in an unpicked part counts as missed. Every rule covering that window has a trust score, modeled as Beta(3 + accurate, 1 + 1.5 × missed). Misses count more because they carry more information. A rule whose trust drops below 40% is phased out. Answers also become weighted check-ins (×3 for a confirmed craving, ×2 for a miss), so the personal layer learns faster than it would from routine check-ins alone.
 
 ## Projects
 
@@ -129,20 +129,17 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 | GET | `/api/me/forecast?date=` | Hourly risk, zones, archetypes, factors, rule trust, next nudge |
 | PUT | `/api/me/context/{date}` | Sleep / meetings / activity (only fields you send change) |
 | POST | `/api/me/checkins` | 1–10 rating with optional context tags, cues and a feeling. Feelings and a growling stomach are kept only with permission |
-| GET | `/api/me/feedback/pending` | Today's finished zones not yet rated |
 | GET | `/api/me/asks` | Whether answers may be kept, and the follow-up to ask now |
 | PUT | `/api/me/keep-answers` | `keep`: true or false. False erases what was kept |
 | PUT, DELETE | `/api/me/glp` | Turns the optional GLP-1 mode on with a `stage`, or changes it. DELETE turns it off and erases it |
 | PUT | `/api/me/glp/meals` | The `hours` for meal reminders, up to 6 |
 | POST | `/api/me/glp/comfort` | How eating feels: `Fine`, `Nauseous`, `TooFull`, `HardToEat` or `Passed` |
 | POST | `/api/me/glp/same` | Nothing has changed with the medicine |
-| POST | `/api/me/night` | The evening question: `Noticed`, `DidntNotice` or `Passed`, with its `date` |
-| POST | `/api/me/hunger` | `Yes`, `No` or `NotSure`. This, the night question and the next three answer 409 without permission |
-| POST | `/api/me/fullness` | How the body feels, from `VeryHungry` to `TooFull`, or `NotSure` or `Passed`, with its `moment`: `Before`, `After` or `Anytime` |
+| POST | `/api/me/hunger` | `Yes`, `No` or `NotSure`. This and the next three answer 409 without permission |
+| POST | `/api/me/fullness` | How the body feels, from `VeryHungry` to `TooFull`, or `NotSure` or `Passed`, with its `moment`: `Anytime` or `EndOfDay` |
 | POST | `/api/me/loops` | The choice after the wave: `Ate`, `Waited` or `Skipped`, with an optional 1–10 `level` |
 | POST | `/api/me/loops/{id}/follow-up` | How it felt, or how the craving is now |
 | POST | `/api/me/checkout` | The evening checkout: the `parts` of the day when cravings showed up, or `passed`, with its `date` |
-| POST | `/api/me/feedback` | `Accurate`, `Missed`, or `DifferentTime` + `actualHour` |
 | GET | `/api/me/nudges?days=2` | Upcoming nudges for the phone to schedule |
 | GET | `/api/push/public-key` | VAPID public key for Web Push |
 | POST | `/api/me/push/subscriptions` | Save this browser's push subscription |

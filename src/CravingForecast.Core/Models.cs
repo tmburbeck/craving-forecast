@@ -11,7 +11,7 @@ public enum NudgeStyle { Snack, Distract, Mix }
 public enum SleepQuality { Good, Ok, Poor }
 public enum ActivityLevel { Low, Normal, High }
 public enum CheckInSource { User, Feedback }
-public enum FeedbackVerdict { Accurate, Missed, DifferentTime }
+public enum FeedbackVerdict { Accurate, Missed }
 
 /// <summary>The situation around a craving. Used for quiz triggers, check-in context and nudge matching.</summary>
 public enum Trigger { Slump, Stress, Tv, Sleep, Bored, Gap, Social, Late }

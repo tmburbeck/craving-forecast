@@ -232,7 +232,7 @@ try {
 
   /** Every hunger answer and choice the page sends. */
   const kept = [];
-  page.on('request', r => { if (r.method() === 'POST' && /\/api\/me\/(hunger|loops|night)/.test(r.url())) kept.push({ to: r.url().split('/api/me/')[1], ...r.postDataJSON() }); });
+  page.on('request', r => { if (r.method() === 'POST' && /\/api\/me\/(hunger|loops)/.test(r.url())) kept.push({ to: r.url().split('/api/me/')[1], ...r.postDataJSON() }); });
 
   await step('the first check-in asks before Salus keeps any answers, and no works too', async () => {
     await page.getByRole('link', { name: 'Check in' }).first().click();

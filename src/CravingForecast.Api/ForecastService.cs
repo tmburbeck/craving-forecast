@@ -35,17 +35,6 @@ public sealed class ForecastService(TimeProvider clock)
             .Select(day => Checkout.SendAt(u.Profile, day))
             .Where(at => at > Now)];
 
-    /// <summary>Zones from today that have ended and haven't been rated yet.</summary>
-    public IReadOnlyList<DangerZone> PendingFeedback(UserState u)
-    {
-        var today = Today(u.Profile);
-        var localHour = LocalNow(u.Profile).Hour;
-        return ForecastFor(u, today).Zones
-            .Where(z => z.EndHour < 24 && z.EndHour + 1 <= localHour)
-            .Where(z => !u.FeedbackGiven.Contains($"{UserState.Key(today)}@{z.StartHour}"))
-            .ToList();
-    }
-
     public AsksDto Asks(UserState u)
     {
         // The GLP-1 mode has its own permission: it exists only once someone turns it on.
@@ -58,13 +47,8 @@ public sealed class ForecastService(TimeProvider clock)
             : null;
         var evenings = UpcomingCheckouts(u);
         if (u.Consent?.Now is not true) return new(u.Consent?.Now, null, Again: u.Consent is { Now: null }, Glp: glp, Checkout: checkout, Evenings: evenings);
-        var night = NightQuestion.DayFor(u.Profile, now);
         var followUp = FollowUps.Due(u.Loops, Now) is { } loop ? new FollowUpDto(loop.Id, loop.Choice) : null;
-        return new(true, followUp,
-            night is { } day && !u.Nights.ContainsKey(UserState.Key(day)) ? day : null, Glp: glp,
-            // One question about eating at a time: how a choice felt, or how eating feels with a medicine, comes first.
-            Fullness: followUp is null && glp?.AskComfort != true ? FullnessQuestion.Due(u.Profile, u.Hunger, u.Fullness, Now) : null,
-            Checkout: checkout, Evenings: evenings);
+        return new(true, followUp, Glp: glp, Checkout: checkout, Evenings: evenings);
     }
 
     public ForecastDto Dto(UserState u, DateOnly date)

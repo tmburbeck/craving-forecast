@@ -114,7 +114,7 @@ public class EngineTests
         var f = Build(p, Start);
         var zone = f.Zones[0];
 
-        var result = FeedbackProcessor.Apply(p, f, zone, FeedbackVerdict.Missed, null, NoStats);
+        var result = FeedbackProcessor.Apply(p, f, zone, FeedbackVerdict.Missed, NoStats);
 
         Assert.NotEmpty(result.RuleStats);
         Assert.All(result.RuleStats.Values, s => Assert.Equal(1, s.Missed));
@@ -124,18 +124,6 @@ public class EngineTests
             Assert.Equal(FeedbackProcessor.MissWeight, c.Weight);
             Assert.Equal(CheckInSource.Feedback, c.Source);
         });
-    }
-
-    [Fact]
-    public void Different_time_feedback_records_a_strong_craving_at_the_actual_hour()
-    {
-        var p = Profile();
-        var f = Build(p, Start);
-        var result = FeedbackProcessor.Apply(p, f, f.Zones[0], FeedbackVerdict.DifferentTime, 11, NoStats);
-        var strong = Assert.Single(result.NewCheckIns, c => c.Level == 8);
-        Assert.Equal(11, TimeZoneInfo.ConvertTime(strong.At, p.TimeZone).Hour);
-        Assert.Throws<ArgumentException>(() =>
-            FeedbackProcessor.Apply(p, f, f.Zones[0], FeedbackVerdict.DifferentTime, null, NoStats));
     }
 
     [Fact]

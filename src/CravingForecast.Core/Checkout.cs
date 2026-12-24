@@ -57,7 +57,7 @@ public static class Checkout
             var parts = Enumerable.Range(z.StartHour, z.EndHour - z.StartHour + 1).Select(PartOf).ToHashSet();
             var right = z.StartHour <= now && parts.Overlaps(came);
             if (!right && (z.EndHour >= now || !parts.IsSubsetOf(begun))) continue; // it can still come
-            var result = FeedbackProcessor.Apply(p, f, z, right ? FeedbackVerdict.Accurate : FeedbackVerdict.Missed, null, stats);
+            var result = FeedbackProcessor.Apply(p, f, z, right ? FeedbackVerdict.Accurate : FeedbackVerdict.Missed, stats);
             stats = result.RuleStats;
             checkIns.AddRange(result.NewCheckIns);
             answered.Add(z.StartHour);

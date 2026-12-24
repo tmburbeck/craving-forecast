@@ -369,7 +369,12 @@ internal static class UI
     public static FlexLayout Wrap(IEnumerable<View> children)
     {
         var f = new FlexLayout { Wrap = Microsoft.Maui.Layouts.FlexWrap.Wrap };
-        foreach (var c in children) f.Children.Add(c);
+        foreach (var c in children)
+        {
+            // A row counts as full before its last margin is added, and shrinking to make room for that would clip the labels.
+            FlexLayout.SetShrink(c, 0);
+            f.Children.Add(c);
+        }
         return f;
     }
 

@@ -83,12 +83,8 @@ public static class FeedbackProcessor
         Forecast forecast,
         DangerZone zone,
         FeedbackVerdict verdict,
-        int? actualHour,
         IReadOnlyDictionary<string, RuleStats> current)
     {
-        if (verdict == FeedbackVerdict.DifferentTime && actualHour is null)
-            throw new ArgumentException("A different-time answer needs the hour the craving hit.", nameof(actualHour));
-
         var tz = profile.TimeZone;
         DateTimeOffset At(int hour)
         {
@@ -106,15 +102,9 @@ public static class FeedbackProcessor
 
         var checkIns = new List<CheckIn>();
         if (verdict == FeedbackVerdict.Accurate)
-        {
             checkIns.AddRange(zone.Hours.Select(h => new CheckIn(At(h), 7, [zone.Context], ConfirmWeight, CheckInSource.Feedback)));
-        }
         else
-        {
             checkIns.AddRange(zone.Hours.Select(h => new CheckIn(At(h), 2, [], MissWeight, CheckInSource.Feedback)));
-            if (verdict == FeedbackVerdict.DifferentTime)
-                checkIns.Add(new CheckIn(At(actualHour!.Value), 8, [zone.Context], ConfirmWeight, CheckInSource.Feedback));
-        }
 
         return new FeedbackResult(stats, checkIns);
     }
