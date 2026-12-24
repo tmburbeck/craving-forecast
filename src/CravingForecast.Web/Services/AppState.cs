@@ -78,6 +78,13 @@ public sealed class AppState(Api api)
         Changed?.Invoke();
     }
 
+    public async Task NightAsync(DateOnly day, NightAnswer answer)
+    {
+        Asks = await api.SaveNightAsync(new NightRequest(day, answer));
+        Notice = NightText.Thanks(answer);
+        Changed?.Invoke();
+    }
+
     private async Task QuietlyAsync(Func<Task<AsksDto>> save, Action? then = null)
     {
         if (!KeepsAnswers) return;
@@ -110,8 +117,8 @@ public sealed class AppState(Api api)
         ApplyAsync(() => api.PutContextAsync(DateOnly.FromDateTime(DateTime.Now), new ContextRequest(q, null, null)),
             q == SleepQuality.Poor ? "Thanks. Cravings may feel stronger today, so go easy on yourself." : "Thanks. Forecast updated.");
 
-    public Task CheckInAsync(int level, IEnumerable<Trigger> context) =>
-        ApplyAsync(() => api.CheckInAsync(new CheckInRequest(level, [.. context], null)), null);
+    public Task CheckInAsync(int level, IReadOnlyCollection<Cue> cues, Mood? mood) =>
+        ApplyAsync(() => api.CheckInAsync(new CheckInRequest(level, [.. Cues.Context(cues, mood, DateTime.Now.Hour)], null, [.. cues], KeepsAnswers ? mood : null)), null);
 
     public Task FeedbackAsync(ZoneDto zone, FeedbackVerdict verdict, int? hour) =>
         ApplyAsync(() => api.SendFeedbackAsync(new FeedbackRequest(DateOnly.FromDateTime(DateTime.Now), zone.StartHour, verdict, hour)),

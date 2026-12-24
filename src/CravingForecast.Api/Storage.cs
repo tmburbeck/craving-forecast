@@ -37,12 +37,17 @@ public sealed class UserState
     public List<HungerAnswer> Hunger { get; set; } = [];
     public List<CravingLoop> Loops { get; set; } = [];
 
+    /// <summary>Keyed by yyyy-MM-dd, like Contexts. Only used to ask once a day.</summary>
+    public Dictionary<string, NightAnswer> Nights { get; set; } = [];
+
     public void SetConsent(bool keep, DateTimeOffset at)
     {
-        Consent = new AnswerConsent(keep, at);
+        Consent = new AnswerConsent(keep, at, AnswerConsent.Latest);
         if (keep) return;
         Hunger.Clear();
         Loops.Clear();
+        Nights.Clear();
+        CheckIns = [.. CheckIns.Select(c => c with { Mood = null, Cues = c.Cues is { } cues ? [.. cues.Where(x => !Core.Cues.NeedsPermission(x))] : null })];
     }
 
     public DailyContext? ContextFor(DateOnly date) => Contexts.GetValueOrDefault(Key(date));

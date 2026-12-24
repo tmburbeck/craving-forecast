@@ -284,16 +284,21 @@ me.MapPost("/checkins", async (CheckInRequest r, ClaimsPrincipal user, IUserStor
 {
     if (r.Level is < 1 or > 10)
         return Results.ValidationProblem(new Dictionary<string, string[]> { ["level"] = ["Level must be 1–10."] });
+    if (r.Cues?.Any(c => !Enum.IsDefined(c)) == true || r.Mood is { } m && !Enum.IsDefined(m))
+        return Invalid("cues", "Pick from the listed cues and feelings.");
 
     var dto = await store.UpdateAsync(UserId(user), u =>
     {
-        u.CheckIns.Add(new CheckIn(r.At ?? svc.Now, r.Level, r.Context ?? []));
+        // Without permission the craving still counts; the feeling and anything about hunger are left out.
+        var may = u.Consent?.Now == true;
+        u.CheckIns.Add(new CheckIn(r.At ?? svc.Now, r.Level, r.Context ?? [],
+            Cues: r.Cues?.Where(c => may || !Cues.NeedsPermission(c)).Distinct().ToList(), Mood: may ? r.Mood : null));
         return svc.Dto(u, svc.Today(u.Profile));
     });
     return dto is null ? Results.NotFound() : Results.Ok(dto);
 });
 
-// ---------- Answers kept only with permission: hunger, the choice after the wave and its follow-up ----------
+// ---------- Answers kept only with permission: hunger, the choice after the wave, its follow-up and the evening question ----------
 me.MapGet("/asks", async (ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
     await store.GetAsync(UserId(user)) is { } u ? Results.Ok(svc.Asks(u)) : Results.NotFound());
 
@@ -327,6 +332,19 @@ me.MapPost("/loops/{id:guid}/follow-up", async (Guid id, FollowUpRequest r, Clai
     return problem ?? result;
 });
 
+me.MapPost("/night", async (NightRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
+{
+    if (!Enum.IsDefined(r.Answer)) return Invalid("answer", "Pick one of the answers.");
+    IResult? problem = null;
+    var result = await RecordAsync(user, store, svc, u =>
+    {
+        var today = svc.Today(u.Profile);
+        if (r.Date > today || r.Date < today.AddDays(-1)) problem = Invalid("date", "That day has passed.");
+        else u.Nights.TryAdd(UserState.Key(r.Date), r.Answer); // a double tap keeps the first answer
+    });
+    return problem ?? result;
+});
+
 static IResult Invalid(string field, string message) => Results.ValidationProblem(new Dictionary<string, string[]> { [field] = [message] });
 
 // The permission is checked here too, not only on the screens.
@@ -335,7 +353,7 @@ static async Task<IResult> RecordAsync(ClaimsPrincipal user, IUserStore store, F
     var refused = false;
     var dto = await store.UpdateAsync(UserId(user), u =>
     {
-        if (u.Consent is not { Keep: true }) refused = true;
+        if (u.Consent?.Now is not true) refused = true;
         else record(u);
         return svc.Asks(u);
     });

@@ -19,17 +19,25 @@
         </flower-drag>
 
         <div class="stack" style="--gap:10px">
-            <h2 class="label" id="around">Anything around it? <span class="muted" style="font-weight:500">Optional</span></h2>
-            <div class="wrap" role="group" aria-labelledby="around">
-                @foreach (var (tag, label) in TriggerLabels.All)
-                {
-                    var on = _tags.Contains(tag);
-                    <button class="pill" aria-pressed="@(on ? "true" : "false")" @onclick="() => Toggle(tag)">
-                        @if (on) { <svg class="pill-leaf" viewBox="0 0 22 20" aria-hidden="true"><path d="M1 18C2 6 10 1 21 2C21 13 13 19 1 18Z" /></svg> }@label
-                    </button>
-                }
-            </div>
+            <h2 class="label" id="feeling">How are you feeling? <span class="muted" style="font-weight:500">Optional</span></h2>
+            <div class="wrap" role="group" aria-labelledby="feeling">@foreach (var mood in Moods) { @Pill(CueText.Of(mood), _mood == mood, () => Feel(mood)) }</div>
         </div>
+        @if (Cues.Unclear(_mood))
+        {
+            <div class="stack" style="--gap:10px">
+                <h2 class="label" id="last-ate">@CueText.LastAte</h2>
+                <div class="wrap" role="group" aria-labelledby="last-ate">
+                    @Pill("In the last couple of hours", _ateLately == true, () => _ateLately = true)
+                    @Pill("Longer ago, or not sure", _ateLately == false, () => _ateLately = false)
+                </div>
+            </div>
+            @if (_ateLately == false && !Cues.SoundsLikeHunger(_cues)) { @HungerHint }
+        }
+        <div class="faq cues">
+            @CueGroup("Anything around you?", Cues.Outside)
+            @CueGroup("Anything in your body?", Cues.Body.Where(May))
+        </div>
+        @if (Cues.SoundsLikeHunger(_cues)) { @HungerHint }
 
         <p class="small" style="font-weight:600">@Notes.Hunger</p>
         <div class="pair">
@@ -42,7 +50,9 @@
 </div>
 
 @code {
-    private readonly HashSet<Trigger> _tags = [];
+    private readonly HashSet<Cue> _cues = [];
+    private Mood? _mood;
+    private bool? _ateLately; // only decides whether to suggest eating; never sent or kept
     private int _level; // 0 until someone moves the flower, so nobody saves an answer they didn't give
     private bool _busy;
     private bool _error;
@@ -51,7 +61,30 @@
 
     private void Slide(ChangeEventArgs e) => _level = int.TryParse(e.Value?.ToString(), out var level) ? level : _level;
 
-    private void Toggle(Trigger t) { if (!_tags.Remove(t)) _tags.Add(t); }
+    /// <summary>Without permission, only the tags Salus has always had.</summary>
+    private IEnumerable<Mood> Moods => State.KeepsAnswers ? Enum.GetValues<Mood>() : [Mood.Stressed, Mood.Bored];
+    private bool May(Cue cue) => State.KeepsAnswers || !Cues.NeedsPermission(cue);
+
+    private void Toggle(Cue c) { if (!_cues.Remove(c)) _cues.Add(c); }
+
+    private void Feel(Mood m) { _mood = _mood == m ? null : m; _ateLately = null; }
+
+    private RenderFragment Pill(string label, bool on, Action pick) => @<button class="pill" aria-pressed="@(on ? "true" : "false")" @onclick="pick">
+        @if (on) { <svg class="pill-leaf" viewBox="0 0 22 20" aria-hidden="true"><path d="M1 18C2 6 10 1 21 2C21 13 13 19 1 18Z" /></svg> }@label
+    </button>;
+
+    /// <summary>Folded away until wanted, so the screen stays quiet. What's picked still shows when it's closed.</summary>
+    private RenderFragment CueGroup(string title, IEnumerable<Cue> cues) => @<details>
+        <summary>
+            <span>@title @if (cues.Any(_cues.Contains)) { <span class="muted" style="font-weight:500;display:block">@string.Join(", ", cues.Where(_cues.Contains).Select(CueText.Of))</span> }</span>
+            <span class="chev" aria-hidden="true"><Icon Name="back" Size="16" Stroke="2.2" /></span>
+        </summary>
+        <div class="wrap" role="group" aria-label="@title">@foreach (var cue in cues) { @Pill(CueText.Of(cue), _cues.Contains(cue), () => Toggle(cue)) }</div>
+    </details>;
+
+    private static RenderFragment HungerHint => @<div class="card compact sage row" role="status" style="justify-content:space-between;flex-wrap:wrap">
+        <span style="font-weight:600">@CueText.SoundsLikeHunger</span><a class="btn chip-btn" href="checkin/eat">I'll go eat</a>
+    </div>;
 
     /// <summary>The wave is there for anyone who wants it: with nothing to save, or after saving has failed once.</summary>
     private Task Ride()
@@ -69,7 +102,7 @@
         _error = false;
         try
         {
-            await State.CheckInAsync(_level, _tags);
+            await State.CheckInAsync(_level, _cues, _mood);
             Nav.NavigateTo(next);
         }
         catch (SignedOutException) { State.Reset(); Nav.NavigateTo("signin"); }

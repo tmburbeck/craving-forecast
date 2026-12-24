@@ -12,6 +12,7 @@
         {
             <h1 class="heading">@LoopText.AskTitle</h1>
             <p class="lead">@LoopText.AskBody</p>
+            @if (State.Asks!.Again) { <p class="body">@LoopText.AskAgain</p> }
             <p class="body">@LoopText.AskSmall <a href="privacy">Privacy policy</a></p>
             <p style="font-weight:600">@Notes.Hunger</p>
             <div class="step-end">

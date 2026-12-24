@@ -176,7 +176,7 @@ try {
 
   /** Every hunger answer and choice the page sends. */
   const kept = [];
-  page.on('request', r => { if (r.method() === 'POST' && /\/api\/me\/(hunger|loops)/.test(r.url())) kept.push({ to: r.url().split('/api/me/')[1], ...r.postDataJSON() }); });
+  page.on('request', r => { if (r.method() === 'POST' && /\/api\/me\/(hunger|loops|night)/.test(r.url())) kept.push({ to: r.url().split('/api/me/')[1], ...r.postDataJSON() }); });
 
   await step('the first check-in asks before Salus keeps any answers, and no works too', async () => {
     await page.getByRole('link', { name: 'Check in' }).first().click();
@@ -250,14 +250,34 @@ try {
     await page.mouse.move(flower.x + flower.width * 0.7, flower.y + 80, { steps: 6 });
     await page.mouse.up();
     await page.locator('craving-flower[level="7"]').waitFor();
-    await answer('Stressed after work').click();
+    // A growling stomach is hunger, so it says to eat; an unclear feeling asks about the last meal.
+    const eat = page.getByRole('main').getByRole('link', { name: "I'll go eat" });
+    await page.getByText('Anything in your body?').click();
+    await answer('Growling stomach').click();
+    await page.getByText("That can be hunger. If you're hungry, eat.").waitFor();
+    if (await eat.getAttribute('href') !== 'checkin/eat') throw new Error('the hunger hint does not lead to eating');
+    await answer('Growling stomach').click();
+    await answer('Restless').click();
+    await page.getByRole('heading', { name: 'When did you last eat?' }).waitFor();
+    if (await eat.count()) throw new Error('eating was suggested before an answer');
+    await answer('Longer ago, or not sure').click();
+    await eat.waitFor();
+    await page.getByText('Anything in your body?').click();
+    await settled(page);
+    await page.screenshot({ path: `${out}/checkin-unclear-phone.png`, fullPage: true });
+    await page.getByText('Anything around you?').click();
+    await answer('Seeing or smelling food').click();
+    await page.getByText('Anything around you?').click();
+    await page.locator('summary', { hasText: 'Seeing or smelling food' }).waitFor(); // still says what was picked
+    await answer('Stressed').click(); // one feeling at a time
+    if (await answer('Restless').getAttribute('aria-pressed') !== 'false' || await eat.count()) throw new Error('the first feeling stayed');
     if (/\d/.test(await page.locator('main').innerText())) throw new Error('the check-in shows a number');
     await settled(page);
-    await page.screenshot({ path: `${out}/checkin-phone.png` });
+    await page.screenshot({ path: `${out}/checkin-phone.png`, fullPage: true });
     await note.dblclick();
     await page.waitForURL('**/checkin/done');
     await title('Noticed.');
-    if (saved.length !== 1 || saved[0].level !== 7 || saved[0].context.join() !== 'Stress') throw new Error(`saved ${JSON.stringify(saved)}`);
+    if (saved.length !== 1 || saved[0].level !== 7 || saved[0].context.join() !== 'Stress' || saved[0].cues.join() !== 'SeeingFood' || saved[0].mood !== 'Stressed') throw new Error(`saved ${JSON.stringify(saved)}`);
     await settled(page);
     await page.screenshot({ path: `${out}/checkin-done-phone.png` });
     await page.getByRole('link', { name: 'Back to my day' }).click();
@@ -326,6 +346,38 @@ try {
       await page.unroute('**/api/me/asks');
       await page.unroute(`**/api/me/loops/${loopId}/follow-up`);
     }
+  });
+
+  await step('in the evening, one light question that can be skipped', async () => {
+    const night = today, asks = day => ({ json: { keepAnswers: true, followUp: null, night: day } });
+    for (const [reply, thanks, sent] of [["Didn't notice", "That's okay. Thanks.", 'DidntNotice'], ['Skip', null, 'Passed']]) {
+      await page.route('**/api/me/asks', r => r.fulfill(asks(night)));
+      await page.route('**/api/me/night', r => r.fulfill(asks(null)));
+      await page.goto(`${base}/today`);
+      const question = page.getByRole('heading', { name: 'Did you check in with your hunger today?' });
+      await question.waitFor();
+      await settled(page);
+      if (thanks) await page.screenshot({ path: `${out}/night-phone.png` });
+      await answer(reply).click();
+      await question.waitFor({ state: 'detached' });
+      if (thanks) await page.getByText(thanks, { exact: true }).waitFor();
+      const last = kept.at(-1);
+      if (last.to !== 'night' || last.date !== night || last.answer !== sent) throw new Error(`sent ${JSON.stringify(last)}`);
+      await page.unroute('**/api/me/asks');
+      await page.unroute('**/api/me/night');
+    }
+  });
+
+  await step('someone who said yes to the shorter list is asked again', async () => {
+    await page.route('**/api/me/asks', r => r.fulfill({ json: { keepAnswers: null, followUp: null, again: true } }));
+    await page.goto(`${base}/insights`);
+    await answer('Remember all of it').waitFor();
+    await page.goto(`${base}/checkin`);
+    await title('Can Salus remember your answers?');
+    await page.getByText('You said yes before').waitFor();
+    await settled(page);
+    await page.screenshot({ path: `${out}/checkin-again-phone.png` });
+    await page.unroute('**/api/me/asks');
   });
 
   await step('stopping in Insights erases the answers after a second tap', async () => {

@@ -231,8 +231,10 @@ public sealed class DayCurve
 public static class LoopText
 {
     public const string AskTitle = "Can Salus remember your answers?";
-    public const string AskBody = "Whether you're hungry, what you choose after the wave, and how it felt later. Checking in works the same either way.";
+    public const string AskBody = "Whether you're hungry, how you're feeling, what you choose after the wave, how it felt later, and one small question in the evening. Checking in works the same either way.";
     public const string AskSmall = "They're never sold or used for ads, and you can stop and erase them any time in Insights.";
+
+    public const string AskAgain = "You said yes before to hunger, choices and how it felt. Feelings and the evening question are new. Saying no also erases what Salus kept.";
 
     public static readonly IReadOnlyDictionary<LoopChoice, string> Choices = new Dictionary<LoopChoice, string>
     {
@@ -262,6 +264,41 @@ public static class LoopText
         FollowUpAnswer.Passed => null,
         FollowUpAnswer.Stronger => "Noticed. Thanks. If you're hungry, eat.",
         _ => "Noticed. Thanks."
+    };
+}
+
+public static class CueText
+{
+    public const string SoundsLikeHunger = "That can be hunger. If you're hungry, eat.";
+    public const string LastAte = "When did you last eat?";
+
+    public static string Of(Cue cue) => cue switch
+    {
+        Cue.SeeingFood => "Seeing or smelling food",
+        Cue.Tv => "TV or scrolling",
+        Cue.Social => "Other people",
+        Cue.ClockTime => "The usual time",
+        Cue.Growling => "Growling stomach",
+        Cue.LowEnergy => "Low energy",
+        Cue.LongGap => "A while since eating",
+        Cue.PoorSleep => "Slept poorly",
+        _ => "Up late"
+    };
+
+    public static string Of(Mood mood) => mood.ToString();
+}
+
+public static class NightText
+{
+    public const string Question = "Did you check in with your hunger today?";
+
+    public static string Answer(NightAnswer answer) => answer switch { NightAnswer.Noticed => "I noticed it", NightAnswer.DidntNotice => "Didn't notice", _ => "Skip" };
+
+    public static string? Thanks(NightAnswer answer) => answer switch
+    {
+        NightAnswer.Noticed => "Noticed. Thanks.",
+        NightAnswer.DidntNotice => "That's okay. Thanks.",
+        _ => null
     };
 }
 

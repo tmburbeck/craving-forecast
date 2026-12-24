@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace CravingForecast.Tests;
 
-/// <summary>Hunger answers, choices after the wave and follow-ups: kept only with permission, and never part of the forecast.</summary>
+/// <summary>Hunger answers, feelings, choices after the wave, follow-ups and the evening question: kept only with permission, and never part of the forecast.</summary>
 public class KeptAnswerTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
@@ -139,6 +139,7 @@ public class KeptAnswerTests
         await Keep(c, true);
         (await Hunger(c, PhysicalHunger.Yes)).EnsureSuccessStatusCode();
         (await Loop(c, LoopChoice.Ate, 9)).EnsureSuccessStatusCode();
+        (await Night(c, Day, NightAnswer.Noticed)).EnsureSuccessStatusCode();
         Assert.Equal(before, await c.GetStringAsync("/api/me/forecast"));
     }
 
@@ -151,7 +152,110 @@ public class KeptAnswerTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await Keep(c, true)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Hunger(c, PhysicalHunger.Yes)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Loop(c, LoopChoice.Ate)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Night(c, Day, NightAnswer.Noticed)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await FollowUp(c, Guid.NewGuid(), FollowUpAnswer.Same)).StatusCode);
+    }
+
+    private static Task<HttpResponseMessage> Night(HttpClient c, DateOnly day, NightAnswer a) => c.PostAsJsonAsync("/api/me/night", new NightRequest(day, a), Json);
+
+    private static readonly DateOnly Day = new(2026, 6, 1);
+
+    [Fact]
+    public async Task Feelings_and_a_growling_stomach_are_kept_only_with_permission_and_erased_with_it()
+    {
+        using var api = new PushApi();
+        var c = await SignedIn(api);
+        var checkIn = new CheckInRequest(6, [Trigger.Tv], null, [Cue.Tv, Cue.Growling], Mood.Lonely);
+        (await c.PostAsJsonAsync("/api/me/checkins", checkIn, Json)).EnsureSuccessStatusCode();
+        var without = Assert.Single((await Stored(api)).CheckIns);
+        Assert.Null(without.Mood);
+        Assert.Equal([Cue.Tv], without.Cues!);
+        Assert.Equal((6, Trigger.Tv), (without.Level, Assert.Single(without.Context)));
+
+        await Keep(c, true);
+        (await c.PostAsJsonAsync("/api/me/checkins", checkIn, Json)).EnsureSuccessStatusCode();
+        var with = (await Stored(api)).CheckIns[1];
+        Assert.Equal(Mood.Lonely, with.Mood);
+        Assert.Equal([Cue.Tv, Cue.Growling], with.Cues!);
+
+        await Keep(c, false);
+        var after = await Stored(api);
+        Assert.Equal(2, after.CheckIns.Count);
+        Assert.All(after.CheckIns, k => { Assert.Null(k.Mood); Assert.Equal([Cue.Tv], k.Cues!); });
+    }
+
+    [Fact]
+    public async Task A_yes_to_the_shorter_list_is_asked_again_and_keeps_nothing_new_until_then()
+    {
+        using var api = new PushApi();
+        var c = await SignedIn(api);
+        await Keep(c, true);
+        (await Hunger(c, PhysicalHunger.No)).EnsureSuccessStatusCode();
+        using (var scope = api.Services.CreateScope())
+        {
+            // as the version before saved it
+            await scope.ServiceProvider.GetRequiredService<IUserStore>().UpdateAsync((await Stored(api)).Id, u => u.Consent = new AnswerConsent(true, Start));
+        }
+
+        var asks = await Asks(c);
+        Assert.Null(asks.KeepAnswers);
+        Assert.True(asks.Again);
+        Assert.Equal(HttpStatusCode.Conflict, (await Hunger(c, PhysicalHunger.Yes)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Night(c, Day, NightAnswer.Noticed)).StatusCode);
+
+        await Keep(c, true);
+        Assert.Equal(PhysicalHunger.No, Assert.Single((await Stored(api)).Hunger).Answer);
+        Assert.False((await Asks(c)).Again);
+    }
+
+    [Fact]
+    public void A_no_to_the_shorter_list_stays_a_no() => Assert.False(new AnswerConsent(false, Start).Now);
+
+    [Fact]
+    public async Task The_evening_question_comes_once_and_is_erased_with_the_rest()
+    {
+        using var api = new PushApi();
+        var c = await SignedIn(api);
+        await Keep(c, true);
+        Assert.Null((await Asks(c)).Night); // it's the afternoon
+
+        api.Clock.Now = Start.AddHours(6);
+        await SignIn(c);
+        Assert.Equal(Day, (await Asks(c)).Night);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Night(c, Day.AddDays(1), NightAnswer.Noticed)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Night(c, Day.AddDays(-2), NightAnswer.Noticed)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Night(c, Day, (NightAnswer)9)).StatusCode);
+
+        (await Night(c, Day, NightAnswer.DidntNotice)).EnsureSuccessStatusCode();
+        (await Night(c, Day, NightAnswer.Noticed)).EnsureSuccessStatusCode(); // a second tap changes nothing
+        Assert.Null((await Asks(c)).Night);
+        Assert.Equal(NightAnswer.DidntNotice, Assert.Single((await Stored(api)).Nights).Value);
+
+        await Keep(c, false);
+        Assert.Empty((await Stored(api)).Nights);
+        Assert.Null((await Asks(c)).Night);
+    }
+
+    [Theory]
+    [InlineData(23, 1, 19, null)]
+    [InlineData(23, 1, 20, 1)]
+    [InlineData(23, 2, 2, 1)]    // still up after midnight: it's about the day that just ended
+    [InlineData(23, 2, 7, null)] // awake again
+    [InlineData(1, 1, 21, null)]
+    [InlineData(1, 1, 22, 1)]
+    public void The_evening_question_belongs_to_the_day_that_is_ending(int bed, int date, int hour, int? asksAbout)
+    {
+        var profile = new OnboardingProfile(7, bed, WorkSchedule.Office, MealTime.Dinner, GrazeDriver.Boredom, SkippedMeal.None,
+            [], CravingType.Sweet, NudgeStyle.Mix, Day, "UTC");
+        Assert.Equal(asksAbout, NightQuestion.DayFor(profile, new DateTime(2026, 6, date, hour, 0, 0))?.Day);
+    }
+
+    [Fact]
+    public void Cues_feed_the_forecast_only_through_the_tags_it_already_had()
+    {
+        Assert.Equal([Trigger.Tv, Trigger.Gap, Trigger.Bored], Cues.Context([Cue.Tv, Cue.LongGap, Cue.SeeingFood, Cue.Growling], Mood.Bored, 15));
+        Assert.Equal([Trigger.Slump], Cues.Context([Cue.LowEnergy], Mood.Lonely, 15));
+        Assert.Empty(Cues.Context([Cue.LowEnergy], null, 21));
     }
 
     [Theory]
