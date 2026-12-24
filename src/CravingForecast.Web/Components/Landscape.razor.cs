@@ -31,14 +31,7 @@ public partial class Landscape
     }
 
     /// <summary>The color of the light at an hour, as a class from theme.css.</summary>
-    public static string Light(double hour) => (hour % 24) switch
-    {
-        < 5 => "light-night",
-        < 9 => "light-dawn",
-        < 16.5 => "light-day",
-        < 20 => "light-dusk",
-        _ => "light-night"
-    };
+    public static string Light(double hour) => $"light-{DayLandscape.LightAt(hour).ToString().ToLowerInvariant()}";
 
     private Task Look(ChangeEventArgs e) =>
         double.TryParse(e.Value?.ToString(), CultureInfo.InvariantCulture, out var hour) ? OnLook.InvokeAsync(hour) : Task.CompletedTask;

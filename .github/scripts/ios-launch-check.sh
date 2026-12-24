@@ -41,8 +41,8 @@ if ! kill -0 "$pid" 2>/dev/null; then
 fi
 echo "Still open after 25 seconds."
 
-# The other signed-out screens. SALUS_SCREEN only works in debug builds.
-for screen in slide-2 slide-3 sign-up sign-in; do
+# Screens this script can't tap its way to. Today shows an example day. SALUS_SCREEN only works in debug builds.
+for screen in slide-2 slide-3 sign-up sign-in quiz today today-night; do
   SIMCTL_CHILD_SALUS_API_URL=http://localhost:9/ SIMCTL_CHILD_SALUS_SCREEN=$screen \
     xcrun simctl launch --terminate-running-process "$phone" "$id"
   sleep 8

@@ -7,6 +7,9 @@
   <key>UIRequiredDeviceCapabilities</key><array><string>arm64</string><string>healthkit</string></array>
   <key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string></array>
 
+  <!-- Lets the app pick light or dark status bar text, for Today's night sky (see SystemBars.cs) -->
+  <key>UIViewControllerBasedStatusBarAppearance</key><false/>
+
   <key>XSAppIconAssets</key><string>Assets.xcassets/appicon.appiconset</string>
 
   <!-- Required for apps built with Xcode 27 (see SceneDelegate.cs) -->
@@ -29,11 +32,11 @@
   <key>ITSAppUsesNonExemptEncryption</key><false/>
 
   <key>NSHealthShareUsageDescription</key>
-  <string>Salus reads last night's sleep and yesterday's steps to flag higher-risk craving days. It never writes to Health.</string>
+  <string>Salus reads last night's sleep and yesterday's steps to shape today's forecast. It never writes to Health.</string>
   <key>NSCalendarsUsageDescription</key>
-  <string>Salus checks for back-to-back meetings, which raise stress and evening cravings. Event details never leave your phone.</string>
+  <string>Salus checks for back-to-back meetings, because busy days can shape cravings. Event details never leave your phone.</string>
   <key>NSCalendarsFullAccessUsageDescription</key>
-  <string>Salus checks for back-to-back meetings, which raise stress and evening cravings. Event details never leave your phone.</string>
+  <string>Salus checks for back-to-back meetings, because busy days can shape cravings. Event details never leave your phone.</string>
 
   <!-- Dev only: allow http://localhost:5077 -->
   <key>NSAppTransportSecurity</key>
