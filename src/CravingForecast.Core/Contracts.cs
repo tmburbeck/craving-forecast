@@ -24,7 +24,18 @@ public sealed record ContextRequest(SleepQuality? Sleep, bool? BackToBackMeeting
 
 public sealed record FeedbackRequest(DateOnly Date, int ZoneStartHour, FeedbackVerdict Verdict, int? ActualHour);
 
+// Answers someone has to agree to first (see AnswerConsent)
+public sealed record KeepAnswersRequest(bool Keep);
+public sealed record HungerRequest(PhysicalHunger Answer);
+public sealed record LoopRequest(LoopChoice Choice, int? Level);
+public sealed record FollowUpRequest(FollowUpAnswer Answer);
+
 // ---------- Responses ----------
+
+public sealed record FollowUpDto(Guid LoopId, LoopChoice Choice);
+
+/// <summary>What Salus may keep (null: not asked yet) and the small question to ask now, if there is one.</summary>
+public sealed record AsksDto(bool? KeepAnswers, FollowUpDto? FollowUp);
 
 public sealed record ArchetypeDto(string Id, string Name, string Description, double Strength);
 public sealed record RuleDto(string Id, string Name, string StartsAt, double Trust, bool PhasedOut);

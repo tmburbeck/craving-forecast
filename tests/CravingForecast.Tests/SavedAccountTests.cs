@@ -40,6 +40,9 @@ public class SavedAccountTests
         var state = await scope.ServiceProvider.GetRequiredService<IUserStore>().GetAsync(id);
         Assert.Equal([8, 3], state!.CheckIns.Select(c => c.Level));
         Assert.Equal(["2026-12-02@14"], state.FeedbackGiven);
+        Assert.Null(state.Consent); // so they're asked before anything new is kept
+        Assert.Empty(state.Hunger);
+        Assert.Empty(state.Loops);
 
         var forecast = await client.GetFromJsonAsync<ForecastDto>("/api/me/forecast?date=2026-12-10", json);
         Assert.Equal("0 0 0 0 0 0 0 22 22 22 22 22 22 22 81 100 53 66 42 55 51 46 46 0", string.Join(" ", forecast!.Hours.OrderBy(h => h.Hour).Select(h => Math.Round(h.Risk * 100))));

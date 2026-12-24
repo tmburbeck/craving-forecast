@@ -36,6 +36,7 @@ else
 
 @code {
     private IDisposable? _turning;
+    private DotNetObjectReference<AppLayout>? _self;
     private bool _ready;
     private bool _error;
     private string _status = "Getting today's forecast";
@@ -60,6 +61,7 @@ else
             if (!me.HasProfile) { Nav.NavigateTo("quiz"); return; }
             if (State.Forecast is null) await State.LoadAsync();
             _ready = true;
+            await WatchForReturnAsync();
         }
         catch (SignedOutException) { State.Reset(); Nav.NavigateTo("signin"); }
         catch (Exception)
@@ -67,6 +69,22 @@ else
             _error = true;
             _status = "Couldn't reach Salus. Check your connection and try again.";
         }
+    }
+
+    /// <summary>On a phone, Salus often wakes up where it was left. A new day or a due question should be there without a reload.</summary>
+    [JSInvokable]
+    public async Task OnReturn()
+    {
+        if (OnCheckIn || State.Forecast is null) return;
+        try { await (State.IsToday ? State.RefreshAsksAsync() : State.LoadAsync()); }
+        catch (Exception) { /* what's on screen still works, and the next tap will say if something is wrong */ }
+    }
+
+    private async Task WatchForReturnAsync()
+    {
+        _self ??= DotNetObjectReference.Create(this);
+        try { await JS.InvokeVoidAsync("salusGarden.onReturn", _self); }
+        catch (JSException) { }
     }
 
     // The check-in screen is itself what the Check in button opens, so the bottom bar steps aside there.
@@ -88,5 +106,6 @@ else
         State.Changed -= OnChanged;
         Nav.LocationChanged -= OnLocationChanged;
         _turning?.Dispose();
+        _self?.Dispose();
     }
 }

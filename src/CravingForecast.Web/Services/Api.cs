@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using CravingForecast.Core;
 using CravingForecast.Core.Contracts;
 
 namespace CravingForecast.Web.Services;
@@ -89,6 +90,21 @@ public sealed class Api(HttpClient http)
     public Task<ForecastDto> PutContextAsync(DateOnly date, ContextRequest r) => SendAsync<ForecastDto>(HttpMethod.Put, $"api/me/context/{date:yyyy-MM-dd}", r);
     public Task<ForecastDto> CheckInAsync(CheckInRequest r) => SendAsync<ForecastDto>(HttpMethod.Post, "api/me/checkins", r);
     public Task<ForecastDto> SendFeedbackAsync(FeedbackRequest r) => SendAsync<ForecastDto>(HttpMethod.Post, "api/me/feedback", r);
+
+    // ---------- Answers kept only with permission ----------
+
+    /// <returns>Null when the server doesn't answer this, such as in the minutes when a new web app meets the previous server.</returns>
+    public async Task<AsksDto?> GetAsksAsync()
+    {
+        var res = await http.GetAsync("api/me/asks");
+        if (res.StatusCode == HttpStatusCode.Unauthorized) throw new SignedOutException();
+        return res.IsSuccessStatusCode ? await res.Content.ReadFromJsonAsync<AsksDto>(Json) : null;
+    }
+
+    public Task<AsksDto> KeepAnswersAsync(bool keep) => SendAsync<AsksDto>(HttpMethod.Put, "api/me/keep-answers", new KeepAnswersRequest(keep));
+    public Task<AsksDto> SaveHungerAsync(PhysicalHunger answer) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/hunger", new HungerRequest(answer));
+    public Task<AsksDto> SaveLoopAsync(LoopRequest r) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/loops", r);
+    public Task<AsksDto> SaveFollowUpAsync(Guid loop, FollowUpAnswer answer) => SendAsync<AsksDto>(HttpMethod.Post, $"api/me/loops/{loop}/follow-up", new FollowUpRequest(answer));
 
     // ---------- Notifications ----------
 

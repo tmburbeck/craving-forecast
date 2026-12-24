@@ -70,6 +70,7 @@
                     </section>
                 }
 
+                <KeptAnswers />
                 <NotificationsCard Settings="true" />
 
                 @if (State.Me?.Email is { Length: > 0 } email) { <p class="small muted center">Signed in as @email</p> }

@@ -90,6 +90,14 @@ public class WordingTests
     }
 
     [Fact]
+    public void No_follow_up_answer_gets_better_thanks_than_another()
+    {
+        foreach (var a in Enum.GetValues<FollowUpAnswer>().Where(a => a is not (FollowUpAnswer.Passed or FollowUpAnswer.Stronger)))
+            Assert.Equal("Noticed. Thanks.", LoopText.Thanks(a));
+        Assert.EndsWith("If you're hungry, eat.", LoopText.Thanks(FollowUpAnswer.Stronger));
+    }
+
+    [Fact]
     public void The_hunger_note_is_worded_exactly() =>
         Assert.Equal("Salus won't ask you to resist physical hunger. If you're hungry, eat.", Notes.Hunger);
 
@@ -114,6 +122,11 @@ public class WordingTests
             .. ArchetypeCatalog.All.SelectMany(a => a.Windows(Profile(CravingType.Both, NudgeStyle.Mix)).Select(w => w.Name).Append(a.Name).Append(a.Description)),
             .. new[] { 1, 5, 10, 20 }.Select(PersonalizationSchedule.Phase),
             .. EveryPrompt().SelectMany(p => new[] { p.Title, p.Body }),
+            LoopText.AskTitle, LoopText.AskBody, LoopText.AskSmall,
+            .. LoopText.Choices.Values,
+            .. Enum.GetValues<LoopChoice>().Select(LoopText.Question),
+            .. Enum.GetValues<FollowUpAnswer>().Select(LoopText.Answer),
+            .. Enum.GetValues<FollowUpAnswer>().Select(a => LoopText.Thanks(a) ?? ""),
             .. OnboardingQuiz.Questions.SelectMany(q => q.Options.Select(o => o.Label).Append(q.Text))
         ];
         foreach (var text in texts) AssertCalm(text);

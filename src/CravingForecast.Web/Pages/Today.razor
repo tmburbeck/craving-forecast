@@ -40,6 +40,22 @@
                         </div>
                     }
 
+                    @if (State.Asks?.FollowUp is { } ask)
+                    {
+                        <GrowIn Vine="true">
+                            <section class="card sage stack" style="--gap:12px" aria-labelledby="follow-title">
+                                <h2 class="title" id="follow-title">@LoopText.Question(ask.Choice)</h2>
+                                <div class="wrap">
+                                    @foreach (var answer in FollowUps.AnswersFor(ask.Choice))
+                                    {
+                                        <button class="pill" disabled="@_busy" @onclick="() => Run(() => State.FollowUpAsync(ask, answer))">@LoopText.Answer(answer)</button>
+                                    }
+                                    <button class="btn btn-plain muted" disabled="@_busy" @onclick="() => Run(() => State.FollowUpAsync(ask, FollowUpAnswer.Passed))">Skip</button>
+                                </div>
+                            </section>
+                        </GrowIn>
+                    }
+
                     <GrowIn Vine="true">
                         <section class="card sprig stack" style="--gap:8px" aria-labelledby="next-title">
                             <h2 class="title" id="next-title">@card.Title</h2>
@@ -61,7 +77,7 @@
                 <div class="col">
                     @if (State.NeedsSleepTap)
                     {
-                        <GrowIn Vine="true">
+                        <GrowIn Vine="@(State.Asks?.FollowUp is null)">
                             <section class="card sage stack" style="--gap:12px" aria-labelledby="sleep-title">
                                 <div class="stack" style="--gap:4px">
                                     <h2 class="title" id="sleep-title">How did you sleep?</h2>
@@ -76,7 +92,8 @@
                         </GrowIn>
                     }
 
-                    @if (State.Pending.FirstOrDefault() is { } p)
+                    @* One look back at a time: the follow-up is about a moment that fades sooner. *@
+                    @if (State.Asks?.FollowUp is null && State.Pending.FirstOrDefault() is { } p)
                     {
                         <GrowIn Vine="@(!State.NeedsSleepTap)">
                             <section class="card sage stack" style="--gap:12px" aria-labelledby="fb-title">
@@ -124,6 +141,7 @@
         State.Changed += OnChanged;
         // Left open overnight: get the new day's forecast.
         if (State.Forecast is not null && !State.IsToday) await Run(State.LoadAsync);
+        else _ = Run(State.RefreshAsksAsync, quiet: true);
     }
 
     private Task Feedback(ZoneDto z, FeedbackVerdict v, int? hour)
@@ -132,10 +150,10 @@
         return Run(() => State.FeedbackAsync(z, v, hour));
     }
 
-    private async Task Run(Func<Task> action)
+    private async Task Run(Func<Task> action, bool quiet = false)
     {
         if (_busy) return;
-        _busy = true;
+        _busy = !quiet;
         try { await action(); }
         catch (SignedOutException) { State.Reset(); Nav.NavigateTo("signin"); }
         catch (Exception) { State.Notice = "That didn't go through. Check your connection and try again."; }

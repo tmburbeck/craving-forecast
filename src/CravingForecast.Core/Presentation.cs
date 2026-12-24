@@ -227,6 +227,44 @@ public sealed class DayCurve
 }
 
 /// <summary>How strong a craving is, in words. Each word covers two of the ten levels that are saved.</summary>
+/// <summary>The hunger question's record, the choices after the wave and the follow-up that closes the loop.</summary>
+public static class LoopText
+{
+    public const string AskTitle = "Can Salus remember your answers?";
+    public const string AskBody = "Whether you're hungry, what you choose after the wave, and how it felt later. Checking in works the same either way.";
+    public const string AskSmall = "They're never sold or used for ads, and you can stop and erase them any time in Insights.";
+
+    public static readonly IReadOnlyDictionary<LoopChoice, string> Choices = new Dictionary<LoopChoice, string>
+    {
+        [LoopChoice.Ate] = "Eat it and enjoy it",
+        [LoopChoice.Waited] = "Wait a little",
+        [LoopChoice.Skipped] = "Not this time"
+    };
+
+    public static string Question(LoopChoice choice) => choice == LoopChoice.Ate
+        ? "Compared with what you expected, how did it feel?"
+        : "How's the craving now?";
+
+    public static string Answer(FollowUpAnswer answer) => answer switch
+    {
+        FollowUpAnswer.Better => "Better",
+        FollowUpAnswer.Same => "About the same",
+        FollowUpAnswer.NotAsGood => "Not as good",
+        FollowUpAnswer.NotSure => "Not sure",
+        FollowUpAnswer.Stronger => "Stronger",
+        FollowUpAnswer.Weaker => "Weaker",
+        _ => "Skip"
+    };
+
+    /// <summary>The same thanks for every answer, so none sounds like the right one. A stronger craving may be hunger, so that one says to eat.</summary>
+    public static string? Thanks(FollowUpAnswer answer) => answer switch
+    {
+        FollowUpAnswer.Passed => null,
+        FollowUpAnswer.Stronger => "Noticed. Thanks. If you're hungry, eat.",
+        _ => "Noticed. Thanks."
+    };
+}
+
 public static class CheckInScale
 {
     /// <summary>Set this to true to show the 1–10 number inside the web app's flower again. What gets saved is the same either way.</summary>
