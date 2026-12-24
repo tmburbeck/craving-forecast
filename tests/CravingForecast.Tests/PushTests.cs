@@ -27,10 +27,12 @@ public sealed class FakePushSender : IPushSender
 {
     public List<(string Endpoint, PushMessage Message)> Sent { get; } = [];
     public HashSet<string> GoneEndpoints { get; } = [];
+    public HashSet<string> BrokenEndpoints { get; } = [];
 
     public Task<PushResult> SendAsync(PushSubscriptionRow s, PushMessage m, CancellationToken ct = default)
     {
         if (GoneEndpoints.Contains(s.Endpoint)) return Task.FromResult(PushResult.Gone);
+        if (BrokenEndpoints.Contains(s.Endpoint)) throw new InvalidOperationException("broken");
         lock (Sent) Sent.Add((s.Endpoint, m));
         return Task.FromResult(PushResult.Sent);
     }
@@ -121,6 +123,33 @@ public class PushTests
         var c = await Onboarded(api, "ana@example.com");
         Assert.Equal(HttpStatusCode.BadRequest, (await Subscribe(c, "http://push.example.com/a")).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await Subscribe(c, "https://push.example.com/a")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Trouble_with_one_persons_device_leaves_everyone_elses_nudges_alone()
+    {
+        using var api = new PushApi();
+        var names = new[] { "ana", "ben", "cam" };
+        NudgeDto? nudge = null;
+        foreach (var name in names)
+        {
+            var c = await Onboarded(api, $"{name}@example.com");
+            await Subscribe(c, $"https://push.example.com/{name}");
+            nudge = await FirstNudge(c);
+        }
+        api.Push.BrokenEndpoints.Add("https://push.example.com/ben");
+        api.Clock.Now = nudge!.SendAt;
+        Assert.Equal(2, await api.DispatchAsync());
+        Assert.Equal(["https://push.example.com/ana", "https://push.example.com/cam"], api.Push.Sent.Select(s => s.Endpoint).Order());
+    }
+
+    [Fact]
+    public async Task Keys_a_browser_would_never_make_fail_quietly()
+    {
+        using var api = new SalusApi();
+        var sender = api.Services.GetRequiredService<IPushSender>();
+        var row = new PushSubscriptionRow { Endpoint = "https://push.example.com/a", P256dh = "not a key", Auth = "nor this" };
+        Assert.Equal(PushResult.Failed, await sender.SendAsync(row, new PushMessage("t", "b", "/today", "x")));
     }
 
     [Fact]

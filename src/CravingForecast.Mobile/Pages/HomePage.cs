@@ -79,7 +79,7 @@ public sealed class HomePage : ContentPage
         base.OnAppearing();
         Light();
         // Coming straight from the quiz, only the forecast is known; run the morning sync for nudges and prompts.
-        try { await (_store.Synced ? _store.RefreshAsksAsync() : _store.LoadAsync()); }
+        try { await (_store.Synced ? _store.ReturnAsync() : _store.LoadAsync()); }
         catch { /* keep showing the forecast from onboarding; pull to refresh retries */ }
     }
 

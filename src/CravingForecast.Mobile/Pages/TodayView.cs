@@ -94,7 +94,7 @@ public sealed class TodayView : ContentView
         soil.Add(NextWindow(f));
         if (Preferences.Get(TipSkippedKey, "") != Today) soil.Add(TipCard());
         if (asks?.Glp is { } mode) soil.Add(Medicine(mode));
-        if (_store.NeedsSleepTap) soil.Add(SleepPrompt());
+        if (_store.NeedsSleepTap && DateTime.Now.Hour >= SleepText.AskFrom) soil.Add(SleepPrompt());
         if (asks is not null && !_store.CheckoutBody) soil.Add(FullnessOffer());
         if (asks is { Glp: null } && !Preferences.Get(GlpDismissedKey, false)) soil.Add(GlpOffer());
 

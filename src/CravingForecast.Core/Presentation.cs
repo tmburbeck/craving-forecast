@@ -86,6 +86,9 @@ public static class Replies
 /// <summary>Sleep as a dot and a word, never hours. The words follow <see cref="SignalClassifier.Sleep"/>.</summary>
 public static class SleepText
 {
+    /// <summary>Before this hour it's still last night for someone who's up, so "How did you sleep?" waits.</summary>
+    public const int AskFrom = 4;
+
     public const string NoAnswer = "no answer yet";
     public const string Why = "A panel of sleep researchers suggests seven hours or more a night for adults, and found six or fewer isn't enough. There's no need to work out the hours: your own sense of the night is fine.";
     public const string Kind = "A short night happens to everyone.";
@@ -104,11 +107,14 @@ public sealed record WindowCard(string Title, string When, IReadOnlyList<string>
 
 public static class OutlookBuilder
 {
-    public static bool Covers(ZoneDto z, int hour) =>
-        z.StartHour <= z.EndHour ? hour >= z.StartHour && hour <= z.EndHour : hour >= z.StartHour || hour <= z.EndHour;
+    /// <summary>A window past midnight may end on the 24+ scale (11 PM to 1 AM is 23 to 24) or on the clock (22 to 1).</summary>
+    public static bool Covers(ZoneDto z, int hour) => z.StartHour <= z.EndHour
+        ? hour >= z.StartHour && hour <= z.EndHour || hour + 24 >= z.StartHour && hour + 24 <= z.EndHour
+        : hour >= z.StartHour || hour <= z.EndHour;
 
     /// <param name="localNow">The user's current local time; only its date and hour are used.</param>
-    public static Outlook For(ForecastDto f, DateTime localNow)
+    /// <param name="nudgesOn">Whether this device shows notifications, so nobody is told to expect one that can't arrive.</param>
+    public static Outlook For(ForecastDto f, DateTime localNow, bool nudgesOn = false)
     {
         var isToday = f.Date == DateOnly.FromDateTime(localNow);
         var hour = localNow.Hour;
@@ -125,7 +131,7 @@ public static class OutlookBuilder
             return new Outlook(level, false, status, "Quiet for the rest of today",
                 "No craving windows left. Check in any time.");
 
-        var nudge = f.NextNudge is { } n ? $" A nudge is set for {TimeText.Clock(n.SendAt)}." : "";
+        var nudge = nudgesOn && f.NextNudge is { } n ? $" A nudge is set for {TimeText.Clock(n.SendAt)}." : "";
         return new Outlook(level, false, status,
             $"{(level == RiskLevel.Calm ? "Quiet" : "Mostly quiet")} until about {TimeText.Hour(next.StartHour)}",
             $"Then your {PartOfDay(next)} window. {TriggerLabels.Of(next.Context)} usually hits around then.{nudge}");
@@ -244,7 +250,6 @@ public sealed class DayCurve
     }
 }
 
-/// <summary>How strong a craving is, in words. Each word covers two of the ten levels that are saved.</summary>
 /// <summary>The hunger question's record, the choices after the wave and the follow-up that closes the loop.</summary>
 public static class LoopText
 {
@@ -371,6 +376,7 @@ public static class CheckoutText
     };
 }
 
+/// <summary>How strong a craving is, in words. Each word covers two of the ten levels that are saved.</summary>
 public static class CheckInScale
 {
     /// <summary>Set this to true to show the 1–10 number inside the web app's flower again. What gets saved is the same either way.</summary>

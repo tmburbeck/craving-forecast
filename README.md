@@ -140,7 +140,7 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 | POST | `/api/me/loops` | The choice after the wave: `Ate`, `Waited` or `Skipped`, with an optional 1–10 `level` |
 | POST | `/api/me/loops/{id}/follow-up` | How it felt, or how the craving is now |
 | POST | `/api/me/checkout` | The evening checkout: the `parts` of the day when cravings showed up, or `passed`, with its `date` |
-| GET | `/api/me/nudges?days=2` | Upcoming nudges for the phone to schedule |
+| GET | `/api/me/nudges?days=7` | Upcoming nudges for the phone to schedule |
 | GET | `/api/push/public-key` | VAPID public key for Web Push |
 | POST | `/api/me/push/subscriptions` | Save this browser's push subscription |
 | POST | `/api/me/push/unsubscribe` | Stop notifications on this browser |
@@ -152,7 +152,7 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 
 - **A day has three small parts:** one tap about sleep, a heads-up 30 minutes before each craving window (a "zone" in the code), and an evening checkout: when cravings showed up, by time of day, then hunger and fullness. The checkout sends one notification, an hour before bed and never after 10:30 PM, unless it's already done.
 - **They reach the web app as Web Push notifications.** The API keeps each device's subscription and, once a minute, pushes whatever is due (catching up on any missed in the last 20 minutes, each sent once). It uses the current standard (RFC 8291 `aes128gcm`, RFC 8292 VAPID), which Apple requires; on iPhone and iPad, notifications work once Salus is added to the Home Screen (iOS 16.4+). The VAPID keys are made on first use and stored in the database. On Render's free plan the server visits its own address every 10 minutes so it doesn't sleep through a nudge.
-- **In the MAUI app, nudges are local notifications** scheduled on the device from `/nudges`, so they fire when the app is closed and no APNs or FCM server is needed. The app reschedules after each sync, check-in or evening checkout. The checkout's times come with `/asks`, a week ahead. iOS allows 64 pending notifications per app, which is plenty for 2 days.
+- **In the MAUI app, nudges are local notifications** scheduled on the device from `/nudges`, so they fire when the app is closed and no APNs or FCM server is needed. The app reschedules after each sync, check-in or evening checkout. The checkout's times come with `/asks`, a week ahead. iOS allows 64 pending notifications per app, which is plenty for the week it schedules ahead.
 - **Health data stays coarse.** The phone sends only `Poor / Ok / Good` and `Low / Normal / High`, never raw sleep or step counts. Calendar event details never leave the device; only a back-to-back yes/no is sent.
 - **Sleep shows as a dot and a word**, never hours: Rested, A bit short or Short. Time asleep from a phone is sorted by the 2015 consensus of US sleep researchers: 7 hours or more, between 6 and 7, and 6 or fewer.
 - **Daily tips** are a fixed list in `Core/DailyTips.cs`, each written from the source it links to. The rules for adding one are at the top of that file, and `DailyTipTests` checks the ones a test can.

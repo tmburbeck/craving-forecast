@@ -19,7 +19,22 @@ public sealed class PushService(IJSRuntime js, Api api) : IAsyncDisposable
     private string? _publicKey;
     private Task<IJSObjectReference> Module => _module ??= js.InvokeAsync<IJSObjectReference>("import", "./js/push.js").AsTask();
 
-    public async Task<PushStatus> StatusAsync() => await (await Module).InvokeAsync<PushStatus>("status");
+    /// <summary>Whether this browser gets notifications, as last checked.</summary>
+    public bool On { get; private set; }
+
+    public event Action? Changed;
+
+    public async Task<PushStatus> StatusAsync()
+    {
+        var status = await (await Module).InvokeAsync<PushStatus>("status");
+        var on = status is { Subscribed: true, Blocked: false };
+        if (on != On)
+        {
+            On = on;
+            Changed?.Invoke();
+        }
+        return status;
+    }
 
     /// <summary>
     /// Fetches the server's key ahead of time. Safari only shows the permission prompt when it's asked for
@@ -50,7 +65,7 @@ public sealed class PushService(IJSRuntime js, Api api) : IAsyncDisposable
             if (await (await Module).InvokeAsync<PushSubscriptionRequest?>("current") is { } sub)
                 await api.SubscribePushAsync(sub);
         }
-        catch (JSException) { /* notifications not available here */ }
+        catch (Exception) { /* not available here, or the server didn't answer; signing in goes on */ }
     }
 
     public async Task DisableAsync()

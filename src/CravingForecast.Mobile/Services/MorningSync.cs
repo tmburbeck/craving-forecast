@@ -21,7 +21,7 @@ public sealed class MorningSync(ApiClient api, IHealthSignals health, ICalendarS
         var busy = await Safe(() => calendar.HasBackToBackMeetingsAsync(today));
 
         var forecast = await api.PutContextAsync(today, new ContextRequest(sleep, busy, activity));
-        await nudges.RescheduleAsync(await api.GetNudgesAsync(2));
+        await nudges.RescheduleAsync(await api.GetNudgesAsync());
         Session.LastSync = today;
         return new SyncResult(forecast, sleep is not null);
     }
