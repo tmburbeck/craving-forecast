@@ -60,7 +60,9 @@ echo "${said:-No answer from Health Connect.}"
 adb root
 adb wait-for-device
 adb logcat -c
-adb shell am start -W -a android.intent.action.VIEW_PERMISSION_USAGE -c android.intent.category.HEALTH_PERMISSIONS -p "$id"
+privacy=$(adb shell cmd package query-activities --brief -a android.intent.action.VIEW_PERMISSION_USAGE -c android.intent.category.HEALTH_PERMISSIONS |
+  tr -d ' \r' | grep "^$id/") || fail "Health Connect can't find the privacy link."
+adb shell am start -n "$privacy"
 sleep 8
 shot health-privacy
 adb logcat -d | grep -q 'START.*act=android.intent.action.VIEW dat=https://salus' || fail "The privacy policy didn't open."
