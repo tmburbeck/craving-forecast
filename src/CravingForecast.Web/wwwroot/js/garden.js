@@ -266,7 +266,7 @@
   const startedIn = zone();
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
-    if (layout && zone() !== startedIn && !/^\/(checkin|vesta)/.test(location.pathname)) location.reload();
+    if (layout && zone() !== startedIn && !/^\/(checkin|week|vesta)/.test(location.pathname)) location.reload();
     else layout?.invokeMethodAsync('OnReturn').catch(() => { });
   });
 

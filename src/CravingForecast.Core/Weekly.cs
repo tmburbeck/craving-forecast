@@ -175,14 +175,15 @@ public static class WeeklyStory
 
     private static Moment Place(CheckIn c, TimeZoneInfo zone)
     {
-        var (day, part) = Place(c.At, zone);
+        var (day, part) = Place(c.LocalIn(zone)); // a craving before a trip stays at the time of day it had there
         return new(day, part, c);
     }
 
     // The small hours belong to the night before, as they do in the evening checkout.
-    private static (DateOnly Day, DayPart Part) Place(DateTimeOffset at, TimeZoneInfo zone)
+    private static (DateOnly Day, DayPart Part) Place(DateTimeOffset at, TimeZoneInfo zone) => Place(TimeZoneInfo.ConvertTime(at, zone).DateTime);
+
+    private static (DateOnly Day, DayPart Part) Place(DateTime local)
     {
-        var local = TimeZoneInfo.ConvertTime(at, zone).DateTime;
         var part = Checkout.PartOf(local.Hour);
         var day = DateOnly.FromDateTime(local);
         return (part == DayPart.Night ? day.AddDays(-1) : day, part);

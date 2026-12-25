@@ -35,6 +35,25 @@ public class WeeklyTests
     public void Too_few_days_make_no_story_however_many_answers_they_hold() =>
         Assert.Empty(Story([At(0, 15), At(0, 16), At(0, 20), At(1, 15), At(1, 16)]).Slides);
 
+    [Theory]
+    [InlineData("Asia/Tokyo")]
+    [InlineData("Europe/Paris")]
+    [InlineData("Pacific/Honolulu")]
+    public void A_trip_leaves_last_week_as_it_was(string to)
+    {
+        // Afternoons and one late evening at home in New York, so the days have to hold too.
+        var home = TimeZoneInfo.FindSystemTimeZoneById("America/New_York");
+        CheckIn There(int day, int hour) => new(new DateTimeOffset(Monday.AddDays(day).ToDateTime(new TimeOnly(hour, 15)), TimeSpan.FromHours(-4)), 7, []);
+        CheckIn[] checkIns = [There(0, 0), There(1, 15), There(2, 15), There(3, 15), There(6, 23)];
+        var before = WeeklyStory.For(new(checkIns, [], [], [], [], []), home, Today);
+        var after = WeeklyStory.For(new(Moved.Freeze(checkIns, home), [], [], [], [], []), TimeZoneInfo.FindSystemTimeZoneById(to), Today);
+
+        Assert.Equal([WeeklyText.Mostly([DayPart.Afternoon])], Slide(before, StoryScene.When).Lines);
+        Assert.Equal(Slide(before, StoryScene.When).Lines, Slide(after, StoryScene.When).Lines);
+        Assert.Equal(Slide(before, StoryScene.When).Hills!, Slide(after, StoryScene.When).Hills!);
+        Assert.All(Moved.Freeze(checkIns, home), c => Assert.Equal(TimeZoneInfo.ConvertTime(c.At, home).DateTime, c.LocalIn(TimeZoneInfo.Utc)));
+    }
+
     [Fact]
     public void Answers_outside_the_week_do_not_count() =>
         Assert.Empty(Story([At(-1, 15), At(0, 15), At(1, 15), At(7, 15), At(8, 15)]).Slides);

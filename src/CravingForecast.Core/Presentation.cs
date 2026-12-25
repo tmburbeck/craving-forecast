@@ -350,6 +350,83 @@ public static class CueText
     public static string Of(Mood mood) => mood.ToString();
 }
 
+/// <summary>Changing the quiz answers later, and the time zone they're read in.</summary>
+public static class AnswersText
+{
+    public const string Title = "Your quiz answers";
+    public const string Lead = "Tap anything that has changed, such as your hours or your shift. What Salus has learned from your check-ins stays.";
+    public const string Offer = "Has something changed, such as your hours or your shift?";
+    public const string Save = "Save changes";
+    public const string Saved = "Saved. Your forecast follows your new answers.";
+    public const string SameHour = "Pick a bedtime that's different from when you wake up.";
+    public const string PickOne = "Pick at least one.";
+
+    /// <summary>The quiz question as a short name for a list.</summary>
+    public static string Short(string key) => key switch
+    {
+        "wake" => "Wake up",
+        "bed" => "Go to bed",
+        "sched" => "Work",
+        "meal" => "Largest meal",
+        "graze" => "What brings on grazing",
+        "skip" => "Meal you skip most",
+        "triggers" => "When cravings show up",
+        "type" => "What you reach for",
+        _ => "What helps"
+    };
+
+    /// <summary>"Europe/Paris" becomes "Paris".</summary>
+    public static string Place(string zoneId) => zoneId.Split('/')[^1].Replace('_', ' ');
+
+    public static string NewZone(string zoneId) => zoneId.Contains('/')
+        ? $"Salus now follows the time in {Place(zoneId)}. Your patterns came with you."
+        : "Salus now follows the time where you are. Your patterns came with you.";
+}
+
+/// <summary>Someone's own foods and activities.</summary>
+public static class GoToText
+{
+    public const string Title = "Your go-tos";
+    public const string Lead = "Add foods and activities you enjoy. Salus suggests them first in its heads-ups, in your words. A few of each is plenty.";
+    public const string Offer = "Foods and activities you enjoy, for Salus to suggest in its heads-ups.";
+    public const string Foods = "Foods you enjoy";
+    public const string FoodsExample = "Toast with peanut butter";
+    public const string Activities = "Things you like to do";
+    public const string ActivitiesExample = "A walk around the block";
+    public const string AddYours = "Add your own ideas";
+    public const string Privacy = "They can show on your lock screen, so leave out anything private.";
+    public const string Full = "That's as many as Salus keeps here. Remove one to add another.";
+}
+
+/// <summary>Which notifications to send, on every device.</summary>
+public static class ChoicesText
+{
+    public const string Title = "What Salus sends you";
+    public const string HeadsUps = "Before craving windows";
+    public const string Checkout = "Evening checkout";
+    public const string Pause = "Pause for a day";
+    public const string Resume = "Turn back on now";
+
+    /// <summary>What to expect on a device where notifications are on. Null choices: the server hasn't said, so it's both.</summary>
+    public static string Expect(NotificationChoices? c, DateTimeOffset now) => c switch
+    {
+        not null when c.PausedAt(now) => "Paused for now.",
+        { HeadsUps: false, Checkout: false } => "Heads-ups and the evening note are both turned off.",
+        { HeadsUps: false } => "You'll get one note in the evening.",
+        { Checkout: false } => "You'll get a heads-up before each craving window.",
+        _ => "You'll get a heads-up before each craving window and one note in the evening."
+    };
+
+    /// <param name="meals">Someone set meal reminders, which these choices don't touch.</param>
+    public static string Describe(NotificationChoices c, DateTimeOffset now, bool meals = false)
+    {
+        var what = c.PausedAt(now) ? $"Paused until {(c.PausedUntil!.Value.ToLocalTime().Date == now.ToLocalTime().Date ? "" : "tomorrow at ")}{TimeText.Clock(c.PausedUntil.Value)}."
+            : c is { HeadsUps: false, Checkout: false } ? "Both are off."
+            : "These are the same on every device where notifications are on.";
+        return meals ? $"{what} Your meal reminders keep their own times." : what;
+    }
+}
+
 /// <summary>The words of the weekly look back. Every focus ends by saying to eat when hungry, and none asks anyone to eat less.</summary>
 public static class WeeklyText
 {
@@ -454,83 +531,6 @@ public static class WeeklyText
     public const string HungryEvenings = "You often ended the day still hungry. Cravings can be your body asking for food it missed, not a lack of willpower. Eating more through the day may help. If you're hungry, eat.";
     public const string HungerSigns = "Your cravings often came with signs of hunger. That's your body asking for food, not a lack of willpower. If you're hungry, eat.";
     public const string VeryFullEvenings = "You often ended the day too full. That can happen after long gaps earlier on, so regular meals may feel better. There's nothing to make up for. If you're hungry, eat.";
-}
-
-/// <summary>Changing the quiz answers later, and the time zone they're read in.</summary>
-public static class AnswersText
-{
-    public const string Title = "Your quiz answers";
-    public const string Lead = "Tap anything that has changed, such as your hours or your shift. What Salus has learned from your check-ins stays.";
-    public const string Offer = "Has something changed, such as your hours or your shift?";
-    public const string Save = "Save changes";
-    public const string Saved = "Saved. Your forecast follows your new answers.";
-    public const string SameHour = "Pick a bedtime that's different from when you wake up.";
-    public const string PickOne = "Pick at least one.";
-
-    /// <summary>The quiz question as a short name for a list.</summary>
-    public static string Short(string key) => key switch
-    {
-        "wake" => "Wake up",
-        "bed" => "Go to bed",
-        "sched" => "Work",
-        "meal" => "Largest meal",
-        "graze" => "What brings on grazing",
-        "skip" => "Meal you skip most",
-        "triggers" => "When cravings show up",
-        "type" => "What you reach for",
-        _ => "What helps"
-    };
-
-    /// <summary>"Europe/Paris" becomes "Paris".</summary>
-    public static string Place(string zoneId) => zoneId.Split('/')[^1].Replace('_', ' ');
-
-    public static string NewZone(string zoneId) => zoneId.Contains('/')
-        ? $"Salus now follows the time in {Place(zoneId)}. Your patterns came with you."
-        : "Salus now follows the time where you are. Your patterns came with you.";
-}
-
-/// <summary>Someone's own foods and activities.</summary>
-public static class GoToText
-{
-    public const string Title = "Your go-tos";
-    public const string Lead = "Add foods and activities you enjoy. Salus suggests them first in its heads-ups, in your words. A few of each is plenty.";
-    public const string Offer = "Foods and activities you enjoy, for Salus to suggest in its heads-ups.";
-    public const string Foods = "Foods you enjoy";
-    public const string FoodsExample = "Toast with peanut butter";
-    public const string Activities = "Things you like to do";
-    public const string ActivitiesExample = "A walk around the block";
-    public const string AddYours = "Add your own ideas";
-    public const string Privacy = "They can show on your lock screen, so leave out anything private.";
-    public const string Full = "That's as many as Salus keeps here. Remove one to add another.";
-}
-
-/// <summary>Which notifications to send, on every device.</summary>
-public static class ChoicesText
-{
-    public const string Title = "What Salus sends you";
-    public const string HeadsUps = "Before craving windows";
-    public const string Checkout = "Evening checkout";
-    public const string Pause = "Pause for a day";
-    public const string Resume = "Turn back on now";
-
-    /// <summary>What to expect on a device where notifications are on. Null choices: the server hasn't said, so it's both.</summary>
-    public static string Expect(NotificationChoices? c, DateTimeOffset now) => c switch
-    {
-        not null when c.PausedAt(now) => "Paused for now.",
-        { HeadsUps: false, Checkout: false } => "Heads-ups and the evening note are both turned off.",
-        { HeadsUps: false } => "You'll get one note in the evening.",
-        { Checkout: false } => "You'll get a heads-up before each craving window.",
-        _ => "You'll get a heads-up before each craving window and one note in the evening."
-    };
-
-    /// <param name="meals">Someone set meal reminders, which these choices don't touch.</param>
-    public static string Describe(NotificationChoices c, DateTimeOffset now, bool meals = false)
-    {
-        var what = c.PausedAt(now) ? $"Paused until {(c.PausedUntil!.Value.ToLocalTime().Date == now.ToLocalTime().Date ? "" : "tomorrow at ")}{TimeText.Clock(c.PausedUntil.Value)}."
-            : c is { HeadsUps: false, Checkout: false } ? "Both are off."
-            : "These are the same on every device where notifications are on.";
-        return meals ? $"{what} Your meal reminders keep their own times." : what;
-    }
 }
 
 /// <summary>The hunger and fullness scale. Words only, in order, with no answer better than another.</summary>
