@@ -15,9 +15,11 @@ const sizes = {
   ipad: { width: 820, height: 1180 },
   desktop: { width: 1440, height: 900 },
 };
-// Screenshots are taken at 2 PM in Chicago on today's date, so they stay comparable from run to run
+// Screenshots are taken at 2 PM, usually in Chicago, on today's date, so they stay comparable from run to run
 // (the server decides what "today" is, so the date itself must stay real).
-const zone = 'America/Chicago';
+// In Chicago's evening the server would ask its evening questions in the middle of a step, so then it's somewhere where it's day.
+const chicagoHour = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hourCycle: 'h23' }).format(new Date());
+const zone = chicagoHour >= 6 && chicagoHour < 20 ? 'America/Chicago' : 'Asia/Karachi';
 const context = { timezoneId: zone, locale: 'en-US' };
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const offset = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'longOffset' })
@@ -866,7 +868,7 @@ try {
     await there.screenshot({ path: `${out}/travel-phone.png` });
     await away.close();
     await page.goto(`${base}/today`);
-    await page.getByText('Salus now follows the time in Chicago.').waitFor();
+    await page.getByText(`Salus now follows the time in ${zone.split('/')[1]}.`).waitFor();
     await page.reload();
     await page.getByRole('heading', { level: 1 }).waitFor();
     if (await page.getByText('Salus now follows').count()) throw new Error('it says so again after nothing changed');
