@@ -3,7 +3,11 @@ using Android.Runtime;
 
 namespace CravingForecast.Mobile;
 
-[Application(UsesCleartextTraffic = true)] // dev only: lets the emulator call http://10.0.2.2:5077
+#if DEBUG
+[Application(UsesCleartextTraffic = true)] // lets the emulator call http://10.0.2.2:5077
+#else
+[Application]
+#endif
 public class MainApplication : MauiApplication
 {
     public MainApplication(IntPtr handle, JniHandleOwnership ownership) : base(handle, ownership) { }
