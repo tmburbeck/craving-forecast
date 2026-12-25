@@ -53,6 +53,9 @@ public sealed class UserState
     /// <summary>Null for a free account. Ask <see cref="Api.Premium"/>, which also knows the testers.</summary>
     public PremiumAccess? Premium { get; set; }
 
+    /// <summary>What someone with Premium picked. Without Premium it waits here unused.</summary>
+    public SalusLook Look { get; set; }
+
     public NotificationChoices Notifications { get; set; } = new();
 
     /// <summary>When someone last changed the hours they sleep (see <see cref="Moved.Fitting"/>).</summary>

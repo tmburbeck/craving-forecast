@@ -51,10 +51,13 @@
     private static readonly LoopChoice[] Picks = [LoopChoice.Ate, LoopChoice.Waited, LoopChoice.Skipped];
     private static readonly string[] Answers = [.. Picks.Select(c => LoopText.Choices[c])];
 
-    private static readonly (string Left, Plant Plant)[] Reeds =
+    private (string Left, Plant Plant)[] Reeds => State.Look == SalusLook.Ocean ? DuneReeds : GardenReeds;
+    private static readonly (string Left, Plant Plant)[] GardenReeds = Grown(SalusLook.Garden), DuneReeds = Grown(SalusLook.Ocean);
+
+    private static (string Left, Plant Plant)[] Grown(SalusLook look) =>
     [
-        ("left:7%", Plant.Draw(.1, PlantKind.Grass, 120, 1)), ("left:16%", Plant.Draw(.25, PlantKind.Grass, 84, 2)),
-        ("left:84%", Plant.Draw(.4, PlantKind.Grass, 96, 1)), ("left:93%", Plant.Draw(.55, PlantKind.Flower, 66, 2))
+        ("left:7%", Plant.Draw(.1, PlantKind.Grass, 120, 1, look: look)), ("left:16%", Plant.Draw(.25, PlantKind.Grass, 84, 2, look: look)),
+        ("left:84%", Plant.Draw(.4, PlantKind.Grass, 96, 1, look: look)), ("left:93%", Plant.Draw(.55, PlantKind.Flower, 66, 2, look: look))
     ];
 
     private ElementReference _heading;

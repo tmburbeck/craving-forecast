@@ -65,12 +65,17 @@ public sealed class DayLandscape
     /// <summary>Where the trees stand. The roomy ones only fit on wide screens.</summary>
     public static readonly IReadOnlyList<(double X, bool Roomy)> Trees = [(.145, false), (.33, true), (.61, false), (.9, false)];
 
-    public static readonly IReadOnlyList<Plant> Plants = new (double X, PlantKind Kind, double Height)[]
+    public static IReadOnlyList<Plant> PlantsOf(SalusLook look) => look == SalusLook.Ocean ? DunePlants : Plants;
+
+    public static readonly IReadOnlyList<Plant> Plants = Planted(SalusLook.Garden);
+    private static readonly IReadOnlyList<Plant> DunePlants = Planted(SalusLook.Ocean);
+
+    private static Plant[] Planted(SalusLook look) => new (double X, PlantKind Kind, double Height)[]
     {
         (.049, PlantKind.Leafy, 70), (.104, PlantKind.Grass, 50), (.174, PlantKind.Flower, 96), (.236, PlantKind.Leafy, 84), (.299, PlantKind.Grass, 60),
         (.375, PlantKind.Leafy, 110), (.444, PlantKind.Flower, 130), (.5, PlantKind.Flower, 118), (.556, PlantKind.Leafy, 90), (.625, PlantKind.Grass, 60),
         (.694, PlantKind.Leafy, 100), (.75, PlantKind.Flower, 112), (.819, PlantKind.Leafy, 76), (.896, PlantKind.Grass, 56), (.958, PlantKind.Leafy, 70)
-    }.Select((p, i) => Plant.Draw(p.X, p.Kind, p.Height, i % 2 + 1, i is 1 or 3 or 6 or 8 or 12)).ToArray();
+    }.Select((p, i) => Plant.Draw(p.X, p.Kind, p.Height, i % 2 + 1, i is 1 or 3 or 6 or 8 or 12, look)).ToArray();
 
     /// <summary>An example day for the welcome screen: quiet, then an afternoon and an evening rise.</summary>
     public static readonly ForecastDto Example = new(default, 1, "", 0, 0, [], [], [], [],
@@ -154,8 +159,14 @@ public enum PlantKind { Leafy, Flower, Grass }
 /// <summary>One plant, rooted at 0,0 and growing up. <paramref name="Lit"/> is the sunny side of its leaves.</summary>
 public sealed record Plant(double X, int Shade, bool Roomy, double Height, string Stem, string Leaves, string Lit, string Head)
 {
-    public static Plant Draw(double x, PlantKind kind, double h, int shade, bool roomy = false)
+    public static Plant Draw(double x, PlantKind kind, double h, int shade, bool roomy = false, SalusLook look = SalusLook.Garden)
     {
+        if (look == SalusLook.Ocean)
+        {
+            var (stem, blades, sunny, bloom) = Shore.Draw(kind, h);
+            return new(x, shade, roomy, h, stem, blades, sunny, bloom);
+        }
+
         if (kind == PlantKind.Grass)
         {
             var blades = string.Concat(new[] { -20, -9, 4, 15, 24 }.Select(a =>

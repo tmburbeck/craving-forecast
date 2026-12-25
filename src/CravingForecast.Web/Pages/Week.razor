@@ -125,7 +125,7 @@ else if (_story is not null || _error)
     {
         if (_story!.Slides.Count == 0) return;
         _at = slide;
-        _art = StoryArt.For(_story.Slides[slide]);
+        _art = StoryArt.For(_story.Slides[slide], State.Look);
         _moved = true;
     }
 

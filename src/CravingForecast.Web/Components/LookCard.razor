@@ -1,0 +1,35 @@
+@inject AppState State
+@inject NavigationManager Nav
+
+@* Which look Salus wears, for people with Premium. Everyone else has the garden and isn't told otherwise here. *@
+@if (State.Asks?.Look is { } worn)
+{
+    <div class="card compact stack" style="--gap:12px">
+        <p><b style="font-weight:600">@LookText.Title.</b> @LookText.Lead</p>
+        <div class="looks" role="group" aria-label="@LookText.Title">
+            @foreach (var look in Enum.GetValues<SalusLook>())
+            {
+                <button class="look" aria-pressed="@(look == worn ? "true" : "false")" disabled="@_busy" @onclick="() => PickAsync(look)">
+                    <span class="look-view light-day" data-look="@look.ToString().ToLowerInvariant()"><Landscape Forecast="DayLandscape.Example" Hour="13.5" As="look" /></span>
+                    <span>@LookText.Of(look)</span>
+                </button>
+            }
+        </div>
+        @if (_error) { <p class="error" role="alert">@Replies.Failed</p> }
+    </div>
+}
+
+@code {
+    private bool _busy, _error;
+
+    private async Task PickAsync(SalusLook look)
+    {
+        if (_busy || look == State.Look) return;
+        _busy = true;
+        _error = false;
+        try { await State.PickLookAsync(look); }
+        catch (SignedOutException) { State.Reset(); Nav.NavigateTo("signin"); }
+        catch (Exception) { _error = true; }
+        finally { _busy = false; }
+    }
+}

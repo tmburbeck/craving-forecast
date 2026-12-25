@@ -102,6 +102,18 @@ public class SavedAccountTests
         Assert.Equal(new PremiumAccess("apple", new(2027, 1, 24, 15, 0, 0, TimeSpan.Zero)), Load(""","premium":{"source":"apple","until":"2027-01-24T15:00:00+00:00"}"""));
     }
 
+    /// <summary>An account wearing the ocean look, as its first version saved it. Every account saved before it wears the garden.</summary>
+    [Fact]
+    public void The_first_ocean_account_loads()
+    {
+        const string saved = """
+            {"id":"22222222-2222-2222-2222-222222222222","profile":{"wakeHour":7,"bedHour":23,"schedule":"Office","largestMeal":"Dinner","graze":"Boredom","skip":"None","triggers":["Slump"],"cravingType":"Sweet","nudgeStyle":"Mix","startDate":"2026-12-01","timeZoneId":"UTC"}__LOOK__}
+            """;
+        SalusLook Load(string look) => JsonSerializer.Deserialize<UserState>(saved.Replace("__LOOK__", look), new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } })!.Look;
+        Assert.Equal(SalusLook.Garden, Load(""));
+        Assert.Equal(SalusLook.Ocean, Load(",\"look\":\"Ocean\""));
+    }
+
     [Fact]
     public async Task An_account_saved_by_the_previous_version_loads_with_everything_intact()
     {

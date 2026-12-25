@@ -1,10 +1,10 @@
 /* The Salus theme: every color, font and texture, and nothing about layout. Screens and artwork only use these names,
-   so another theme would be another copy of this file. The phone app's Theme in Pages/UI.cs copies these names and values. */
+   so another look is another copy of the names (ocean.css). The phone app's Theme in Pages/UI.cs copies these names and values. */
 
 @font-face { font-family: "Newsreader"; font-weight: 500; font-display: swap; src: url("../fonts/Newsreader-Medium.woff2") format("woff2"); }
 @font-face { font-family: "Instrument Sans"; font-weight: 400 700; font-display: swap; src: url("../fonts/InstrumentSans.woff2") format("woff2"); }
 
-:root {
+:root, [data-look="garden"] {
   color-scheme: light;
   --font-heading: "Newsreader", Georgia, serif;
   --font-body: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -34,12 +34,12 @@
   --wave-sky: #E0E1D3; --wave-glow: #EBD3A0; --wave-1: #B7C0AA; --wave-2: #7B8C74; --wave-3: #2F4038; --wave-deep: #101A16; --wave-line: #FBF8F0;
   /* Vesta: her plinth, and the flame while she writes */
   --stone: #C4B796; --stone-light: #D9CFB2; --stone-foot: #B5A880; --stone-shade: #A3966F; --flame: #D08F3C; --flame-heart: #F1DDA6;
-  --root: #B89A78; --soil-line: #D8C3A0; --soil-shade: #1D130C;
+  --foam: #FBF8F0; --root: #B89A78; --soil-line: #D8C3A0; --soil-shade: #1D130C; --soil-depth: 42%;
   --grain: url("../art/grain.svg"); --pebbles: url("../art/soil.svg"); --sprig: url("../art/sprig.svg"); --veins: url("../art/veins.svg");
 }
 
 /* The light changes with the hour being looked at. */
-.light-dawn { --sky: #EBDCC6; --sky-ink: #26291F; --far-hill: #CFC3A8; --hill-low: #8F9E6C; --hill-high: #B8923F; --soil: #5A4231; --sun: #D08F3C; --plant-1: #66783F; --plant-2: #9BA65C; --contour: #F4EBC8; }
-.light-day { --sky: #DDE2D6; --sky-ink: #26291F; --far-hill: #B9C2A8; --hill-low: #7F9160; --hill-high: #C8A05A; --soil: #4F3828; --sun: #DDA63A; --plant-1: #4E612F; --plant-2: #A3AC62; --contour: #F4EBC8; }
-.light-dusk { --sky: #DDBB90; --sky-ink: #26291F; --far-hill: #B8977A; --hill-low: #5F7048; --hill-high: #7A4653; --soil: #423025; --sun: #B0602C; --plant-1: #3E5028; --plant-2: #86934F; --contour: #F4EBC8; }
-.light-night { --sky: #1F2729; --sky-ink: #EFE9DB; --far-hill: #2C3A3A; --hill-low: #34452F; --hill-high: #75697E; --soil: #2A231E; --sun: #EFE3BF; --plant-1: #4E6140; --plant-2: #6B7C4C; --contour: #A8A7B0; --bloom: #CDBFCB; }
+.light-dawn { --sky: #EBDCC6; --sky-ink: #26291F; --far-hill: #CFC3A8; --hill-low: #8F9E6C; --hill-high: #B8923F; --soil: #5A4231; --sun: #D08F3C; --plant-1: #66783F; --plant-2: #9BA65C; --edge: var(--plant-1); --on-soil: var(--on-dark); --contour: #F4EBC8; }
+.light-day, [data-look="garden"][data-look].light-day { --sky: #DDE2D6; --sky-ink: #26291F; --far-hill: #B9C2A8; --hill-low: #7F9160; --hill-high: #C8A05A; --soil: #4F3828; --sun: #DDA63A; --plant-1: #4E612F; --plant-2: #A3AC62; --edge: var(--plant-1); --on-soil: var(--on-dark); --contour: #F4EBC8; }
+.light-dusk { --sky: #DDBB90; --sky-ink: #26291F; --far-hill: #B8977A; --hill-low: #5F7048; --hill-high: #7A4653; --soil: #423025; --sun: #B0602C; --plant-1: #3E5028; --plant-2: #86934F; --edge: var(--plant-1); --on-soil: var(--on-dark); --contour: #F4EBC8; }
+.light-night { --sky: #1F2729; --sky-ink: #EFE9DB; --far-hill: #2C3A3A; --hill-low: #34452F; --hill-high: #75697E; --soil: #2A231E; --sun: #EFE3BF; --plant-1: #4E6140; --plant-2: #6B7C4C; --edge: var(--plant-1); --on-soil: var(--on-dark); --contour: #A8A7B0; --bloom: #CDBFCB; }

@@ -65,8 +65,9 @@ public sealed record FollowUpDto(Guid LoopId, LoopChoice Choice, IReadOnlyList<s
 /// Helping: what they said has helped, or null when there's nothing to show.
 /// Evenings: when to remind someone of the checkout over the next days, for a phone that schedules its own notifications.
 /// Vesta: her opening line, only for someone with Premium.
+/// Look: the look they picked, or null for someone without Premium, who has the garden.
 /// </summary>
-public sealed record AsksDto(bool? KeepAnswers, FollowUpDto? FollowUp, bool Again = false, GlpDto? Glp = null, CheckoutDto? Checkout = null, IReadOnlyList<DateTimeOffset>? Evenings = null, NotificationChoices? Notifications = null, HelpingDto? Helping = null, VestaDto? Vesta = null);
+public sealed record AsksDto(bool? KeepAnswers, FollowUpDto? FollowUp, bool Again = false, GlpDto? Glp = null, CheckoutDto? Checkout = null, IReadOnlyList<DateTimeOffset>? Evenings = null, NotificationChoices? Notifications = null, HelpingDto? Helping = null, VestaDto? Vesta = null, SalusLook? Look = null);
 
 // ---------- Vesta, the companion for people with Premium ----------
 public enum VestaTime { Morning, Afternoon, Dinner, AfterDinner }
