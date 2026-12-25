@@ -1,0 +1,26 @@
+name: Is Salus up?
+
+# Looks at the live site every half hour. When it doesn't answer, this opens an issue, which GitHub emails to the
+# owner, and closes it once Salus is back. It never fails on purpose: it runs on main's latest commit, and Render
+# only deploys a commit whose checks all pass.
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  look:
+    name: Look at the live site
+    if: vars.CLOUDFLARE_PAGES_PROJECT != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Look, and say so if it's down
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE: ${{ vars.WEB_ADDRESS || format('https://{0}.pages.dev', vars.CLOUDFLARE_PAGES_PROJECT) }}
+        run: bash .github/scripts/uptime.sh "$SITE" || echo "::warning::The check itself didn't finish."

@@ -106,6 +106,12 @@ jobs:
       - name: Server log
         if: failure()
         run: docker logs salus-api; cat "$RUNNER_TEMP/web.log"
+      - name: Back up the server's database, restore it and sign in there
+        env:
+          PG_IMAGE: postgres:17
+        run: >
+          bash .github/scripts/backup-test.sh postgresql://postgres:test@127.0.0.1:5432 postgres http://127.0.0.1:5080
+          'exec docker run --rm --network host -e PORT=5091 -e ConnectionStrings__Salus salus-api'
       - name: Keep the screenshots with this run
         if: always()
         uses: actions/upload-artifact@v4

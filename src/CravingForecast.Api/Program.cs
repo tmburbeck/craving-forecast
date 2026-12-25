@@ -73,6 +73,12 @@ builder.Services.AddSingleton<IEmailSender>(sp =>
     return ActivatorUtilities.CreateInstance<NotConfiguredEmailSender>(sp);
 });
 
+// ---------- Error alerts: what the server logs as an error reaches the owner's inbox ----------
+builder.Services.AddSingleton<AlertLog>();
+builder.Services.AddSingleton<ILoggerProvider>(sp => sp.GetRequiredService<AlertLog>());
+builder.Services.AddSingleton<AlertSender>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<AlertSender>());
+
 // Tokens are signed with data-protection keys; keeping them in the database means a restart doesn't sign everyone out.
 builder.Services.AddDataProtection().PersistKeysToDbContext<AppDbContext>().SetApplicationName("Salus");
 
@@ -120,6 +126,17 @@ var api = app.MapGroup("/api");
 
 // For checking a deployment: answers without touching the database.
 api.MapGet("/health", () => Results.Ok(new { status = "ok", version = typeof(Program).Assembly.GetName().Version?.ToString() }));
+
+// For the outside check that Salus is up (.github/workflows/uptime.yml), which needs to know the database answers too.
+api.MapGet("/health/database", async (AppDbContext db, CancellationToken ct) =>
+{
+    using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+    limit.CancelAfter(TimeSpan.FromSeconds(20));
+    bool up;
+    try { up = await db.Database.CanConnectAsync(limit.Token); }
+    catch (OperationCanceledException) when (!ct.IsCancellationRequested) { up = false; }
+    return up ? Results.Ok(new { status = "ok" }) : Results.Json(new { status = "no database" }, statusCode: StatusCodes.Status503ServiceUnavailable);
+}).RequireRateLimiting("auth");
 
 api.MapGet("/archetypes", () => ArchetypeCatalog.All.Select(a => new { a.Id, a.Name, a.Description }));
 
