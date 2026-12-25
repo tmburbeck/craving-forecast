@@ -110,8 +110,8 @@ public sealed class GlpPage : ContentPage
             var on = mode.MealHours.Contains(hour);
             var pill = UI.Pill(TimeText.Hour(hour), on, () => Run(async () =>
             {
+                _noReminders = !on && !await _nudges.AskAsync(); // before saving, which schedules them
                 await _store.SetMealsAsync(on ? mode.MealHours.Where(h => h != hour) : mode.MealHours.Append(hour));
-                _noReminders = !on && !await _nudges.EnsurePermissionAsync();
             }));
             pill.IsEnabled = on || mode.MealHours.Count < GlpMode.MostMeals;
             if (!pill.IsEnabled) pill.Opacity = .5;

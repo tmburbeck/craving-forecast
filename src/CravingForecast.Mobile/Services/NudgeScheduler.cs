@@ -18,14 +18,33 @@ public sealed class NudgeScheduler
     private IReadOnlyList<int>? _meals;
     private IReadOnlyList<DateTimeOffset>? _evenings;
 
-    public async Task<bool> EnsurePermissionAsync()
+    /// <summary>Whether the phone lets Salus notify. This never makes the phone ask.</summary>
+    public async Task<bool> AllowedAsync()
     {
 #if WINDOWS
         // The Windows build is a screen preview; it doesn't schedule notifications.
         return await Task.FromResult(false);
 #else
-        if (await LocalNotificationCenter.Current.AreNotificationsEnabled()) return true;
-        return await LocalNotificationCenter.Current.RequestNotificationPermission();
+        return await LocalNotificationCenter.Current.AreNotificationsEnabled();
+#endif
+    }
+
+    /// <summary>Makes the phone ask, if it hasn't yet. Only for right after someone taps to turn something on.</summary>
+    public async Task<bool> AskAsync()
+    {
+#if WINDOWS
+        return await Task.FromResult(false);
+#else
+        return await AllowedAsync() || await LocalNotificationCenter.Current.RequestNotificationPermission();
+#endif
+    }
+
+    /// <summary>Stops the heads-ups and evening notes. Meal reminders are chosen on their own, so they stay.</summary>
+    public void Stop()
+    {
+        _evenings = null;
+#if !WINDOWS
+        LocalNotificationCenter.Current.Cancel([.. Enumerable.Range(FirstNudge, 100), .. Enumerable.Range(FirstEvening, 7)]);
 #endif
     }
 
@@ -41,7 +60,7 @@ public sealed class NudgeScheduler
 
     public async Task RescheduleAsync(IReadOnlyList<NudgeDto> nudges)
     {
-        if (!await EnsurePermissionAsync()) return;
+        if (PhoneChoices.Notifications != true || !await AllowedAsync()) return;
         LocalNotificationCenter.Current.Cancel([.. Enumerable.Range(FirstNudge, 100)]); // the evening notes and meal reminders stay
 
         var id = FirstNudge;
@@ -59,11 +78,11 @@ public sealed class NudgeScheduler
     /// <summary>One quiet note for each coming evening's checkout. An evening that's left out, because it's done, is cleared.</summary>
     public async Task SetEveningsAsync(IReadOnlyList<DateTimeOffset> times)
     {
-        if (_evenings is not null && _evenings.SequenceEqual(times)) return;
+        if (PhoneChoices.Notifications != true || _evenings is not null && _evenings.SequenceEqual(times)) return;
 #if !WINDOWS
         LocalNotificationCenter.Current.Cancel([.. Enumerable.Range(FirstEvening, 7)]);
 #endif
-        if (times.Count > 0 && !await EnsurePermissionAsync()) return;
+        if (times.Count > 0 && !await AllowedAsync()) return;
         _evenings = [.. times];
         var id = FirstEvening;
         foreach (var at in times)
@@ -84,7 +103,7 @@ public sealed class NudgeScheduler
 #if !WINDOWS
         LocalNotificationCenter.Current.Cancel([.. Enumerable.Range(FirstMeal, 24)]);
 #endif
-        if (hours.Count > 0 && !await EnsurePermissionAsync()) return;
+        if (hours.Count > 0 && !await AllowedAsync()) return;
         _meals = [.. hours];
         foreach (var hour in hours)
         {

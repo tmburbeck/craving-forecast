@@ -97,6 +97,7 @@ public sealed class TodayView : ContentView
         if (_store.NeedsSleepTap) soil.Add(SleepPrompt());
         if (asks is not null && !_store.CheckoutBody) soil.Add(FullnessOffer());
         if (asks is { Glp: null } && !Preferences.Get(GlpDismissedKey, false)) soil.Add(GlpOffer());
+        if (PhoneOffer() is { } offer) soil.Add(offer);
 
         var support = UI.WebLink("Eating feels harder lately? Find support", "support", 15, Theme.OnLeaf);
         support.HorizontalOptions = LayoutOptions.Start;
@@ -277,6 +278,34 @@ public sealed class TodayView : ContentView
         UI.Plain("No thanks", () => { Preferences.Set(GlpDismissedKey, true); Render(); }, Theme.Muted)
     ])), Theme.Soft, outline: false, padding: 22);
 
+    /// <summary>What this phone could do for someone, one offer at a time. The phone's own question comes only after a tap here.</summary>
+    private View? PhoneOffer()
+    {
+        View Offer(string title, string body, IEnumerable<View> answers) =>
+            UI.Card(UI.Stack(12, UI.Stack(4, UI.Title(title), UI.Body(body)), UI.Wrap(answers)), Theme.Soft, outline: false, padding: 22);
+
+        if (PhoneChoices.Notifications is null)
+            return Offer(PhoneText.NotifyTitle, PhoneText.NotifyBody,
+            [
+                UI.Pill(PhoneText.NotifyOn, false, () => Use(() => _store.UseNotificationsAsync(true), PhoneText.NotifyDone, PhoneText.NotifyBlocked)),
+                UI.Plain("Not now", () => { PhoneChoices.Notifications = false; Render(); }, Theme.Muted)
+            ]);
+
+        var health = _store.HealthAvailable && PhoneChoices.Health is null;
+        if (!health && PhoneChoices.Calendar is not null) return null;
+        var answers = new List<View>();
+        if (health) answers.Add(UI.Pill(PhoneText.HealthOn, false, () => Use(async () => { await _store.UseHealthAsync(true); return true; }, PhoneText.HealthDone, "")));
+        if (PhoneChoices.Calendar is null) answers.Add(UI.Pill(PhoneText.CalendarOn, false, () => Use(() => _store.UseCalendarAsync(true), PhoneText.CalendarDone, PhoneText.CalendarBlocked)));
+        answers.Add(UI.Plain("No thanks", () => { PhoneChoices.Health ??= false; PhoneChoices.Calendar ??= false; Render(); }, Theme.Muted));
+        return Offer(PhoneText.SignalsTitle, health ? PhoneText.HealthOffer : PhoneText.CalendarOffer, answers);
+    }
+
+    private void Use(Func<Task<bool>> turnOn, string done, string blocked)
+    {
+        var allowed = false;
+        RunThen(async () => allowed = await turnOn(), () => allowed ? done : blocked);
+    }
+
     // ---------- Hunger and fullness, in words ----------
 
     private View FullnessOffer()
@@ -333,7 +362,7 @@ public sealed class TodayView : ContentView
 
 #if DEBUG
     /// <summary>For the simulator's pictures.</summary>
-    public void ShowLower() => Loaded += async (_, _) => { await Task.Delay(1500); await _scroll.ScrollToAsync(0, 640, false); };
+    public void ShowLower(bool end = false) => Loaded += async (_, _) => { await Task.Delay(1500); await _scroll.ScrollToAsync(0, end ? _scroll.ContentSize.Height : 640, false); };
     public void ShowSleep() { Preferences.Set($"sleepTap:{Today}", nameof(SleepQuality.Ok)); _drawn = null; Render(); _sleepWhy!.IsVisible = true; }
 #endif
 
@@ -372,14 +401,16 @@ public sealed class TodayView : ContentView
         return UI.Card(g, Theme.Soft, outline: false, radius: 22, padding: new Thickness(20, 16));
     }
 
-    private async void Run(Func<Task> action, string? reply)
+    private void Run(Func<Task> action, string? reply) => RunThen(action, () => reply);
+
+    private async void RunThen(Func<Task> action, Func<string?> reply)
     {
         if (_busy) return;
         _busy = true;
         try
         {
             await action();
-            _notice = reply;
+            _notice = reply();
         }
         catch (Exception) { _notice = Replies.Failed; }
         finally
