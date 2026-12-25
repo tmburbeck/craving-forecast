@@ -39,11 +39,12 @@ public sealed class Api(HttpClient http)
     }
 
     /// <summary>Always succeeds from the user's point of view: the server never says whether the account exists.</summary>
-    public async Task RequestPasswordResetAsync(string email)
+    /// <returns>Null on success, otherwise a message to show.</returns>
+    public async Task<string?> RequestPasswordResetAsync(string email)
     {
         var res = await http.PostAsJsonAsync("api/auth/forgot", new ForgotPasswordRequest(email), Json);
-        if (res.StatusCode == HttpStatusCode.TooManyRequests) throw new HttpRequestException(TooMany);
-        res.EnsureSuccessStatusCode();
+        if (res.StatusCode == HttpStatusCode.TooManyRequests) return TooMany;
+        return res.IsSuccessStatusCode ? null : await ProblemAsync(res) ?? "Something went wrong. Please try again later.";
     }
 
     /// <returns>Null on success, otherwise a message to show.</returns>

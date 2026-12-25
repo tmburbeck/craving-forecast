@@ -37,7 +37,8 @@ public class HostingTests
     }
 
     private static BrevoEmailSender Brevo(Recorder recorder) => new(new HttpClient(recorder), new ConfigurationBuilder()
-        .AddInMemoryCollection(new Dictionary<string, string?> { ["Email:BrevoApiKey"] = "key-1", ["Email:Sender"] = "salus@example.org" }).Build());
+        .AddInMemoryCollection(new Dictionary<string, string?> { ["Email:BrevoApiKey"] = "key-1", ["Email:Sender"] = "salus@example.org" }).Build(),
+        TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<BrevoEmailSender>.Instance);
 
     [Fact]
     public async Task Email_goes_to_brevo_with_the_key_and_a_reply_address()
