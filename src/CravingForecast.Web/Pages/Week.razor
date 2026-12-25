@@ -1,0 +1,139 @@
+@page "/week"
+@layout AppLayout
+@inject AppState State
+@inject Api Api
+@inject NavigationManager Nav
+
+@* The weekly look back as a few full-screen slides. Nothing moves on by itself: a tap, the buttons or the arrow keys do that. *@
+<PageTitle>Your week · Salus</PageTitle>
+@if (_story is { Slides.Count: > 0 } story)
+{
+    var slide = story.Slides[_at];
+    var last = _at == story.Slides.Count - 1;
+    <div class="story light-@StoryLight" @onkeydown="OnKey">
+        <div class="story-frame">
+            <div class="story-top">
+                <div class="story-bars" role="img" aria-label="Slide @(_at + 1) of @story.Slides.Count">
+                    @for (var i = 0; i < story.Slides.Count; i++) { <span class="@(i <= _at ? "seen" : null)"></span> }
+                </div>
+                <a class="btn icon-btn" href="insights" aria-label="Close"><Icon Name="close" Size="20" Stroke="2.2" /></a>
+            </div>
+
+            <div class="story-slide" @key="_at">
+                <StoryPicture Art="_art!" />
+                <div class="story-words">
+                    @if (slide.Scene == StoryScene.Focus) { <p class="story-kicker">@WeeklyText.FocusCaption</p> }
+                    <h1 class="hero" tabindex="-1" @ref="_title">@slide.Title</h1>
+                    @if (slide.Scene == StoryScene.Opening) { <p class="story-kicker">@TimeText.Days(story.From, story.To)</p> }
+                    @if (slide.Scene == StoryScene.Working)
+                    {
+                        <ul class="ideas story-list">@foreach (var x in slide.Lines) { <li>@x</li> }</ul>
+                    }
+                    else
+                    {
+                        @foreach (var x in slide.Lines) { <p>@x</p> }
+                    }
+                    @if (slide.Scene == StoryScene.Focus && story.Offer)
+                    {
+                        <div class="story-try" role="status">
+                            @if (story.Trying is null) { <button class="btn story-btn go" disabled="@_busy" @onclick="() => Try(true)">@WeeklyText.Try</button> }
+                            else
+                            {
+                                <p><b>@WeeklyText.Trying</b></p>
+                                <button class="btn story-undo" disabled="@_busy" @onclick="() => Try(false)">@WeeklyText.StopTrying</button>
+                            }
+                            @if (_failed) { <p role="alert">That didn't go through. Check your connection and try again.</p> }
+                        </div>
+                    }
+                    @if (slide.Clouds is { } clouds)
+                    {
+                        <ul class="story-clouds" aria-label="@slide.Title">@foreach (var c in clouds) { <li class="size-@c.Size">@c.Text</li> }</ul>
+                    }
+                </div>
+            </div>
+
+            @* For a tap anywhere, as in other apps' stories. The buttons below do the same for everyone else. *@
+            <div class="story-taps" aria-hidden="true"><span @onclick="() => Go(-1)"></span><span @onclick="() => Go(1)"></span></div>
+
+            <div class="story-foot">
+                @if (_at > 0) { <button class="btn story-btn" @onclick="() => Go(-1)">Back</button> }
+                @if (last) { <a class="btn story-btn go" href="insights">Done</a> }
+                else { <button class="btn story-btn go" @onclick="() => Go(1)">Next</button> }
+            </div>
+        </div>
+    </div>
+}
+else if (_story is not null || _error)
+{
+    <div class="step"><div class="step-body">
+        <a class="btn icon-btn" href="insights" aria-label="Close"><Icon Name="close" Size="20" Stroke="2.2" /></a>
+        <h1 class="heading">@(_error ? "Couldn't open your week" : "Nothing to look back on yet")</h1>
+        <p class="lead">@(_error ? "Check your connection and try again." : "Once you've answered on a few days of a full week, it's here the Monday after.")</p>
+        @if (_error) { <div class="step-end"><button class="btn btn-primary" @onclick="LoadAsync">Try again</button></div> }
+    </div></div>
+}
+
+@code {
+    private StoryDto? _story;
+    private StoryArt? _art;
+    private int _at;
+    private bool _error, _moved, _busy, _failed;
+    private ElementReference _title;
+
+    private string StoryLight => DayLandscape.LightAt(_art!.Hour).ToString().ToLowerInvariant();
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _error = false;
+        try { _story = await Api.GetWeekAsync(); Show(0); }
+        catch (SignedOutException) { State.Reset(); Nav.NavigateTo("signin"); }
+        catch (Exception) { _error = true; }
+    }
+
+    private async Task Try(bool yes)
+    {
+        if (_busy) return;
+        _busy = true;
+        _failed = false;
+        try
+        {
+            var story = await Api.TryAsync(yes);
+            _story = story;
+            _at = Math.Max(0, story.Slides.Count - 1);
+        }
+        catch (SignedOutException) { State.Reset(); Nav.NavigateTo("signin"); }
+        catch (Exception) { _failed = true; }
+        finally { _busy = false; }
+    }
+
+    private void OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") Nav.NavigateTo("insights");
+        else if (e.Key == "ArrowRight") Go(1);
+        else if (e.Key == "ArrowLeft") Go(-1);
+    }
+
+    private void Go(int by)
+    {
+        var to = _at + by;
+        if (to >= 0 && to < _story!.Slides.Count) Show(to);
+    }
+
+    private void Show(int slide)
+    {
+        if (_story!.Slides.Count == 0) return;
+        _at = slide;
+        _art = StoryArt.For(_story.Slides[slide]);
+        _moved = true;
+    }
+
+    /// <summary>Each slide is a new screen, so its title is read out and the arrow keys work straight away.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_moved) return;
+        _moved = false;
+        await _title.FocusAsync();
+    }
+}

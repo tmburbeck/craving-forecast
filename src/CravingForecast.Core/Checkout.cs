@@ -90,7 +90,7 @@ public static class Checkout
     }
 
     // The same times of day as Noticing, on a clock that runs past 24.
-    private static DayPart PartOf(int hour) => hour switch
+    internal static DayPart PartOf(int hour) => hour switch
     {
         < 5 or >= 24 and < 29 => DayPart.Night,
         >= 29 => PartOf(hour - 24), // the end of a night shift is morning again

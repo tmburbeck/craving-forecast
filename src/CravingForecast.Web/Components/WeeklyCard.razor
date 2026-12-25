@@ -1,0 +1,51 @@
+@implements IDisposable
+@inject AppState State
+@inject Api Api
+
+@* The way in to the weekly story. It's an extra, so it stays off the page until there's a week to show, and when it can't be fetched. *@
+@if (_ready)
+{
+    <section class="card weekly light-dawn" aria-labelledby="weekly-title">
+        <StoryPicture Art="Opening" />
+        <div class="stack" style="--gap:6px">
+            <h2 class="title" id="weekly-title">@WeeklyText.CardTitle</h2>
+            <p>@(_trying is { } t ? WeeklyText.CardTrying(t) : WeeklyText.CardLine)</p>
+        </div>
+        <a class="btn btn-primary" href="week">@WeeklyText.Open</a>
+    </section>
+}
+
+@code {
+    private static readonly StoryArt Opening = StoryArt.For(new(StoryScene.Opening, "", []));
+
+    private bool _ready;
+    private string? _trying;
+    private ForecastDto? _forecast;
+
+    protected override Task OnInitializedAsync()
+    {
+        State.Changed += OnChanged;
+        return LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _forecast = State.Forecast;
+        try
+        {
+            var story = await Api.GetWeekAsync();
+            (_ready, _trying) = (story.Slides.Count > 0, story.Trying);
+        }
+        catch (Exception) { _ready = false; }
+    }
+
+    // A new day can bring a new week.
+    private void OnChanged() => InvokeAsync(async () =>
+    {
+        if (ReferenceEquals(State.Forecast, _forecast)) return;
+        await LoadAsync();
+        StateHasChanged();
+    });
+
+    public void Dispose() => State.Changed -= OnChanged;
+}

@@ -84,6 +84,15 @@ public sealed record CheckIn(
     int? LocalHour = null)
 {
     public int HourIn(TimeZoneInfo tz) => LocalHour ?? TimeZoneInfo.ConvertTime(At, tz).Hour;
+
+    /// <summary>The date and hour it was where it happened. With a kept hour, the date follows from how far that is from UTC.</summary>
+    public DateTime LocalIn(TimeZoneInfo tz)
+    {
+        if (LocalHour is not { } hour) return TimeZoneInfo.ConvertTime(At, tz).DateTime;
+        var utc = At.UtcDateTime;
+        var ahead = (hour - utc.Hour + 24) % 24;
+        return utc.AddHours(ahead < 14 ? ahead : ahead - 24); // 13 ahead is New Zealand's summer, and 14 is Hawaii's 10 behind
+    }
 }
 
 /// <summary>Whether an account should follow a device into another time zone.</summary>

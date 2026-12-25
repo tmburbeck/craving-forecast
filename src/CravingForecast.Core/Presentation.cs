@@ -1,3 +1,4 @@
+using System.Globalization;
 using CravingForecast.Core.Contracts;
 
 namespace CravingForecast.Core.Presentation;
@@ -54,6 +55,13 @@ public static class TimeText
     {
         var h = ((hour % 24) + 24) % 24;
         return $"{(h % 12 == 0 ? 12 : h % 12)}\u00A0{(h < 12 ? "AM" : "PM")}";
+    }
+
+    /// <summary>"December 14–20", or "December 28 – January 3" across two months.</summary>
+    public static string Days(DateOnly from, DateOnly to)
+    {
+        static string Day(DateOnly d) => d.ToString("MMMM d", CultureInfo.InvariantCulture);
+        return from.Month == to.Month ? $"{Day(from)}–{to.Day}" : $"{Day(from)} – {Day(to)}";
     }
 
     /// <summary>"3p", "12a": for chart axes.</summary>
@@ -417,6 +425,112 @@ public static class ChoicesText
             : "These are the same on every device where notifications are on.";
         return meals ? $"{what} Your meal reminders keep their own times." : what;
     }
+}
+
+/// <summary>The words of the weekly look back. Every focus ends by saying to eat when hungry, and none asks anyone to eat less.</summary>
+public static class WeeklyText
+{
+    public const string CardTitle = "Your week is ready";
+    public const string CardLine = "A short look back, from your own answers.";
+    public const string Open = "See your week";
+
+    public const string OpeningTitle = "Your week";
+    public const string OpeningLine = "A short look back, from your own answers.";
+
+    public const string WhenTitle = "When cravings came";
+    public const string Quiet = "Your answers showed little pull last week. Some weeks are like that.";
+    public const string AnyTime = "They came at different times of day, with no clear pattern.";
+    public const string Lighter = "The pull often felt lighter than the week before.";
+    public const string Louder = "The pull often felt stronger than the week before. That happens, and it can mean you need more food or rest.";
+
+    public const string AroundTitle = "What was around them";
+    public const string SleepTitle = "Sleep made a difference";
+    public const string ShortNights = "The pull was often stronger on days after a short night.";
+
+    public const string WorkingTitle = "What's working";
+    public const string HeardHunger = "You noticed when you were hungry. Listening to that is a real skill.";
+    public const string EatingFeltGood = "Eating what you wanted often felt better than you expected.";
+    public const string CravingEased = "When you gave a craving a moment, it often eased.";
+    public const string Paused = "You paused with your cravings, then chose for yourself.";
+    public const string Noticed = "You checked in with yourself, and that's what makes the forecast yours.";
+    public const string LookedBack = "You looked back on your days, and that's what makes the forecast yours.";
+
+    public const string FocusCaption = "One thing for this week";
+
+    public static string Mostly(IReadOnlyList<DayPart> parts) => $"Mostly {string.Join(" and ", parts.Select(During))}.";
+
+    private static string During(DayPart part) => part switch
+    {
+        DayPart.Morning => "in the morning",
+        DayPart.Afternoon => "in the afternoon",
+        DayPart.Evening => "in the evening",
+        DayPart.LateEvening => "in the late evening",
+        _ => "late at night"
+    };
+
+    public static bool MayBeHunger(Cue cue) => cue is Cue.Growling or Cue.LongGap or Cue.LowEnergy;
+
+    public static string Around(Cue cue) => cue switch
+    {
+        Cue.Growling => "Your stomach was often growling. That can be hunger. If you're hungry, eat.",
+        Cue.LongGap => "It had often been a while since you ate. That can be hunger. If you're hungry, eat.",
+        Cue.LowEnergy => "Your energy was often low. That can be hunger. If you're hungry, eat.",
+        Cue.SeeingFood => "Seeing or smelling food was often part of it.",
+        Cue.Tv => "TV or scrolling was often part of it.",
+        Cue.Social => "Other people were often there.",
+        Cue.ClockTime => "They often came at a usual time.",
+        Cue.PoorSleep => "You had often slept poorly.",
+        _ => "You were often up late."
+    };
+
+    public static string Around(Mood mood) => mood switch
+    {
+        Mood.Irritable or Mood.Restless => $"You often felt {mood.ToString().ToLowerInvariant()}. That can be hunger. If you're hungry, eat.",
+        _ => $"You often felt {mood.ToString().ToLowerInvariant()}."
+    };
+
+    /// <summary>The last slide's title and what to do.</summary>
+    public static (string Title, string How) Of(Focus focus)
+    {
+        var then = focus.Part is { } part ? $" {During(part)}" : "";
+        return focus.Kind switch
+        {
+            FocusKind.Quiet => ("Keep listening", "There's nothing to change. Check in when something comes up. If you're hungry, eat."),
+            FocusKind.QuietHunger => ("Keep meals coming", GlpText.QuietHint),
+            FocusKind.EatEarlier => ("Eat before the pull gets loud", $"Signs of hunger were often there. Try eating something you like a little earlier{then}. Any time you're hungry, eat."),
+            FocusKind.Sleep => ("Go gently after a short night", "On those days, eat regular meals and rest where you can. If you're hungry, eat."),
+            FocusKind.SeeingFood => ("Notice what catches your eye", "When food looks or smells good, ask whether you're hungry too. If you're hungry, eat."),
+            FocusKind.Screen => ("Check in before the screen", "Before you settle in, ask whether you want a meal or a snack. If you're hungry, eat."),
+            FocusKind.Company => ("Keep yourself in the picture", "With other people around, take a second to ask what you'd like. If you're hungry, eat."),
+            FocusKind.UsualTime => ("Get curious about the usual time", "It may be a habit, or your body asking for food at the time it knows. If you're hungry, eat."),
+            FocusKind.UpLate => ("Plan for the late hours", "Being up late can mean needing more food. Have something you like at hand. If you're hungry, eat."),
+            FocusKind.Feeling => ("Give the feeling a name", $"When you feel {focus.Mood.ToString()!.ToLowerInvariant()}, say so to yourself first. A few slow breaths can help you hear what you need. If you're hungry, eat."),
+            _ => ("Ask about hunger first", $"When the pull shows up{then}, ask whether your body wants food. If you're hungry, eat.")
+        };
+    }
+
+    // Taking the last slide's idea on as an experiment
+    public const string Try = "I'll try it";
+    public const string Trying = "You're trying this. Your next story will say what changed.";
+    public const string StopTrying = "Not this week";
+
+    public static string CardTrying(string title) => $"You're trying: {title}.";
+
+    // What changed after one
+    public const string TriedTitle = "What you tried";
+    public const string CameTheSame = "The pull showed up about as often as the week before. One week is short, and that's worth knowing too.";
+    public const string CameMore = "The pull showed up more often than the week before. That's nobody's fault, and it may have nothing to do with what you tried. If you're hungry, eat.";
+    public static string Chose(Focus focus) => $"You chose \u201C{Of(focus).Title}\u201D.";
+    public static string CameLess(DayPart? part) =>
+        $"The pull was quieter{(part is { } p ? $" {During(p)}" : "")} than the week before. What you tried may be part of that.";
+
+    // Your hunger rhythm
+    public const string RhythmTitle = "Your hunger rhythm";
+    public const string CloudSizes = "The bigger the cloud, the more often it was there.";
+    public const string AfterLongGaps = "Your cravings often followed a long gap without food. That's hunger, not a lack of willpower. If you're hungry, eat.";
+    public const string HungryEvenings = "You often ended the day still hungry. Cravings can be your body asking for food it missed, not a lack of willpower. Eating more through the day may help. If you're hungry, eat.";
+    public const string HungerSigns = "Your cravings often came with signs of hunger. That's your body asking for food, not a lack of willpower. If you're hungry, eat.";
+    public const string VeryFullEvenings = "You often ended the day too full. That can happen after long gaps earlier on, so regular meals may feel better. There's nothing to make up for. If you're hungry, eat.";
 }
 
 /// <summary>The hunger and fullness scale. Words only, in order, with no answer better than another.</summary>

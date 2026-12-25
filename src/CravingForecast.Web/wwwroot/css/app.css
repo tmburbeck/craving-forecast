@@ -137,6 +137,7 @@ a { color: var(--link); }
   .bottom-bar { display: none; }
   .top-bar { position: absolute; top: 28px; left: max(32px, calc(50% - 560px)); right: max(32px, calc(50% - 560px)); min-height: 64px; padding: 6px 6px 6px 22px; border-radius: 34px;
     display: flex; align-items: center; gap: 6px; }
+  .top-bar[hidden] { display: none; }
   .top-bar .brand { margin-right: auto; }
   .top-bar .tab { min-height: 48px; }
   .top-bar .tab.go { min-height: 52px; padding: 0 28px; border-radius: 26px 30px 24px 32px; }

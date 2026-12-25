@@ -54,6 +54,12 @@ public sealed class ForecastService(TimeProvider clock)
         return new(true, followUp, Glp: glp, Checkout: checkout, Evenings: evenings, Notifications: u.Notifications);
     }
 
+    private WeekAnswers Answers(UserState u) => new(u.CheckIns, u.Contexts.Values, u.Hunger, u.Loops, u.Fullness, u.Experiments, QuietHunger(u));
+
+    public StoryDto Week(UserState u) => WeeklyStory.For(Answers(u), u.Profile.TimeZone, Today(u.Profile));
+
+    public void Try(UserState u, bool yes) => u.Experiments = WeeklyStory.Choose(Answers(u), u.Profile.TimeZone, Today(u.Profile), yes);
+
     public ForecastDto Dto(UserState u, DateOnly date)
     {
         var f = ForecastFor(u, date);

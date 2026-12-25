@@ -30,6 +30,9 @@ public sealed class ApiClient(HttpClient http, JsonSerializerOptions json)
     public Task<ForecastDto?> GetForecastAsync() =>
         http.GetFromJsonAsync<ForecastDto>("api/me/forecast", json);
 
+    public Task<StoryDto?> GetWeekAsync() => http.GetFromJsonAsync<StoryDto>("api/me/week", json);
+    public Task<StoryDto?> TryAsync(bool yes) => SendAsync<StoryDto>(HttpMethod.Put, "api/me/week/experiment", new TryRequest(yes));
+
     public Task<ForecastDto?> PutContextAsync(DateOnly date, ContextRequest request) =>
         SendAsync<ForecastDto>(HttpMethod.Put, $"api/me/context/{D(date)}", request);
 
