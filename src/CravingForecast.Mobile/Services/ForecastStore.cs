@@ -253,6 +253,14 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
 
     public Task<StoryDto?> TryAsync(bool yes) => api.TryAsync(yes);
 
+    public Task<VestaChatDto?> GetVestaAsync() =>
+#if DEBUG
+        _example ? Task.FromResult<VestaChatDto?>(ExampleChat) :
+#endif
+        api.GetVestaAsync();
+
+    public async Task<VestaChatDto> TellVestaAsync(VestaTypedRequest typed) => (await api.TellVestaAsync(typed))!;
+
     private readonly SemaphoreSlim _reminding = new(1, 1);
 
     /// <summary>Schedules meal reminders and the evening checkout's note. One run at a time, each with the latest answers.</summary>
@@ -324,6 +332,12 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
     }
 
     /// <summary>An example day, so the simulator can show Today without an account.</summary>
+    public static readonly VestaChatDto ExampleChat = new(VestaTime.Dinner, "start", new Dictionary<string, VestaSaid>
+    {
+        ["start"] = new("Hey, just checking in. Any plans for dinner?", [new("Pasta, I think", "end"), new("Something else", ""), new("No idea yet", "end"), new("Probably skipping it", "end"), new("Not now", "end")]),
+        ["end"] = new("Oh, lovely. Enjoy your evening.", [])
+    });
+
     public void ShowExample(AsksDto? asks = null, bool checkoutBody = false)
     {
         _example = true;

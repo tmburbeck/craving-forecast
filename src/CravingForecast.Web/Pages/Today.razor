@@ -99,6 +99,8 @@
                 </div>
 
                 <div class="col">
+                    @if (State.Asks?.Vesta is { } vesta) { <VestaCard Vesta="vesta" /> }
+
                     @if (State.NeedsSleepTap)
                     {
                         <GrowIn Vine="@(!Asking)">

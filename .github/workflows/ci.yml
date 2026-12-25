@@ -87,7 +87,7 @@ jobs:
           docker run -d --name salus-api --network host -v "$RUNNER_TEMP/mail:/mail" -e PORT=5080 \
             -e ConnectionStrings__Salus=postgresql://postgres:test@127.0.0.1:5432/postgres \
             -e App__WebAddress=http://127.0.0.1:8788 -e Proxy__Key=walkthrough -e Auth__RequestsPerMinute=1000 \
-            -e Email__PickupDirectory=/mail -e Contact__ForwardTo=owner@example.com salus-api
+            -e Email__PickupDirectory=/mail -e Contact__ForwardTo=owner@example.com -e Premium__Testers=vesta@example.com salus-api
           for i in $(seq 1 60); do curl -fsS http://127.0.0.1:5080/api/health && exit 0; sleep 1; done
           echo "The server didn't start." >&2; docker logs salus-api; exit 1
       - name: Build and start the web app
@@ -102,6 +102,7 @@ jobs:
         working-directory: tests/e2e
         env:
           MAIL_DIR: ${{ runner.temp }}/mail
+          VESTA_EMAIL: vesta@example.com
         run: node walkthrough.mjs http://127.0.0.1:8788 shots
       - name: Server log
         if: failure()
