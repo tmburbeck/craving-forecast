@@ -22,6 +22,7 @@
         </svg>
         <h1 class="heading">Noticed.</h1>
         <p class="lead body">That's all there is to do. Salus learns a little from each check-in.</p>
+        @if (State.HelpedBefore is { } before) { <p class="body">@before</p> }
         @if (State.ChoiceKept) { <p class="body">Open Salus again in a little while and it will ask one small question about how it felt.</p> }
         <div class="step-end"><a class="btn btn-primary" href="today">Back to my day</a></div>
     </div>

@@ -25,6 +25,7 @@ public sealed class CheckInPage : ContentPage
     private int _level; // 0 until someone moves the flower, so nobody saves an answer they didn't give
     private bool _later; // the question about keeping answers couldn't be saved, so it waits for another time
     private bool _busy;
+    private bool _afterChoice; // ended on a choice, rather than on "Just note it"
     private bool _closed;
     private bool _error;
     private SeaView? _sea;
@@ -433,6 +434,7 @@ public sealed class CheckInPage : ContentPage
                 Place(heading, Column(top, heading, Lead("Every answer is a complete one. If you're hungry, eat.", Theme.Ink),
                     ChoicesView.Clouds([.. Picks.Select(c => LoopText.Choices[c])], i =>
                     {
+                        _afterChoice = true;
                         _store.NoteChoice(Picks[i], _level > 0 ? _level : null);
                         Show(CheckInStep.Done);
                     }).Also(c => c.Margin = new Thickness(-10, 20, -10, 0))), behind: sea);
@@ -459,6 +461,9 @@ public sealed class CheckInPage : ContentPage
         var later = UI.Body("Open Salus again in a little while and it will ask one small question about how it felt.");
         _refreshDone = () => later.IsVisible = _store.ChoiceKept;
         _refreshDone();
-        Place(heading, Column(seedling, heading, Lead("That's all there is to do. Salus learns a little from each check-in."), later), End(UI.Primary("Back to my day", Close)));
+        var words = Column(seedling, heading, Lead("That's all there is to do. Salus learns a little from each check-in."));
+        if (_store.HelpedBefore is { } before && _afterChoice) words.Add(UI.Body(before));
+        words.Add(later);
+        Place(heading, words, End(UI.Primary("Back to my day", Close)));
     }
 }

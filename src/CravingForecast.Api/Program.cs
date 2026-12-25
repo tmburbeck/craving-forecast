@@ -419,6 +419,22 @@ me.MapPost("/loops/{id:guid}/follow-up", async (Guid id, FollowUpRequest r, Clai
     return problem ?? result;
 });
 
+me.MapPost("/loops/{id:guid}/helped", async (Guid id, HelpedRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
+{
+    IResult? problem = null;
+    var result = await RecordAsync(user, store, svc, u =>
+    {
+        var i = u.Loops.FindIndex(l => l.Id == id);
+        if (i < 0) { problem = Results.NotFound(); return; }
+        var loop = u.Loops[i];
+        var own = Helping.OwnFor(loop.Choice, u.Profile.GoTos).FirstOrDefault(x => string.Equals(x, r.Own, StringComparison.OrdinalIgnoreCase));
+        if (!Helping.Asks(loop.After) || (r.Help is { } help ? r.Own is not null || !Helping.AnswersFor(loop.Choice).Contains(help) : own is null))
+            problem = Invalid("help", "That answer doesn't fit the question.");
+        else if (loop is { Helped: null, HelpedOwn: null }) u.Loops[i] = loop with { Helped = r.Help, HelpedOwn = own }; // a double tap keeps the first answer
+    });
+    return problem ?? result;
+});
+
 static IResult Invalid(string field, string message) => Results.ValidationProblem(new Dictionary<string, string[]> { [field] = [message] });
 
 // The permission is checked here too, not only on the screens.

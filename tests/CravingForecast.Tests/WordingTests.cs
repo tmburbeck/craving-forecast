@@ -143,6 +143,8 @@ public class WordingTests
             .. Enum.GetValues<Cue>().Select(CueText.Of),
             .. Enum.GetValues<Mood>().Select(CueText.Of),
             .. LoopText.Choices.Values,
+            HelpText.Title, HelpText.Cravings, HelpText.Eating, HelpText.Small, HelpText.Optional, .. Enum.GetValues<Help>().Select(HelpText.Of),
+            .. Enum.GetValues<LoopChoice>().Select(HelpText.Question),
             .. Enum.GetValues<LoopChoice>().Select(LoopText.Question),
             .. Enum.GetValues<FollowUpAnswer>().Select(LoopText.Answer),
             .. Enum.GetValues<FollowUpAnswer>().Select(a => LoopText.Thanks(a) ?? ""),

@@ -46,7 +46,7 @@
 
     private bool Asking => State.Asks is { KeepAnswers: null } && !_later;
 
-    protected override void OnInitialized() => State.WaveLevel = null;
+    protected override void OnInitialized() { State.WaveLevel = null; State.HelpedBefore = null; }
 
     private async Task Decide(bool keep)
     {

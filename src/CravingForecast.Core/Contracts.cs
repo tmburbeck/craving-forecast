@@ -36,6 +36,12 @@ public sealed record KeepAnswersRequest(bool Keep);
 public sealed record HungerRequest(PhysicalHunger Answer);
 public sealed record LoopRequest(LoopChoice Choice, int? Level);
 public sealed record FollowUpRequest(FollowUpAnswer Answer);
+
+/// <summary>What helped: one of Salus's answers, or one of the person's own go-tos as they typed it.</summary>
+public sealed record HelpedRequest(Help? Help = null, string? Own = null);
+
+/// <summary>What someone said helped when a craving came, and what made eating feel good.</summary>
+public sealed record HelpingDto(IReadOnlyList<string> Cravings, IReadOnlyList<string> Eating);
 public sealed record FullnessRequest(MealMoment Moment, BodyFeeling Feeling);
 
 /// <summary>The evening checkout. Parts: when cravings showed up, or none for hardly any. Passed: skipped, so it teaches nothing.</summary>
@@ -48,17 +54,19 @@ public sealed record ComfortRequest(Comfort Answer);
 
 // ---------- Responses ----------
 
-public sealed record FollowUpDto(Guid LoopId, LoopChoice Choice);
+/// <param name="Own">The person's own activities, to offer if they're asked what helped.</param>
+public sealed record FollowUpDto(Guid LoopId, LoopChoice Choice, IReadOnlyList<string>? Own = null);
 
 /// <summary>
 /// What Salus may keep (null: needs asking) and the small question to ask now, if there is one.
 /// Again: they said yes to a shorter list before. Glp: null unless they turned that mode on.
 /// Checkout: the evening look back, which needs no permission.
 /// Notifications: which ones they want, on every device.
+/// Helping: what they said has helped, or null when there's nothing to show.
 /// Evenings: when to remind someone of the checkout over the next days, for a phone that schedules its own notifications.
 /// Vesta: her opening line, only for someone with Premium.
 /// </summary>
-public sealed record AsksDto(bool? KeepAnswers, FollowUpDto? FollowUp, bool Again = false, GlpDto? Glp = null, CheckoutDto? Checkout = null, IReadOnlyList<DateTimeOffset>? Evenings = null, NotificationChoices? Notifications = null, VestaDto? Vesta = null);
+public sealed record AsksDto(bool? KeepAnswers, FollowUpDto? FollowUp, bool Again = false, GlpDto? Glp = null, CheckoutDto? Checkout = null, IReadOnlyList<DateTimeOffset>? Evenings = null, NotificationChoices? Notifications = null, HelpingDto? Helping = null, VestaDto? Vesta = null);
 
 // ---------- Vesta, the companion for people with Premium ----------
 public enum VestaTime { Morning, Afternoon, Dinner, AfterDinner }

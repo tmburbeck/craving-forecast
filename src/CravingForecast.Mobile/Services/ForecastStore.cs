@@ -161,6 +161,7 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
     /// <summary>Someone came back to the app. It may have been left open overnight, and a new day needs its own forecast.</summary>
     public async Task ReturnAsync()
     {
+        WentWell = null; // the moment to ask has passed
         TimeZoneInfo.ClearCachedData(); // the phone may have landed somewhere else
         try
         {
@@ -180,16 +181,32 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
     /// <summary>Keeps the hunger answer if that's allowed. It runs on its own, since nobody hungry should wait for a server.</summary>
     public void NoteHunger(PhysicalHunger answer) => _ = QuietlyAsync(() => api.SaveHungerAsync(answer));
 
+    /// <summary>What someone said helped before, for the end of the check-in that fits it.</summary>
+    public string? HelpedBefore { get; private set; }
+
     /// <summary>Keeps the choice after the wave, if that's allowed, with the pull someone gave on the way there.</summary>
     public void NoteChoice(LoopChoice choice, int? level)
     {
         ChoiceKept = false;
+        HelpedBefore = HelpText.Before(choice, Asks?.Helping);
         _ = QuietlyAsync(() => api.SaveLoopAsync(new LoopRequest(choice, level)), () => ChoiceKept = true);
     }
 
     public async Task FollowUpAsync(FollowUpDto ask, FollowUpAnswer answer)
     {
         Asks = await api.SaveFollowUpAsync(ask.LoopId, answer);
+        WentWell = Helping.Asks(answer) ? ask : null;
+        Changed?.Invoke();
+    }
+
+    /// <summary>The craving whose follow-up just went well, so Today can ask what helped. Asked once, and not kept.</summary>
+    public FollowUpDto? WentWell { get; private set; }
+
+    /// <param name="what">Null skips the question.</param>
+    public async Task HelpedAsync(FollowUpDto ask, HelpedRequest? what)
+    {
+        if (what is not null) Asks = await api.SaveHelpedAsync(ask.LoopId, what);
+        WentWell = null;
         Changed?.Invoke();
     }
 
@@ -304,6 +321,8 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
         Synced = false;
         Asks = null;
         ComfortGiven = null;
+        WentWell = null;
+        HelpedBefore = null;
         Notice = null;
         _askedAt = null;
         ChoiceKept = false;
@@ -331,15 +350,16 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
             [], [new(monday, new(FocusKind.AskFirst, DayPart.Evening))]), TimeZoneInfo.Utc, today);
     }
 
-    /// <summary>An example day, so the simulator can show Today without an account.</summary>
     public static readonly VestaChatDto ExampleChat = new(VestaTime.Dinner, "start", new Dictionary<string, VestaSaid>
     {
         ["start"] = new("Hey, just checking in. Any plans for dinner?", [new("Pasta, I think", "end"), new("Something else", ""), new("No idea yet", "end"), new("Probably skipping it", "end"), new("Not now", "end")]),
         ["end"] = new("Oh, lovely. Enjoy your evening.", [])
     });
 
-    public void ShowExample(AsksDto? asks = null, bool checkoutBody = false)
+    /// <summary>An example day, so the simulator can show Today without an account.</summary>
+    public void ShowExample(AsksDto? asks = null, bool checkoutBody = false, FollowUpDto? wentWell = null)
     {
+        WentWell = wentWell;
         _example = true;
         Forecast = DayLandscape.Example with
         {

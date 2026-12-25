@@ -88,6 +88,7 @@ public sealed class TodayView : ContentView
         if (asks?.FollowUp is { } ask)
             soil.Add(SmallQuestion(LoopText.Question(ask.Choice), [.. FollowUps.AnswersFor(ask.Choice), FollowUpAnswer.Passed],
                 LoopText.Answer, a => Run(() => _store.FollowUpAsync(ask, a), LoopText.Thanks(a))));
+        else if (_store.WentWell is { } well) soil.Add(WhatHelped(well));
         else if (_store.CheckoutBody) soil.Add(Fullness(MealMoment.EndOfDay));
         else if (asks?.Checkout is { } checkout) soil.Add(CheckoutAsk(checkout));
         else if (asks?.Glp is { } due && (due.AskComfort || due.AskChange || _store.ComfortGiven is not null))
@@ -396,6 +397,15 @@ public sealed class TodayView : ContentView
         UI.Card(UI.Stack(12, UI.Title(question), UI.Wrap(answers.Select((a, i) => (View)(i < answers.Count - 1
             ? UI.Pill(label(a), false, () => pick(a))
             : UI.Plain(label(a), () => pick(a), Theme.Body))))), Theme.Sage, outline: false, padding: 22);
+
+    private View WhatHelped(FollowUpDto ask)
+    {
+        View Answer(string text, HelpedRequest what) => UI.Pill(text, false, () => Run(() => _store.HelpedAsync(ask, what), "Noticed. Thanks."));
+        return UI.Card(UI.Stack(12, UI.Title(HelpText.Question(ask.Choice)),
+            UI.Wrap([.. (ask.Own ?? []).Select(own => Answer(own, new(Own: own))), .. Helping.AnswersFor(ask.Choice).Select(help => Answer(HelpText.Of(help), new(help))),
+                UI.Plain("Skip", () => Run(() => _store.HelpedAsync(ask, null), null), Theme.Body)]),
+            UI.Text(HelpText.Optional, 14)), Theme.Sage, outline: false, padding: 22);
+    }
 
     private static View Notice(string text)
     {

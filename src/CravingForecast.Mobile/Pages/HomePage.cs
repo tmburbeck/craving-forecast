@@ -103,7 +103,7 @@ public sealed class HomePage : ContentPage
 
 #if DEBUG
     public void ShowLower(bool end = false) => _today.ShowLower(end);
-    public void ShowInsights(bool end) { Select(true); if (end) _insights.ShowEnd(); }
+    public void ShowInsights(bool end, bool helping = false) { Select(true); if (end) _insights.ShowEnd(); if (helping) _insights.ShowHelping(); }
     public void ShowSleep() => _today.ShowSleep();
 #endif
 

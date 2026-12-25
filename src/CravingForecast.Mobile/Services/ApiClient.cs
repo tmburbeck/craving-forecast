@@ -51,6 +51,7 @@ public sealed class ApiClient(HttpClient http, JsonSerializerOptions json)
     public Task<AsksDto?> SaveHungerAsync(PhysicalHunger answer) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/hunger", new HungerRequest(answer));
     public Task<AsksDto?> SaveLoopAsync(LoopRequest loop) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/loops", loop);
     public Task<AsksDto?> SaveFollowUpAsync(Guid loop, FollowUpAnswer answer) => SendAsync<AsksDto>(HttpMethod.Post, $"api/me/loops/{loop}/follow-up", new FollowUpRequest(answer));
+    public Task<AsksDto?> SaveHelpedAsync(Guid loop, HelpedRequest what) => SendAsync<AsksDto>(HttpMethod.Post, $"api/me/loops/{loop}/helped", what);
     public Task<AsksDto?> SaveFullnessAsync(FullnessRequest answer) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/fullness", answer);
 
     // Vesta, for people with Premium. The server refuses anyone else.

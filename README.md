@@ -185,6 +185,7 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 | POST | `/api/me/fullness` | How the body feels, from `VeryHungry` to `TooFull`, or `NotSure` or `Passed`, with its `moment`: `Anytime` or `EndOfDay` |
 | POST | `/api/me/loops` | The choice after the wave: `Ate`, `Waited` or `Skipped`, with an optional 1–10 `level` |
 | POST | `/api/me/loops/{id}/follow-up` | How it felt, or how the craving is now |
+| POST | `/api/me/loops/{id}/helped` | What helped, after a follow-up that went well: one of the listed answers (`help`) or a go-to activity (`own`) |
 | POST | `/api/me/checkout` | The evening checkout: the `parts` of the day when cravings showed up, or `passed`, with its `date` |
 | GET | `/api/me/week` | The weekly look back: a few slides about the last full week, or none when it holds too few answers |
 | PUT | `/api/me/week/experiment` | Takes on the last slide's idea for a week (`try`), or lets it go. The next story says what changed |
