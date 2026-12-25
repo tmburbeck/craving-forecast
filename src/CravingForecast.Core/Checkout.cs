@@ -12,7 +12,10 @@ public static class Checkout
     public const int HoursBeforeBed = 2;
     public const int HoursAfterBed = 4; // for a late night, but not for an early morning
 
-    /// <summary>However late bedtime is, the checkout is there by this hour, so its notification never has to be a late one.</summary>
+    /// <summary>
+    /// However late bedtime is, the checkout is there by this hour, so its notification never has to be a late one.
+    /// Someone who's up at night has only just started their day then, so theirs goes by bedtime alone.
+    /// </summary>
     public const int LatestStart = 22;
 
     /// <summary>What the picked and unpicked times count for. A picked time with no craving window is a broad hint, so it counts once an hour.</summary>
@@ -30,7 +33,8 @@ public static class Checkout
     /// <summary>One quiet notification an hour before bed, and never later than half past ten.</summary>
     public static DateTimeOffset SendAt(OnboardingProfile p, DateOnly day)
     {
-        var local = day.ToDateTime(new TimeOnly(Math.Min(p.BedHourExtended - 1, LatestStart), p.BedHourExtended - 1 > LatestStart ? 30 : 0));
+        var late = !p.UpAtNight && p.BedHourExtended - 1 > LatestStart;
+        var local = day.ToDateTime(new TimeOnly(0, 0)).AddHours(late ? LatestStart + 0.5 : p.BedHourExtended - 1);
         return new DateTimeOffset(local, p.TimeZone.GetUtcOffset(local));
     }
 
@@ -50,9 +54,11 @@ public static class Checkout
         var stats = current;
         var checkIns = new List<CheckIn>();
         var answered = new List<int>();
-        // A window in the small hours belongs to the night before, which this answer isn't about.
-        var today = f.Zones.Where(z => z.StartHour >= p.WakeHour).ToList();
-        foreach (var z in today.Where(z => !rated.Contains(z.StartHour)))
+        // A window in the small hours belongs to the night before, which this answer isn't about. For someone who's up at night,
+        // those hours are the second half of the day they're looking back on, so they move to the end of it.
+        var today = f.Zones.Where(z => z.StartHour >= p.WakeHour)
+            .Concat(p.UpAtNight ? f.Zones.Where(z => z.StartHour + 24 < p.BedHourExtended).Select(z => z with { StartHour = z.StartHour + 24, EndHour = z.EndHour + 24 }) : []).ToList();
+        foreach (var z in today.Where(z => !rated.Contains(z.StartHour % 24)))
         {
             var parts = Enumerable.Range(z.StartHour, z.EndHour - z.StartHour + 1).Select(PartOf).ToHashSet();
             var right = z.StartHour <= now && parts.Overlaps(came);
@@ -60,7 +66,7 @@ public static class Checkout
             var result = FeedbackProcessor.Apply(p, f, z, right ? FeedbackVerdict.Accurate : FeedbackVerdict.Missed, stats);
             stats = result.RuleStats;
             checkIns.AddRange(result.NewCheckIns);
-            answered.Add(z.StartHour);
+            answered.Add(z.StartHour % 24);
         }
 
         foreach (var hour in WakingHours(p, f.Date, localNow))
@@ -73,7 +79,7 @@ public static class Checkout
         return new CheckoutResult(stats, checkIns, answered);
     }
 
-    private static int Start(OnboardingProfile p) => Math.Min(p.BedHourExtended - HoursBeforeBed, LatestStart);
+    private static int Start(OnboardingProfile p) => p.UpAtNight ? p.BedHourExtended - HoursBeforeBed : Math.Min(p.BedHourExtended - HoursBeforeBed, LatestStart);
 
     private static int HourOf(DateOnly day, DateTime localNow) => (int)Math.Floor((localNow - day.ToDateTime(TimeOnly.MinValue)).TotalHours);
 
@@ -84,9 +90,10 @@ public static class Checkout
     }
 
     // The same times of day as Noticing, on a clock that runs past 24.
-    private static DayPart PartOf(int hour) => hour switch
+    internal static DayPart PartOf(int hour) => hour switch
     {
-        < 5 or >= 24 => DayPart.Night,
+        < 5 or >= 24 and < 29 => DayPart.Night,
+        >= 29 => PartOf(hour - 24), // the end of a night shift is morning again
         < 12 => DayPart.Morning,
         < 17 => DayPart.Afternoon,
         < 21 => DayPart.Evening,

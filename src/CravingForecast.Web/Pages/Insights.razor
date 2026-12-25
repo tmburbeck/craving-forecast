@@ -29,6 +29,8 @@
                     </section>
                 </GrowIn>
 
+                <WeeklyCard />
+
                 @for (var i = 0; i < noticing.More.Count; i++)
                 {
                     var x = noticing.More[i];
@@ -70,6 +72,19 @@
                     </section>
                 }
 
+                <section class="stack" style="--gap:10px" aria-labelledby="yours-title">
+                    <h2 class="caps" id="yours-title">Make it yours</h2>
+                    <div class="card compact stack" style="--gap:10px">
+                        <p><b style="font-weight:600">@AnswersText.Title.</b> @AnswersText.Offer</p>
+                        <div class="wrap"><a class="btn pill" href="quiz-answers">Change my answers</a></div>
+                    </div>
+                    <div class="card compact stack" style="--gap:10px">
+                        <p><b style="font-weight:600">@GoToText.Title.</b> @GoToText.Offer</p>
+                        <div class="wrap"><a class="btn pill" href="go-tos">See my go-tos</a></div>
+                    </div>
+                </section>
+                <NotificationsCard Settings="true" />
+                <NotificationChoicesCard />
                 <KeptAnswers />
                 <section class="stack" style="--gap:10px" aria-labelledby="glp-settings">
                     <h2 class="caps" id="glp-settings">GLP-1 medicine</h2>
@@ -78,7 +93,6 @@
                         <div class="wrap"><a class="btn pill" href="glp-1">@(State.Asks?.Glp is null ? "See how" : "Change or turn off")</a></div>
                     </div>
                 </section>
-                <NotificationsCard Settings="true" />
 
                 @if (State.Me?.Email is { Length: > 0 } email) { <p class="small muted center">Signed in as @email</p> }
                 <a class="btn btn-plain" style="align-self:center" href="help"><Icon Name="help" Size="18" /> Help & FAQ</a>

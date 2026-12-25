@@ -27,6 +27,13 @@ public static class NudgePlanner
         [Trigger.Late] = ["A bedtime snack, if you're hungry", "Something restful: a shower, a book, the lights down low"]
     };
 
+    /// <summary>The same for a window in the dark, such as on a night shift, where daylight and lunch don't fit.</summary>
+    private static readonly Dictionary<Trigger, string[]> AfterDark = new()
+    {
+        [Trigger.Slump] = ["A stretch or a little fresh air", "Something to eat, if your last meal feels like a while ago"],
+        [Trigger.Sleep] = ["An easy meal you don't have to think about", "A quiet few minutes, or a rest if you can get one"]
+    };
+
     private static readonly Dictionary<Trigger, string> Titles = new()
     {
         [Trigger.Slump] = "Afternoon slump ahead",
@@ -39,10 +46,24 @@ public static class NudgePlanner
         [Trigger.Late] = "Late-evening window ahead"
     };
 
-    public static IReadOnlyList<string> TipsFor(OnboardingProfile p, Trigger ctx)
+    /// <summary>Two names say a time of day, which has to fit the hour: someone on a night shift may have their slump at 2 AM.</summary>
+    private static string TitleFor(DangerZone z) => (z.Context, z.StartHour % 24) switch
     {
-        var s = Snacks[p.CravingType];
-        var a = Actions[ctx];
+        (Trigger.Slump, < 12 or >= 18) => "Energy dip ahead",
+        (Trigger.Late, >= 5 and < 17) => "Wind-down window ahead",
+        _ => Titles[z.Context]
+    };
+
+    /// <param name="turn">Someone's own ideas take turns, so any number picks which of them comes first.</param>
+    public static IReadOnlyList<string> TipsFor(OnboardingProfile p, Trigger ctx, int turn = 0, bool dark = false)
+    {
+        static string[] OwnFirst(IReadOnlyList<string>? own, string[] ideas, int turn) =>
+            own is not { Count: > 0 } ? ideas : [.. own.Skip(turn % own.Count).Concat(own.Take(turn % own.Count)), .. ideas];
+
+        var s = OwnFirst(p.GoTos?.Foods, Snacks[p.CravingType], turn);
+        // After a long gap the answer is food, so nothing else goes in its place.
+        var actions = dark && AfterDark.TryGetValue(ctx, out var late) ? late : Actions[ctx];
+        var a = ctx == Trigger.Gap ? actions : OwnFirst(p.GoTos?.Activities, actions, turn);
         return p.NudgeStyle switch
         {
             NudgeStyle.Snack => [s[0], s[1], a[0]],
@@ -61,14 +82,24 @@ public static class NudgePlanner
             var local = f.Date.ToDateTime(new TimeOnly(z.StartHour % 24, 0));
             if (z.StartHour >= 24) local = local.AddDays(1);
             var start = new DateTimeOffset(local, tz.GetUtcOffset(local));
-            var tips = TipsFor(p, z.Context);
-            return new Nudge(start - LeadTime, z, Titles[z.Context],
+            var tips = TipsFor(p, z.Context, f.Date.DayNumber + z.StartHour, dark: z.StartHour % 24 is < 7 or >= 18);
+            return new Nudge(start - LeadTime, z, TitleFor(z),
                 $"Your {z.Label} window starts in 30 minutes. If you're hungry, eat.{(quietHunger ? " If it's been a while since you ate, eat then too." : "")} One idea: {tips[0]}.", tips);
         }).ToList();
     }
 }
 
 public sealed record FeedbackResult(IReadOnlyDictionary<string, RuleStats> RuleStats, IReadOnlyList<CheckIn> NewCheckIns);
+
+/// <summary>Which notifications someone wants, on every device, and until when they've asked for quiet. Meal reminders are chosen on their own.</summary>
+public sealed record NotificationChoices(bool HeadsUps = true, bool Checkout = true, DateTimeOffset? PausedUntil = null)
+{
+    public static readonly TimeSpan Pause = TimeSpan.FromDays(1);
+
+    public bool PausedAt(DateTimeOffset at) => at < PausedUntil;
+    public bool SendsHeadsUp(DateTimeOffset at) => HeadsUps && !PausedAt(at);
+    public bool SendsCheckout(DateTimeOffset at) => Checkout && !PausedAt(at);
+}
 
 /// <summary>
 /// Turns an answer about one craving window into training data (see <see cref="Checkout"/>). Confirmations and misses update the trust of

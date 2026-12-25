@@ -1,3 +1,4 @@
+using System.Globalization;
 using CravingForecast.Core.Contracts;
 
 namespace CravingForecast.Core.Presentation;
@@ -25,6 +26,14 @@ public static class TriggerLabels
     };
 
     public static string Of(Trigger trigger) => All[trigger];
+
+    /// <summary>The same, where the words name a time of day that has to fit a window's hour. A night shift's slump isn't in the afternoon.</summary>
+    public static string Of(ZoneDto z) => (z.Context, z.StartHour % 24) switch
+    {
+        (Trigger.Slump, < 12 or >= 18) => "An energy slump",
+        (Trigger.Late, >= 5 and < 17) => "End of your day, worn out",
+        _ => Of(z.Context)
+    };
 }
 
 public enum RiskLevel { Calm, Watch, Danger }
@@ -46,6 +55,13 @@ public static class TimeText
     {
         var h = ((hour % 24) + 24) % 24;
         return $"{(h % 12 == 0 ? 12 : h % 12)}\u00A0{(h < 12 ? "AM" : "PM")}";
+    }
+
+    /// <summary>"December 14–20", or "December 28 – January 3" across two months.</summary>
+    public static string Days(DateOnly from, DateOnly to)
+    {
+        static string Day(DateOnly d) => d.ToString("MMMM d", CultureInfo.InvariantCulture);
+        return from.Month == to.Month ? $"{Day(from)}–{to.Day}" : $"{Day(from)} – {Day(to)}";
     }
 
     /// <summary>"3p", "12a": for chart axes.</summary>
@@ -89,6 +105,14 @@ public static class SleepText
     /// <summary>Before this hour it's still last night for someone who's up, so "How did you sleep?" waits.</summary>
     public const int AskFrom = 4;
 
+    /// <summary>When to ask, on the day of this forecast. Someone who's up through the night sleeps in the day, so theirs waits until they wake.</summary>
+    public static int AskFromOn(ForecastDto f)
+    {
+        var awake = f.Hours.Where(h => h.Baseline > 0).Select(h => h.Hour).ToHashSet();
+        if (!awake.Contains(AskFrom) || !awake.Contains(AskFrom - 1)) return AskFrom;
+        return Enumerable.Range(AskFrom, 24 - AskFrom).Where(h => awake.Contains(h) && !awake.Contains(h - 1)).DefaultIfEmpty(AskFrom).First();
+    }
+
     public const string NoAnswer = "no answer yet";
     public const string Why = "A panel of sleep researchers suggests seven hours or more a night for adults, and found six or fewer isn't enough. There's no need to work out the hours: your own sense of the night is fine.";
     public const string Kind = "A short night happens to everyone.";
@@ -123,7 +147,7 @@ public static class OutlookBuilder
         if (Current(f, localNow) is { } current)
             return new Outlook(RiskLevel.Danger, true, "Right now · Craving window",
                 $"Your {PartOfDay(current)} window",
-                $"{TriggerLabels.Of(current.Context)} tends to hit now, until about {TimeText.Hour(current.EndHour + 1)}. If you're hungry, eat.");
+                $"{TriggerLabels.Of(current)} tends to hit now, until about {TimeText.Hour(current.EndHour + 1)}. If you're hungry, eat.");
 
         var level = Risk.Level(risk) == RiskLevel.Calm ? RiskLevel.Calm : RiskLevel.Watch;
         var status = level == RiskLevel.Calm ? "Right now · Calm" : "Right now · Watch";
@@ -131,10 +155,10 @@ public static class OutlookBuilder
             return new Outlook(level, false, status, "Quiet for the rest of today",
                 "No craving windows left. Check in any time.");
 
-        var nudge = nudgesOn && f.NextNudge is { } n ? $" A nudge is set for {TimeText.Clock(n.SendAt)}." : "";
+        var nudge = nudgesOn && f.NextNudge is { } n && n.Zone.StartHour % 24 == next.StartHour % 24 ? $" A nudge is set for {TimeText.Clock(n.SendAt)}." : "";
         return new Outlook(level, false, status,
             $"{(level == RiskLevel.Calm ? "Quiet" : "Mostly quiet")} until about {TimeText.Hour(next.StartHour)}",
-            $"Then your {PartOfDay(next)} window. {TriggerLabels.Of(next.Context)} usually hits around then.{nudge}");
+            $"Then your {PartOfDay(next)} window. {TriggerLabels.Of(next)} usually hits around then.{nudge}");
     }
 
     /// <summary>What Today says about another hour of the day, for someone looking ahead or back along the hills.</summary>
@@ -143,7 +167,7 @@ public static class OutlookBuilder
         var h = ((hour % 24) + 24) % 24;
         var around = TimeText.Around(h);
         if (f.Zones.FirstOrDefault(z => Covers(z, h)) is { } zone)
-            return ($"Your {PartOfDay(zone)} window", $"{TriggerLabels.Of(zone.Context)} often shows up around {around}. If you're hungry, eat.");
+            return ($"Your {PartOfDay(zone)} window", $"{TriggerLabels.Of(zone)} often shows up around {around}. If you're hungry, eat.");
         return Risk.Level(f.Hours.FirstOrDefault(x => x.Hour == h)?.Risk ?? 0) == RiskLevel.Calm
             ? ("An easy stretch", $"Usually quiet around {around}.")
             : ("A little pull", $"You might notice something around {around}.");
@@ -158,8 +182,8 @@ public static class OutlookBuilder
             return new WindowCard(WithoutNudge(f, localNow), "Check in any time.", [], null);
 
         var next = later[0];
-        var ideas = f.NextNudge is { } n && n.Zone.StartHour == next.StartHour ? n.Tips : [];
-        return new WindowCard($"Your {PartOfDay(next)} window is next", $"Around {TimeText.Span(next.StartHour, next.EndHour + 1)}. {TriggerLabels.Of(next.Context)}.", ideas, Later(later.Skip(1)));
+        var ideas = f.NextNudge is { } n && n.Zone.StartHour % 24 == next.StartHour % 24 ? n.Tips : [];
+        return new WindowCard($"Your {PartOfDay(next)} window is next", $"Around {TimeText.Span(next.StartHour, next.EndHour + 1)}. {TriggerLabels.Of(next)}.", ideas, Later(later.Skip(1)));
     }
 
     /// <summary>"afternoon", "evening"...: windows are named by the time of day, never by the person.</summary>
@@ -176,7 +200,17 @@ public static class OutlookBuilder
         f.Date == DateOnly.FromDateTime(localNow) ? f.Zones.FirstOrDefault(z => Covers(z, localNow.Hour)) : null;
 
     private static IEnumerable<ZoneDto> Ahead(ForecastDto f, DateTime localNow) =>
-        f.Zones.Where(z => f.Date != DateOnly.FromDateTime(localNow) || z.StartHour > localNow.Hour).OrderBy(z => z.StartHour);
+        f.Zones.Where(z => f.Date != DateOnly.FromDateTime(localNow) || z.StartHour > localNow.Hour)
+            .Concat(Tonight(f, localNow)).OrderBy(z => z.StartHour);
+
+    /// <summary>Later in the day, the windows past midnight that someone will still be up for, on the 24+ scale. Tomorrow's look much like today's.</summary>
+    private static IEnumerable<ZoneDto> Tonight(ForecastDto f, DateTime localNow)
+    {
+        if (f.Date != DateOnly.FromDateTime(localNow) || localNow.Hour < 12) return [];
+        var awake = f.Hours.Where(h => h.Baseline > 0).Select(h => h.Hour).ToHashSet();
+        return f.Zones.Where(z => z.StartHour < 12 && Enumerable.Range(0, z.StartHour + 1).All(awake.Contains))
+            .Select(z => z with { StartHour = z.StartHour + 24, EndHour = z.EndHour + 24 });
+    }
 
     private static ZoneDto? Next(ForecastDto f, DateTime localNow) => Ahead(f, localNow).FirstOrDefault();
 
@@ -316,6 +350,189 @@ public static class CueText
     public static string Of(Mood mood) => mood.ToString();
 }
 
+/// <summary>Changing the quiz answers later, and the time zone they're read in.</summary>
+public static class AnswersText
+{
+    public const string Title = "Your quiz answers";
+    public const string Lead = "Tap anything that has changed, such as your hours or your shift. What Salus has learned from your check-ins stays.";
+    public const string Offer = "Has something changed, such as your hours or your shift?";
+    public const string Save = "Save changes";
+    public const string Saved = "Saved. Your forecast follows your new answers.";
+    public const string SameHour = "Pick a bedtime that's different from when you wake up.";
+    public const string PickOne = "Pick at least one.";
+
+    /// <summary>The quiz question as a short name for a list.</summary>
+    public static string Short(string key) => key switch
+    {
+        "wake" => "Wake up",
+        "bed" => "Go to bed",
+        "sched" => "Work",
+        "meal" => "Largest meal",
+        "graze" => "What brings on grazing",
+        "skip" => "Meal you skip most",
+        "triggers" => "When cravings show up",
+        "type" => "What you reach for",
+        _ => "What helps"
+    };
+
+    /// <summary>"Europe/Paris" becomes "Paris".</summary>
+    public static string Place(string zoneId) => zoneId.Split('/')[^1].Replace('_', ' ');
+
+    public static string NewZone(string zoneId) => zoneId.Contains('/')
+        ? $"Salus now follows the time in {Place(zoneId)}. Your patterns came with you."
+        : "Salus now follows the time where you are. Your patterns came with you.";
+}
+
+/// <summary>Someone's own foods and activities.</summary>
+public static class GoToText
+{
+    public const string Title = "Your go-tos";
+    public const string Lead = "Add foods and activities you enjoy. Salus suggests them first in its heads-ups, in your words. A few of each is plenty.";
+    public const string Offer = "Foods and activities you enjoy, for Salus to suggest in its heads-ups.";
+    public const string Foods = "Foods you enjoy";
+    public const string FoodsExample = "Toast with peanut butter";
+    public const string Activities = "Things you like to do";
+    public const string ActivitiesExample = "A walk around the block";
+    public const string AddYours = "Add your own ideas";
+    public const string Privacy = "They can show on your lock screen, so leave out anything private.";
+    public const string Full = "That's as many as Salus keeps here. Remove one to add another.";
+}
+
+/// <summary>Which notifications to send, on every device.</summary>
+public static class ChoicesText
+{
+    public const string Title = "What Salus sends you";
+    public const string HeadsUps = "Before craving windows";
+    public const string Checkout = "Evening checkout";
+    public const string Pause = "Pause for a day";
+    public const string Resume = "Turn back on now";
+
+    /// <summary>What to expect on a device where notifications are on. Null choices: the server hasn't said, so it's both.</summary>
+    public static string Expect(NotificationChoices? c, DateTimeOffset now) => c switch
+    {
+        not null when c.PausedAt(now) => "Paused for now.",
+        { HeadsUps: false, Checkout: false } => "Heads-ups and the evening note are both turned off.",
+        { HeadsUps: false } => "You'll get one note in the evening.",
+        { Checkout: false } => "You'll get a heads-up before each craving window.",
+        _ => "You'll get a heads-up before each craving window and one note in the evening."
+    };
+
+    /// <param name="meals">Someone set meal reminders, which these choices don't touch.</param>
+    public static string Describe(NotificationChoices c, DateTimeOffset now, bool meals = false)
+    {
+        var what = c.PausedAt(now) ? $"Paused until {(c.PausedUntil!.Value.ToLocalTime().Date == now.ToLocalTime().Date ? "" : "tomorrow at ")}{TimeText.Clock(c.PausedUntil.Value)}."
+            : c is { HeadsUps: false, Checkout: false } ? "Both are off."
+            : "These are the same on every device where notifications are on.";
+        return meals ? $"{what} Your meal reminders keep their own times." : what;
+    }
+}
+
+/// <summary>The words of the weekly look back. Every focus ends by saying to eat when hungry, and none asks anyone to eat less.</summary>
+public static class WeeklyText
+{
+    public const string CardTitle = "Your week is ready";
+    public const string CardLine = "A short look back, from your own answers.";
+    public const string Open = "See your week";
+
+    public const string OpeningTitle = "Your week";
+    public const string OpeningLine = "A short look back, from your own answers.";
+
+    public const string WhenTitle = "When cravings came";
+    public const string Quiet = "Your answers showed little pull last week. Some weeks are like that.";
+    public const string AnyTime = "They came at different times of day, with no clear pattern.";
+    public const string Lighter = "The pull often felt lighter than the week before.";
+    public const string Louder = "The pull often felt stronger than the week before. That happens, and it can mean you need more food or rest.";
+
+    public const string AroundTitle = "What was around them";
+    public const string SleepTitle = "Sleep made a difference";
+    public const string ShortNights = "The pull was often stronger on days after a short night.";
+
+    public const string WorkingTitle = "What's working";
+    public const string HeardHunger = "You noticed when you were hungry. Listening to that is a real skill.";
+    public const string EatingFeltGood = "Eating what you wanted often felt better than you expected.";
+    public const string CravingEased = "When you gave a craving a moment, it often eased.";
+    public const string Paused = "You paused with your cravings, then chose for yourself.";
+    public const string Noticed = "You checked in with yourself, and that's what makes the forecast yours.";
+    public const string LookedBack = "You looked back on your days, and that's what makes the forecast yours.";
+
+    public const string FocusCaption = "One thing for this week";
+
+    public static string Mostly(IReadOnlyList<DayPart> parts) => $"Mostly {string.Join(" and ", parts.Select(During))}.";
+
+    private static string During(DayPart part) => part switch
+    {
+        DayPart.Morning => "in the morning",
+        DayPart.Afternoon => "in the afternoon",
+        DayPart.Evening => "in the evening",
+        DayPart.LateEvening => "in the late evening",
+        _ => "late at night"
+    };
+
+    public static bool MayBeHunger(Cue cue) => cue is Cue.Growling or Cue.LongGap or Cue.LowEnergy;
+
+    public static string Around(Cue cue) => cue switch
+    {
+        Cue.Growling => "Your stomach was often growling. That can be hunger. If you're hungry, eat.",
+        Cue.LongGap => "It had often been a while since you ate. That can be hunger. If you're hungry, eat.",
+        Cue.LowEnergy => "Your energy was often low. That can be hunger. If you're hungry, eat.",
+        Cue.SeeingFood => "Seeing or smelling food was often part of it.",
+        Cue.Tv => "TV or scrolling was often part of it.",
+        Cue.Social => "Other people were often there.",
+        Cue.ClockTime => "They often came at a usual time.",
+        Cue.PoorSleep => "You had often slept poorly.",
+        _ => "You were often up late."
+    };
+
+    public static string Around(Mood mood) => mood switch
+    {
+        Mood.Irritable or Mood.Restless => $"You often felt {mood.ToString().ToLowerInvariant()}. That can be hunger. If you're hungry, eat.",
+        _ => $"You often felt {mood.ToString().ToLowerInvariant()}."
+    };
+
+    /// <summary>The last slide's title and what to do.</summary>
+    public static (string Title, string How) Of(Focus focus)
+    {
+        var then = focus.Part is { } part ? $" {During(part)}" : "";
+        return focus.Kind switch
+        {
+            FocusKind.Quiet => ("Keep listening", "There's nothing to change. Check in when something comes up. If you're hungry, eat."),
+            FocusKind.QuietHunger => ("Keep meals coming", GlpText.QuietHint),
+            FocusKind.EatEarlier => ("Eat before the pull gets loud", $"Signs of hunger were often there. Try eating something you like a little earlier{then}. Any time you're hungry, eat."),
+            FocusKind.Sleep => ("Go gently after a short night", "On those days, eat regular meals and rest where you can. If you're hungry, eat."),
+            FocusKind.SeeingFood => ("Notice what catches your eye", "When food looks or smells good, ask whether you're hungry too. If you're hungry, eat."),
+            FocusKind.Screen => ("Check in before the screen", "Before you settle in, ask whether you want a meal or a snack. If you're hungry, eat."),
+            FocusKind.Company => ("Keep yourself in the picture", "With other people around, take a second to ask what you'd like. If you're hungry, eat."),
+            FocusKind.UsualTime => ("Get curious about the usual time", "It may be a habit, or your body asking for food at the time it knows. If you're hungry, eat."),
+            FocusKind.UpLate => ("Plan for the late hours", "Being up late can mean needing more food. Have something you like at hand. If you're hungry, eat."),
+            FocusKind.Feeling => ("Give the feeling a name", $"When you feel {focus.Mood.ToString()!.ToLowerInvariant()}, say so to yourself first. A few slow breaths can help you hear what you need. If you're hungry, eat."),
+            _ => ("Ask about hunger first", $"When the pull shows up{then}, ask whether your body wants food. If you're hungry, eat.")
+        };
+    }
+
+    // Taking the last slide's idea on as an experiment
+    public const string Try = "I'll try it";
+    public const string Trying = "You're trying this. Your next story will say what changed.";
+    public const string StopTrying = "Not this week";
+
+    public static string CardTrying(string title) => $"You're trying: {title}.";
+
+    // What changed after one
+    public const string TriedTitle = "What you tried";
+    public const string CameTheSame = "The pull showed up about as often as the week before. One week is short, and that's worth knowing too.";
+    public const string CameMore = "The pull showed up more often than the week before. That's nobody's fault, and it may have nothing to do with what you tried. If you're hungry, eat.";
+    public static string Chose(Focus focus) => $"You chose \u201C{Of(focus).Title}\u201D.";
+    public static string CameLess(DayPart? part) =>
+        $"The pull was quieter{(part is { } p ? $" {During(p)}" : "")} than the week before. What you tried may be part of that.";
+
+    // Your hunger rhythm
+    public const string RhythmTitle = "Your hunger rhythm";
+    public const string CloudSizes = "The bigger the cloud, the more often it was there.";
+    public const string AfterLongGaps = "Your cravings often followed a long gap without food. That's hunger, not a lack of willpower. If you're hungry, eat.";
+    public const string HungryEvenings = "You often ended the day still hungry. Cravings can be your body asking for food it missed, not a lack of willpower. Eating more through the day may help. If you're hungry, eat.";
+    public const string HungerSigns = "Your cravings often came with signs of hunger. That's your body asking for food, not a lack of willpower. If you're hungry, eat.";
+    public const string VeryFullEvenings = "You often ended the day too full. That can happen after long gaps earlier on, so regular meals may feel better. There's nothing to make up for. If you're hungry, eat.";
+}
+
 /// <summary>The hunger and fullness scale. Words only, in order, with no answer better than another.</summary>
 public static class FullnessText
 {
@@ -392,16 +609,17 @@ public static class CheckInScale
 
 public sealed record QuizOption(object Value, string Label);
 
-public sealed record QuizQuestion(string Key, string Text, IReadOnlyList<QuizOption> Options, bool Multi = false);
+/// <param name="Others">Less common answers, behind "Another time", so the usual ones stay a short list.</param>
+public sealed record QuizQuestion(string Key, string Text, IReadOnlyList<QuizOption> Options, bool Multi = false, IReadOnlyList<QuizOption>? Others = null);
 
 /// <summary>Layer 1: the nine-question quiz that matches the user to archetypes.</summary>
 public static class OnboardingQuiz
 {
     public static readonly IReadOnlyList<QuizQuestion> Questions =
     [
-        new("wake", "When do you usually wake up?", Opts((5, "5 AM"), (6, "6 AM"), (7, "7 AM"), (8, "8 AM"), (9, "9 AM or later"))),
-        new("bed", "When do you usually go to bed?", Opts((21, "9 PM"), (22, "10 PM"), (23, "11 PM"), (0, "Midnight"), (1, "1 AM or later"))),
-        new("sched", "What is your typical work schedule?", Opts((WorkSchedule.Office, "9–5, on-site"), (WorkSchedule.Early, "Early shift, done by 3"), (WorkSchedule.Evening, "Evening or night shift"), (WorkSchedule.Remote, "Remote or flexible"), (WorkSchedule.Rotating, "Rotating or irregular"))),
+        new("wake", "When do you usually wake up?", Opts((5, "5 AM"), (6, "6 AM"), (7, "7 AM"), (8, "8 AM"), (9, "9 AM")), Others: Hours(10, 28)),
+        new("bed", "When do you usually go to bed?", Opts((21, "9 PM"), (22, "10 PM"), (23, "11 PM"), (0, "Midnight"), (1, "1 AM")), Others: Hours(2, 20)),
+        new("sched", "What is your typical work schedule?", Opts((WorkSchedule.Office, "9–5, on-site"), (WorkSchedule.Early, "Early shift, done by 3"), (WorkSchedule.Evening, "Evening shift"), (WorkSchedule.Night, "Night shift, done in the morning"), (WorkSchedule.Remote, "Remote or flexible"), (WorkSchedule.Rotating, "Rotating or irregular"))),
         new("meal", "When do you usually eat your largest meal?", Opts((MealTime.Breakfast, "Breakfast"), (MealTime.Lunch, "Lunch"), (MealTime.Dinner, "Dinner"), (MealTime.Late, "Late at night"))),
         new("graze", "Do you tend to graze? What drives it?", Opts((GrazeDriver.Boredom, "Boredom"), (GrazeDriver.Stress, "Stress"), (GrazeDriver.Fatigue, "Late-night fatigue"), (GrazeDriver.None, "I don't really graze"))),
         new("skip", "Which meal do you skip most often?", Opts((SkippedMeal.Breakfast, "Breakfast"), (SkippedMeal.Lunch, "Lunch"), (SkippedMeal.None, "I rarely skip"))),
@@ -412,6 +630,27 @@ public static class OnboardingQuiz
 
     private static IReadOnlyList<QuizOption> Opts(params (object Value, string Label)[] options) =>
         options.Select(o => new QuizOption(o.Value, o.Label)).ToList();
+
+    public const string Another = "Another time";
+
+    private static IReadOnlyList<QuizOption> Hours(int from, int to) =>
+        [.. Enumerable.Range(from, to - from + 1).Select(h => new QuizOption(h % 24, TimeText.Hour(h).Replace('\u00A0', ' ')))];
+
+    /// <summary>The answers to choose from. Nobody goes to bed at the hour they get up.</summary>
+    public static IReadOnlyList<QuizOption> OthersFor(QuizQuestion q, IReadOnlyDictionary<string, object> answers) =>
+        [.. (q.Others ?? []).Where(o => q.Key != "bed" || !answers.TryGetValue("wake", out var wake) || !wake.Equals(o.Value))];
+
+    /// <summary>Saved answers, the way the quiz holds them, so they can be changed one at a time.</summary>
+    public static (Dictionary<string, object> Answers, HashSet<Trigger> Triggers) Read(OnboardingRequest saved) => (new()
+    {
+        ["wake"] = saved.WakeHour, ["bed"] = saved.BedHour, ["sched"] = saved.Schedule, ["meal"] = saved.LargestMeal,
+        ["graze"] = saved.Graze, ["skip"] = saved.Skip, ["type"] = saved.CravingType, ["style"] = saved.NudgeStyle
+    }, [.. saved.Triggers ?? []]);
+
+    /// <summary>What someone answered, in the quiz's own words.</summary>
+    public static string Say(QuizQuestion q, IReadOnlyDictionary<string, object> answers, IReadOnlySet<Trigger> triggers) =>
+        q.Multi ? string.Join(", ", q.Options.Where(o => triggers.Contains((Trigger)o.Value)).Select(o => o.Label))
+        : q.Options.Concat(q.Others ?? []).FirstOrDefault(o => o.Value.Equals(answers[q.Key]))?.Label ?? "";
 
     /// <summary>Turns the answers (one value per single-choice question) and the picked triggers into the API request.</summary>
     public static OnboardingRequest BuildRequest(IReadOnlyDictionary<string, object> answers, IEnumerable<Trigger> triggers, string timeZoneId) => new(

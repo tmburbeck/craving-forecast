@@ -21,7 +21,7 @@ public sealed class DeleteAccountPage : ContentPage
         _delete = UI.Primary("Delete my account", Delete, background: Theme.Danger);
         var gone = UI.List(
         [
-            "your sign-in and email address", "your quiz answers, check-ins and evening checkouts", "what Salus has learned about your craving windows",
+            "your sign-in and email address", "your quiz answers, go-tos, check-ins and evening checkouts", "what Salus has learned about your craving windows",
             "your hunger answers and anything kept by GLP-1 mode", "notifications on every device"
         ]);
         Show(

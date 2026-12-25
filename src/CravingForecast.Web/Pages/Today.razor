@@ -10,7 +10,7 @@
 {
     var now = DateTime.Now;
     var hour = _look ?? now.Hour + now.Minute / 60.0;
-    var outlook = OutlookBuilder.For(f, now, Push.On);
+    var outlook = OutlookBuilder.For(f, now, Push.On && State.SendsNextNudge);
     var (headline, detail) = _look is { } look ? OutlookBuilder.At(f, (int)look) : (outlook.Headline, outlook.Detail);
     var card = OutlookBuilder.CardFor(f, now);
     <div class="today @Landscape.Light(hour)">
@@ -77,6 +77,7 @@
                                 <ul class="ideas body">
                                     @foreach (var idea in card.Ideas) { <li>@idea</li> }
                                 </ul>
+                                <a class="btn btn-plain" style="align-self:flex-start;padding-left:0" href="go-tos">@GoToText.AddYours</a>
                             }
                             <p style="font-weight:600">@Notes.Hunger</p>
                             @if (card.Later is { } later) { <p class="small muted">@later</p> }

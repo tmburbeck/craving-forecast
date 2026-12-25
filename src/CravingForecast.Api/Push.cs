@@ -203,8 +203,8 @@ public sealed class NudgeDispatcher(IServiceScopeFactory scopes, ForecastService
     };
 
     /// <summary>
-    /// Nudges, the evening checkout and meal reminders that are due and unsent. Nudges look at yesterday too (a zone just after midnight
-    /// is planned from yesterday). Meal reminders go out at the hours someone picked in the GLP-1 mode.
+    /// Nudges, the evening checkout and meal reminders that are due, unsent and wanted. Nudges look at the days either side too: a zone just after
+    /// midnight may be planned from yesterday, and one that starts at midnight is due the day before. A night shift's checkout comes the next morning. Meal reminders go out at the hours someone picked in the GLP-1 mode.
     /// </summary>
     private List<DueMessage> Due(UserState u)
     {
@@ -212,17 +212,18 @@ public sealed class NudgeDispatcher(IServiceScopeFactory scopes, ForecastService
         var today = svc.Today(u.Profile);
         bool InWindow(DateTimeOffset at) => at <= now && at > now - CatchUp;
 
-        var nudges = new[] { today.AddDays(-1), today }
+        var nudges = new[] { today.AddDays(-1), today, today.AddDays(1) }
             .SelectMany(d => NudgePlanner.Plan(u.Profile, svc.ForecastFor(u, d), svc.QuietHunger(u)))
-            .Where(n => InWindow(n.SendAt) && !u.NudgesSent.Contains(Key(n.SendAt)))
+            .Where(n => InWindow(n.SendAt) && u.Notifications.SendsHeadsUp(n.SendAt) && !u.NudgesSent.Contains(Key(n.SendAt)))
             .GroupBy(n => Key(n.SendAt)).Select(g => g.First())
             .Select(n => new DueMessage(Key(n.SendAt), Kind.Nudge, new PushMessage(n.Title, n.Body, "/today", $"nudge-{Key(n.SendAt)}")));
 
         // The evening checkout, unless it's already done.
-        DateTimeOffset evening = Checkout.SendAt(u.Profile, today);
-        IEnumerable<DueMessage> checkout = InWindow(evening) && !u.CheckoutsSent.Contains(Key(evening)) && !u.Checkouts.Contains(UserState.Key(today))
-            ? [new DueMessage(Key(evening), Kind.Checkout, new PushMessage(CheckoutText.PushTitle, CheckoutText.PushBody, "/today", $"checkout-{Key(evening)}"))]
-            : [];
+        var checkout = new[] { today.AddDays(-1), today }
+            .Where(day => !u.Checkouts.Contains(UserState.Key(day)))
+            .Select(day => Checkout.SendAt(u.Profile, day))
+            .Where(at => InWindow(at) && u.Notifications.SendsCheckout(at) && !u.CheckoutsSent.Contains(Key(at)))
+            .Select(at => new DueMessage(Key(at), Kind.Checkout, new PushMessage(CheckoutText.PushTitle, CheckoutText.PushBody, "/today", $"checkout-{Key(at)}")));
 
         var meals = MealReminders.Plan(u.Profile, u.Glp?.MealHours ?? [], today)
             .Where(m => InWindow(m.SendAt) && !u.MealsSent.Contains(Key(m.SendAt)))

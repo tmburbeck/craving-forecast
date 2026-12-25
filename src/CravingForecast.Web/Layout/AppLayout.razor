@@ -8,7 +8,7 @@
 @if (_ready)
 {
     <div class="shell">
-        <nav class="bar top-bar" aria-label="Main">
+        <nav class="bar top-bar" aria-label="Main" hidden="@OnWeek">
             <Brand />
             <NavLink class="tab" href="today">Today</NavLink>
             <NavLink class="tab" href="insights">Insights</NavLink>
@@ -17,7 +17,7 @@
         </nav>
         <main>@Body</main>
         <div class="turn-stage" aria-hidden="true"></div>
-        <nav class="bar bottom-bar" aria-label="Main" hidden="@OnCheckIn">
+        <nav class="bar bottom-bar" aria-label="Main" hidden="@(OnCheckIn || OnWeek)">
             <NavLink class="tab" href="today">Today</NavLink>
             <a class="tab go" href="checkin">Check in</a>
             <NavLink class="tab" href="insights">Insights</NavLink>
@@ -75,7 +75,7 @@ else
     [JSInvokable]
     public async Task OnReturn()
     {
-        if (OnCheckIn || State.Forecast is null) return;
+        if (OnCheckIn || OnWeek || State.Forecast is null) return;
         try { await (State.IsToday ? State.RefreshAsksAsync() : State.LoadAsync()); }
         catch (Exception) { /* what's on screen still works, and the next tap will say if something is wrong */ }
     }
@@ -89,6 +89,9 @@ else
 
     // The check-in screen is itself what the Check in button opens, so the bottom bar steps aside there.
     private bool OnCheckIn => Nav.Uri.Contains("/checkin", StringComparison.OrdinalIgnoreCase);
+
+    // The weekly story fills the screen.
+    private bool OnWeek => Nav.Uri.EndsWith("/week", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The leafy page turn needs a picture of this screen, so it starts just before the next one is drawn.</summary>
     private async ValueTask TurnPageAsync(LocationChangingContext context)

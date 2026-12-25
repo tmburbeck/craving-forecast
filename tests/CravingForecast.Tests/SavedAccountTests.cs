@@ -72,6 +72,23 @@ public class SavedAccountTests
         Assert.Single(state.MealsSent);
     }
 
+    /// <summary>The first version with changed answers, a new time zone, go-tos and notification choices.</summary>
+    [Fact]
+    public void The_first_account_made_someones_own_loads()
+    {
+        const string saved = """
+            {"id":"22222222-2222-2222-2222-222222222222","profile":{"wakeHour":16,"bedHour":8,"schedule":"Night","largestMeal":"Dinner","graze":"Boredom","skip":"None","triggers":["Slump"],"cravingType":"Sweet","nudgeStyle":"Mix","startDate":"2026-12-01","timeZoneId":"Europe/Paris","goTos":{"foods":["Leftover curry"],"activities":[]}},
+             "checkIns":[{"at":"2026-12-24T15:10:00+00:00","level":6,"context":["Tv"],"weight":1,"source":"User","cues":null,"mood":null,"localHour":9}],
+             "notifications":{"headsUps":true,"checkout":false,"pausedUntil":"2026-12-25T15:00:00+00:00"},"hoursChangedAt":"2026-12-24T15:00:00+00:00"}
+            """;
+        var state = JsonSerializer.Deserialize<UserState>(saved, new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } })!;
+        Assert.Equal((WorkSchedule.Night, "Leftover curry"), (state.Profile.Schedule, state.Profile.GoTos!.Foods.Single()));
+        Assert.Equal(9, state.CheckIns.Single().HourIn(state.Profile.TimeZone));
+        Assert.False(state.Notifications.Checkout);
+        Assert.NotNull(state.Notifications.PausedUntil);
+        Assert.NotNull(state.HoursChangedAt);
+    }
+
     [Fact]
     public async Task An_account_saved_by_the_previous_version_loads_with_everything_intact()
     {

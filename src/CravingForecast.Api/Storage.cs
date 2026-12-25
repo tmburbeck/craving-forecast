@@ -41,11 +41,30 @@ public sealed class UserState
     /// <summary>Keyed by yyyy-MM-dd, like Contexts. Answers to an evening question that isn't asked any more, kept until someone erases them.</summary>
     public Dictionary<string, NightAnswer> Nights { get; set; } = [];
 
+    /// <summary>What someone chose to try after a weekly story: at most last week's, for its result, and the current one.</summary>
+    public List<Experiment> Experiments { get; set; } = [];
+
     /// <summary>Null unless someone turned the GLP-1 mode on. Turning it off deletes it.</summary>
     public GlpMode? Glp { get; set; }
 
     /// <summary>Send times (UTC, round-trip format) of meal reminders already pushed.</summary>
     public HashSet<string> MealsSent { get; set; } = [];
+
+    public NotificationChoices Notifications { get; set; } = new();
+
+    /// <summary>When someone last changed the hours they sleep (see <see cref="Moved.Fitting"/>).</summary>
+    public DateTimeOffset? HoursChangedAt { get; set; }
+
+    /// <summary>Changes the quiz answers. What Salus has learned stays, except what it learned about hours that are different now.</summary>
+    public void ChangeProfile(OnboardingProfile next, DateTimeOffset at)
+    {
+        if (next.TimeZoneId != Profile.TimeZoneId) CheckIns = Moved.Freeze(CheckIns, Profile.TimeZone);
+        if ((next.WakeHour, next.BedHour) != (Profile.WakeHour, Profile.BedHour)) HoursChangedAt = at;
+        var moved = Moved.Rules(Profile, next);
+        RuleStats = RuleStats.Where(r => !moved.Contains(r.Key)).ToDictionary();
+        Glp = Glp?.Forget(moved);
+        Profile = next;
+    }
 
     public void SetConsent(bool keep, DateTimeOffset at)
     {
@@ -55,6 +74,7 @@ public sealed class UserState
         Loops.Clear();
         Fullness.Clear();
         Nights.Clear();
+        Experiments.Clear(); // one can be about a feeling
         CheckIns = [.. CheckIns.Select(c => c with { Mood = null, Cues = c.Cues is { } cues ? [.. cues.Where(x => !Core.Cues.NeedsPermission(x))] : null })];
     }
 

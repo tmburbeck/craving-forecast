@@ -79,6 +79,7 @@ public class App : Application
             case "today-lower": return Home(new AsksDto(true, null, Glp: ExampleGlp with { AskComfort = false })).Also(page => page.ShowLower());
             case "today-sleep": return Home().Also(page => page.ShowSleep());
             case "insights": return Home().Also(page => page.ShowInsights());
+            case "week-1" or "week-2" or "week-3" or "week-4" or "week-5" or "week-6" or "week-7": return new StoryPage(_services.GetRequiredService<ForecastStore>(), ForecastStore.ExampleWeek(), screen[^1] - '1');
             case "today-offers": return Home(new AsksDto(true, null, Glp: ExampleGlp with { AskComfort = false })).Also(page => page.ShowLower(end: true));
             case "insights-lower": return Home().Also(page => page.ShowInsights(end: true));
             case "glp-off" or "glp-on" or "glp-care":
@@ -91,6 +92,8 @@ public class App : Application
             case "check-in-wave": return CheckIn(CheckInStep.Wave);
             case "check-in-choices": return CheckIn(CheckInStep.Choices);
             case "check-in-done": return CheckIn(CheckInStep.Done);
+            case "quiz-answers": return _services.GetRequiredService<QuizAnswersPage>().Also(page => page.ShowExample());
+            case "go-tos": return _services.GetRequiredService<GoTosPage>().Also(page => page.ShowExample());
             case "delete-account": return _services.GetRequiredService<DeleteAccountPage>();
             case "sign-up": return _services.GetRequiredService<AccountPage>();
             case "sign-in": return _services.GetRequiredService<AccountPage>().Also(page => page.SigningIn = true);

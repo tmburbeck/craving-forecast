@@ -78,6 +78,30 @@ a { color: var(--link); }
 .check input { width: 22px; height: 22px; margin: 0; accent-color: var(--leaf); flex: none; }
 .error { color: var(--danger-text); font-weight: 600; font-size: 14px; }
 
+/* Changing a quiz answer: a list of what was said, each opening its question */
+.other-hours { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.other-hours .pill { padding: 0 8px; }
+.card .option { background: var(--soft); }
+.card .option[aria-pressed="true"] { background: var(--night-leaf); }
+.answers { padding: 4px 22px; }
+.answer-row + .answer-row { border-top: 1px solid var(--border); }
+.answer-head { width: 100%; min-height: 68px; padding: 10px 0; display: flex; align-items: center; gap: 12px; border: 0; background: none; text-align: left; cursor: pointer; }
+.answer-head .small, .answer-head .said { display: block; }
+.answer-head .said { font-size: 17px; font-weight: 600; }
+.answer-head .chev, .option .chev { display: inline-flex; flex: none; transform: rotate(-90deg); transition: transform .2s; }
+[aria-expanded="true"] > .chev { transform: rotate(90deg); }
+
+/* Someone's own foods and activities */
+.own { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; }
+.own li { display: inline-flex; align-items: center; max-width: 100%; padding-left: 18px; border-radius: 22px; background: var(--soft); font-weight: 600; }
+.own li span { min-width: 0; overflow-wrap: anywhere; padding: 8px 0; }
+.own button { width: 44px; height: 44px; flex: none; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+.add { display: flex; gap: 8px; }
+.add input { flex: 1 1 auto; min-width: 0; min-height: 52px; padding: 0 18px; border-radius: 20px; border: 1.5px solid var(--outline); background: var(--card); }
+.add input:focus { border-color: var(--focus); outline: none; box-shadow: 0 0 0 2px var(--focus); }
+.add input::placeholder { color: var(--muted); opacity: 1; }
+.add .pill { min-height: 52px; border-radius: 26px; }
+
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 14px; background: var(--chip); color: var(--body); font-size: 12px; font-weight: 600; }
 
 
@@ -113,6 +137,7 @@ a { color: var(--link); }
   .bottom-bar { display: none; }
   .top-bar { position: absolute; top: 28px; left: max(32px, calc(50% - 560px)); right: max(32px, calc(50% - 560px)); min-height: 64px; padding: 6px 6px 6px 22px; border-radius: 34px;
     display: flex; align-items: center; gap: 6px; }
+  .top-bar[hidden] { display: none; }
   .top-bar .brand { margin-right: auto; }
   .top-bar .tab { min-height: 48px; }
   .top-bar .tab.go { min-height: 52px; padding: 0 28px; border-radius: 26px 30px 24px 32px; }

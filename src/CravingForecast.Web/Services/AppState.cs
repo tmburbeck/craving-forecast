@@ -35,16 +35,52 @@ public sealed class AppState(Api api)
     public bool IsToday => Forecast is { } f && f.Date == DateOnly.FromDateTime(DateTime.Now);
 
     /// <summary>The web app has no health data, so it asks once a day unless sleep is already recorded.</summary>
-    public bool NeedsSleepTap => IsToday && Forecast!.Sleep is null && DateTime.Now.Hour >= SleepText.AskFrom;
+    public bool NeedsSleepTap => IsToday && Forecast!.Sleep is null && DateTime.Now.Hour >= SleepText.AskFromOn(Forecast);
+
+    /// <summary>False when someone turned heads-ups off or paused them past the next one.</summary>
+    public bool SendsNextNudge => Forecast?.NextNudge is { } next && Asks?.Notifications?.SendsHeadsUp(next.SendAt) != false;
 
     /// <summary>Who is signed in; null when nobody is.</summary>
     public async Task<MeResponse?> RefreshMeAsync() => Me = await api.GetMeAsync();
 
     public async Task LoadAsync()
     {
-        Forecast = await api.GetForecastAsync();
+        Forecast = await FollowDeviceAsync(await api.GetForecastAsync());
         _loadedOn = DateOnly.FromDateTime(DateTime.Now);
         await RefreshAsksAsync();
+        Changed?.Invoke();
+    }
+
+    /// <summary>After a flight, the account moves to the time zone this device is in.</summary>
+    private async Task<ForecastDto> FollowDeviceAsync(ForecastDto forecast)
+    {
+        if (TimeZones.MoveTo(forecast.TimeZoneId, TimeZoneInfo.Local) is not { } here) return forecast;
+        try
+        {
+            var moved = await api.SetTimeZoneAsync(here);
+            if (TimeZones.ClockDiffers(forecast.TimeZoneId!, TimeZoneInfo.Local, DateTimeOffset.Now)) Notice = AnswersText.NewZone(here);
+            return moved;
+        }
+        catch (Exception e) when (e is not SignedOutException) { return forecast; } // the next load tries again
+    }
+
+    public async Task SaveAnswersAsync(OnboardingRequest answers)
+    {
+        Forecast = await api.ChangeProfileAsync(answers);
+        Notice = AnswersText.Saved;
+        _askedAt = null; // new hours can move the evening checkout
+        Changed?.Invoke();
+    }
+
+    public async Task SaveGoTosAsync(IEnumerable<string> foods, IEnumerable<string> activities)
+    {
+        Forecast = await api.SaveGoTosAsync(new GoTosRequest([.. foods], [.. activities]));
+        Changed?.Invoke();
+    }
+
+    public async Task ChooseNotificationsAsync(NotificationsRequest change)
+    {
+        Asks = await api.ChooseNotificationsAsync(change);
         Changed?.Invoke();
     }
 

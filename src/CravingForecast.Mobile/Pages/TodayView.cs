@@ -65,6 +65,8 @@ public sealed class TodayView : ContentView
             return;
         }
 
+        if (_store.Notice is { } news) (_notice, _store.Notice) = (news, null);
+
         // The land only changes with the forecast. Leaving it in place keeps the page from jumping when a card below it changes.
         if (!ReferenceEquals(f, _drawn) || _drawSky is null)
         {
@@ -94,7 +96,7 @@ public sealed class TodayView : ContentView
         soil.Add(NextWindow(f));
         if (Preferences.Get(TipSkippedKey, "") != Today) soil.Add(TipCard());
         if (asks?.Glp is { } mode) soil.Add(Medicine(mode));
-        if (_store.NeedsSleepTap && DateTime.Now.Hour >= SleepText.AskFrom) soil.Add(SleepPrompt());
+        if (_store.NeedsSleepTap && DateTime.Now.Hour >= SleepText.AskFromOn(f)) soil.Add(SleepPrompt());
         if (asks is not null && !_store.CheckoutBody) soil.Add(FullnessOffer());
         if (asks is { Glp: null } && !Preferences.Get(GlpDismissedKey, false)) soil.Add(GlpOffer());
         if (PhoneOffer() is { } offer) soil.Add(offer);
@@ -174,7 +176,7 @@ public sealed class TodayView : ContentView
         {
             var clock = DateTime.Now;
             var hour = _look ?? clock.Hour + clock.Minute / 60.0;
-            var outlook = OutlookBuilder.For(f, clock);
+            var outlook = OutlookBuilder.For(f, clock, _store.SendsNextNudge);
             (headline.Text, detail.Text) = _look is { } look ? OutlookBuilder.At(f, (int)look) : (outlook.Headline, outlook.Detail);
             SetLight(Theme.LightAt(hour));
             day.TextColor = sleptWord.TextColor = headline.TextColor = detail.TextColor = Light!.SkyInk;
@@ -202,7 +204,7 @@ public sealed class TodayView : ContentView
         LightChanged?.Invoke();
     }
 
-    private static View NextWindow(ForecastDto f)
+    private View NextWindow(ForecastDto f)
     {
         var next = OutlookBuilder.CardFor(f, DateTime.Now);
         var card = UI.Stack(8, UI.Title(next.Title), UI.Body(next.When));
@@ -210,6 +212,7 @@ public sealed class TodayView : ContentView
         {
             card.Children.Add(UI.Body("A few ideas, if you'd like one:"));
             card.Children.Add(UI.List(next.Ideas));
+            card.Children.Add(Left(GoToText.AddYours, () => GoTosPage.Open(this), Theme.Link));
         }
         card.Children.Add(UI.Text(Notes.Hunger, 16, Weight.SemiBold));
         if (next.Later is { } later) card.Children.Add(UI.Text(later, 14, Weight.Regular, Theme.Muted));

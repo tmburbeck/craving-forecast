@@ -59,7 +59,7 @@ public static class ArchetypeCatalog
         new("decompress", "After-work unwind",
             "The end of the workday is when stress and cravings often show up together.",
             p => 2 * B(p.Graze == GrazeDriver.Stress) + 2 * B(p.Has(Trigger.Stress))
-                 + B(p.Schedule is WorkSchedule.Office or WorkSchedule.Early or WorkSchedule.Evening),
+                 + B(p.Schedule is WorkSchedule.Office or WorkSchedule.Early or WorkSchedule.Evening or WorkSchedule.Night),
             p => [new("decompress", "After-work unwind", Hours.Range(p.WorkEndHour, p.WorkEndHour + 2), 0.40, Trigger.Stress)]),
 
         new("backload", "Hunger later in the day",
@@ -91,6 +91,33 @@ public static class ArchetypeCatalog
         new("circadian", "Evening appetite rise", Hours.Range(19, 22), 0.12, Trigger.Late);
 }
 
+/// <summary>The same patterns for someone who's up at night, whose "afternoon dip" may come at 2 AM.</summary>
+public static class NightNames
+{
+    private static readonly Dictionary<string, (string Name, string Description)> Patterns = new()
+    {
+        ["slump"] = ("Mid-shift dip", "Energy dips about seven hours after waking, and something sweet or a coffee sounds good."),
+        ["revenge"] = ("Wind-down before bed", "The last two hours before bed are finally yours, and a snack is part of winding down."),
+        ["backload"] = ("Hunger later in your day", "Light or skipped early meals push hunger into the later hours you're up.")
+    };
+
+    private static readonly Dictionary<string, string> Rules = new()
+    {
+        ["slump"] = "Mid-shift dip",
+        ["revenge"] = "Wind-down before bed",
+        ["backload-gap"] = "Hunger later in your day: a long gap",
+        ["backload-eve"] = "Hunger later in your day: before bed",
+        ["graze-pm"] = "Quiet time at home: midway",
+        ["graze-eve"] = "Quiet time at home: before bed"
+    };
+
+    public static Archetype For(OnboardingProfile p, Archetype a) =>
+        p.UpAtNight && Patterns.TryGetValue(a.Id, out var n) ? a with { Name = n.Name, Description = n.Description } : a;
+
+    public static RuleWindow For(OnboardingProfile p, RuleWindow w) =>
+        p.UpAtNight && Rules.TryGetValue(w.Id, out var name) ? w with { Name = name } : w;
+}
+
 public static class ArchetypeMatcher
 {
     /// <summary>Returns up to three archetypes scoring at least 2 and at least half of the top score.</summary>
@@ -104,7 +131,7 @@ public static class ArchetypeMatcher
         return scored
             .Where(x => x.s >= 2 && x.s >= 0.5 * top)
             .Take(3)
-            .Select(x => new ArchetypeMatch(x.a, x.s, x.s / top))
+            .Select(x => new ArchetypeMatch(NightNames.For(profile, x.a), x.s, x.s / top))
             .ToList();
     }
 }
@@ -144,7 +171,7 @@ public static class BaselineBuilder
         foreach (var m in ArchetypeMatcher.Match(profile))
             foreach (var w in m.Archetype.Windows(profile))
                 if (w.Days is null || w.Days.Contains(day))
-                    windows.Add(w with { Strength = w.Strength * m.Strength });
+                    windows.Add(NightNames.For(profile, w) with { Strength = w.Strength * m.Strength });
 
         var rules = windows.Select(w =>
         {

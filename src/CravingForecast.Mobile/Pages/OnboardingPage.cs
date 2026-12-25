@@ -14,7 +14,7 @@ public sealed class OnboardingPage : ContentPage
     private readonly Dictionary<string, object> _answers = [];
     private readonly HashSet<Trigger> _triggers = [];
     private int _step;
-    private bool _busy;
+    private bool _busy, _others;
 
     private static IReadOnlyList<QuizQuestion> Quiz => OnboardingQuiz.Questions;
 
@@ -58,9 +58,7 @@ public sealed class OnboardingPage : ContentPage
             body.Children.Add(UI.Body("Nine quick taps give Salus a starting pattern, so your forecast works from today."));
         body.Children.Add(UI.Heading(q.Text));
         if (q.Multi) body.Children.Add(UI.Text("Pick all that apply", 14, Weight.SemiBold, Theme.Muted));
-        var options = UI.Stack(10);
-        foreach (var o in q.Options) options.Children.Add(Option(o.Label, IsSelected(q, o.Value), () => Pick(q, o.Value)));
-        body.Children.Add(options);
+        body.Children.Add(Options(q, _answers, _triggers, _others, () => { _others = !_others; Render(); }, v => Pick(q, v)));
 
         var action = UI.Primary(last ? (_busy ? "Building your forecast…" : "See my forecast") : "Next", Next, answered && !_busy);
 
@@ -75,15 +73,32 @@ public sealed class OnboardingPage : ContentPage
         Content = grid;
     }
 
-    /// <summary>A full-width answer card with a selection dot.</summary>
-    private static View Option(string label, bool selected, Action onTap)
+    /// <summary>The answers to one question. The less common hours sit behind "Another time". Changing an answer later uses these too.</summary>
+    internal static View Options(QuizQuestion q, IReadOnlyDictionary<string, object> answers, IReadOnlySet<Trigger> triggers, bool open, Action toggle, Action<object> pick, Color? plain = null)
     {
+        bool Selected(object v) => q.Multi ? triggers.Contains((Trigger)v) : answers.TryGetValue(q.Key, out var current) && current.Equals(v);
+        var options = UI.Stack(10);
+        foreach (var o in q.Options) options.Add(Option(o.Label, Selected(o.Value), () => pick(o.Value), plain));
+        if (q.Others is null) return options;
+
+        var others = OnboardingQuiz.OthersFor(q, answers);
+        open |= others.Any(o => Selected(o.Value));
+        options.Add(Option(OnboardingQuiz.Another, null, toggle, plain));
+        if (open) options.Add(UI.Wrap(others.Select(o => (View)UI.Pill(o.Label, Selected(o.Value), () => pick(o.Value)))));
+        return options;
+    }
+
+    /// <summary>A full-width answer card with a selection dot, or without one when it only opens more answers (null).</summary>
+    private static View Option(string label, bool? picked, Action onTap, Color? plain)
+    {
+        var selected = picked == true;
         var dot = new Ellipse
         {
             WidthRequest = 22, HeightRequest = 22,
             Stroke = new SolidColorBrush(selected ? Theme.OnDark : Theme.Outline), StrokeThickness = 2,
             Fill = new SolidColorBrush(selected ? Theme.OnDark : Theme.Card),
-            VerticalOptions = LayoutOptions.Center
+            VerticalOptions = LayoutOptions.Center,
+            IsVisible = picked is not null
         };
         var row = new Grid { ColumnSpacing = 12 };
         row.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
@@ -96,7 +111,7 @@ public sealed class OnboardingPage : ContentPage
             Content = row,
             MinimumHeightRequest = 58,
             Padding = new Thickness(22, 12),
-            BackgroundColor = selected ? Theme.NightLeaf : Theme.Card,
+            BackgroundColor = selected ? Theme.NightLeaf : plain ?? Theme.Card,
             StrokeThickness = 0,
             StrokeShape = new RoundRectangle { CornerRadius = 29 }
         };
@@ -104,9 +119,6 @@ public sealed class OnboardingPage : ContentPage
         SemanticProperties.SetDescription(card, selected ? $"{label}, selected" : label);
         return card;
     }
-
-    private bool IsSelected(QuizQuestion q, object v) =>
-        q.Multi ? _triggers.Contains((Trigger)v) : _answers.TryGetValue(q.Key, out var cur) && cur.Equals(v);
 
     private void Pick(QuizQuestion q, object v)
     {
@@ -119,6 +131,8 @@ public sealed class OnboardingPage : ContentPage
         else
         {
             _answers[q.Key] = v;
+            _others = false;
+            if (q.Key == "wake" && _answers.TryGetValue("bed", out var bed) && bed.Equals(v)) _answers.Remove("bed"); // the same hour can't be both
             if (_step < Quiz.Count - 1) _step++;
         }
         Render();

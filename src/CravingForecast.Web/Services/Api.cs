@@ -89,7 +89,14 @@ public sealed class Api(HttpClient http)
     // ---------- The signed-in person's forecast ----------
 
     public Task<OnboardingResponse> CreateProfileAsync(OnboardingRequest r) => SendAsync<OnboardingResponse>(HttpMethod.Post, "api/me/profile", r);
+    public Task<AboutMeDto> GetAboutMeAsync() => GetAsync<AboutMeDto>("api/me/profile");
+    public Task<ForecastDto> ChangeProfileAsync(OnboardingRequest r) => SendAsync<ForecastDto>(HttpMethod.Put, "api/me/profile", r);
+    public Task<ForecastDto> SetTimeZoneAsync(string id) => SendAsync<ForecastDto>(HttpMethod.Put, "api/me/time-zone", new TimeZoneRequest(id));
+    public Task<ForecastDto> SaveGoTosAsync(GoTosRequest r) => SendAsync<ForecastDto>(HttpMethod.Put, "api/me/go-tos", r);
+    public Task<AsksDto> ChooseNotificationsAsync(NotificationsRequest r) => SendAsync<AsksDto>(HttpMethod.Put, "api/me/notifications", r);
     public Task<ForecastDto> GetForecastAsync() => GetAsync<ForecastDto>("api/me/forecast");
+    public Task<StoryDto> GetWeekAsync() => GetAsync<StoryDto>("api/me/week");
+    public Task<StoryDto> TryAsync(bool yes) => SendAsync<StoryDto>(HttpMethod.Put, "api/me/week/experiment", new TryRequest(yes));
     public Task<ForecastDto> PutContextAsync(DateOnly date, ContextRequest r) => SendAsync<ForecastDto>(HttpMethod.Put, $"api/me/context/{date:yyyy-MM-dd}", r);
     public Task<ForecastDto> CheckInAsync(CheckInRequest r) => SendAsync<ForecastDto>(HttpMethod.Post, "api/me/checkins", r);
     public Task<ForecastDto> CheckoutAsync(CheckoutRequest r) => SendAsync<ForecastDto>(HttpMethod.Post, "api/me/checkout", r);

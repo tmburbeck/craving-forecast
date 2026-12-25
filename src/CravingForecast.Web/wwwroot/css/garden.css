@@ -257,3 +257,44 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 8; pointer-events
   .breath .in, .breath .out, .pause { display: none; }
   .breath .slow { display: block; }
 }
+
+/* ---------- The weekly story: a few full-screen slides (Week.razor), and its card on Insights ---------- */
+.story { position: fixed; inset: 0; z-index: 4; background: var(--night-leaf); color: var(--sky-ink); }
+.story-frame { position: relative; height: 100%; max-width: 480px; margin: 0 auto; overflow: hidden; background: var(--sky); display: flex; flex-direction: column; transition: background-color .5s; }
+.story-top { position: relative; z-index: 3; display: flex; align-items: center; gap: 14px; padding: max(14px, env(safe-area-inset-top)) 16px 0 20px; }
+.story-bars { flex: 1; display: flex; gap: 6px; }
+.story-bars span { flex: 1; height: 4px; border-radius: 2px; background: currentColor; opacity: .25; transition: opacity .3s; }
+.story-bars .seen { opacity: 1; }
+.story-slide { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.story-art { position: absolute; left: 0; bottom: 0; width: 100%; display: block; overflow: visible; }
+.story-art text { fill: var(--on-dark); font: 600 14px var(--font-body); text-anchor: middle; }
+.story-art .plant .size { transform: none; }
+/* Taps pass through the words to the halves behind them, except on their own buttons. */
+.story-words { position: relative; z-index: 2; pointer-events: none; padding: 22px 24px 0; font-size: 19px; line-height: 1.4; display: flex; flex-direction: column; gap: 12px; animation: rise .5s cubic-bezier(.2, .8, .3, 1) both; }
+.story-words .hero { font-size: 40px; line-height: 1.08; outline: none; }
+.story-kicker { font-weight: 600; font-size: 16px; }
+.story-list { gap: 12px; } .story-list li::before { top: .55em; }
+.story-clouds { list-style: none; margin: 26px 0 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 30px 16px; }
+.story-clouds li { position: relative; isolation: isolate; padding: 12px 22px; border-radius: 40px; background: var(--card); color: var(--ink); font-weight: 600; line-height: 1.2; filter: drop-shadow(0 9px 10px rgba(38, 41, 31, .18)); }
+.story-clouds li::before, .story-clouds li::after { content: ""; position: absolute; z-index: -1; border-radius: 50%; background: inherit; }
+.story-clouds li::before { width: 44px; height: 38px; left: 20%; top: -14px; } .story-clouds li::after { width: 32px; height: 28px; left: 48%; top: -9px; }
+.story-clouds .size-1 { font-size: 15px; } .story-clouds .size-2 { font-size: 19px; padding: 16px 28px; } .story-clouds .size-3 { font-size: 24px; padding: 20px 36px; }
+.story-taps { position: absolute; z-index: 1; inset: 0; display: grid; grid-template-columns: 1fr 2fr; }
+.story-foot { position: relative; z-index: 3; display: flex; justify-content: space-between; gap: 12px; padding: 0 20px max(18px, env(safe-area-inset-bottom)); }
+.story-btn { min-width: 104px; min-height: 50px; padding: 0 22px; border-radius: 25px; background: rgba(251, 248, 240, .16); color: var(--on-dark); font-size: 17px; font-weight: 600; }
+.story-btn.go { margin-left: auto; background: var(--card); color: var(--ink); }
+.story-foot :focus-visible { outline-color: var(--on-dark); }
+@media (min-width: 768px) and (min-height: 700px) { .story-frame { height: min(860px, calc(100% - 48px)); margin-top: 24px; border-radius: 32px; } }
+@media (max-height: 700px) { .story-words { padding-top: 10px; font-size: 17px; gap: 8px; } .story-words .hero { font-size: 32px; } .story-clouds { margin-top: 18px; gap: 22px 12px; } }
+
+.card.weekly { position: relative; overflow: hidden; min-height: 320px; display: flex; flex-direction: column; background: var(--sky); color: var(--sky-ink); }
+.card.weekly > :not(.story-art) { position: relative; }
+.card.weekly .stack { max-width: 62%; }
+.card.weekly .btn { margin-top: auto; }
+.card.weekly .story-art { bottom: -60px; }
+@media (min-width: 500px) { .card.weekly .story-art { bottom: -130px; } }
+@media (prefers-reduced-motion: reduce) { .story-words { animation: none; } }
+.story-try .btn { pointer-events: auto; }
+.story-try { align-self: flex-start; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.story-try .go { margin-left: 0; background: var(--leaf); color: var(--on-leaf); }
+.story-undo { min-height: 44px; padding: 0; background: none; color: inherit; font-size: 16px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }

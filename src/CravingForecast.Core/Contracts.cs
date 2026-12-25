@@ -17,6 +17,14 @@ public sealed record OnboardingRequest(
     NudgeStyle NudgeStyle,
     string? TimeZoneId);
 
+public sealed record TimeZoneRequest(string TimeZoneId);
+
+/// <summary>Someone's own ideas, each list replacing the one before it.</summary>
+public sealed record GoTosRequest(List<string>? Foods, List<string>? Activities);
+
+/// <summary>A field left null keeps its current value.</summary>
+public sealed record NotificationsRequest(bool? HeadsUps = null, bool? Checkout = null, bool? Paused = null);
+
 public sealed record CheckInRequest(int Level, List<Trigger>? Context, DateTimeOffset? At, List<Cue>? Cues = null, Mood? Mood = null);
 
 /// <summary>Any field left null keeps its current value, so the app can send sleep and calendar separately.</summary>
@@ -45,12 +53,29 @@ public sealed record FollowUpDto(Guid LoopId, LoopChoice Choice);
 /// What Salus may keep (null: needs asking) and the small question to ask now, if there is one.
 /// Again: they said yes to a shorter list before. Glp: null unless they turned that mode on.
 /// Checkout: the evening look back, which needs no permission.
+/// Notifications: which ones they want, on every device.
 /// Evenings: when to remind someone of the checkout over the next days, for a phone that schedules its own notifications.
 /// </summary>
-public sealed record AsksDto(bool? KeepAnswers, FollowUpDto? FollowUp, bool Again = false, GlpDto? Glp = null, CheckoutDto? Checkout = null, IReadOnlyList<DateTimeOffset>? Evenings = null);
+public sealed record AsksDto(bool? KeepAnswers, FollowUpDto? FollowUp, bool Again = false, GlpDto? Glp = null, CheckoutDto? Checkout = null, IReadOnlyList<DateTimeOffset>? Evenings = null, NotificationChoices? Notifications = null);
 
 /// <summary>The day to look back on, and the parts of it to choose from.</summary>
 public sealed record CheckoutDto(DateOnly Date, IReadOnlyList<DayPart> Parts);
+
+/// <summary>The weekly look back (see <see cref="WeeklyStory"/>). No slides: that week holds too little to say.</summary>
+/// <param name="Offer">Whether the last slide's idea can be taken on as this week's experiment.</param>
+/// <param name="Trying">The title of the experiment this week is for, once someone has taken it on.</param>
+public sealed record StoryDto(DateOnly From, DateOnly To, IReadOnlyList<StorySlide> Slides, bool Offer = false, string? Trying = null);
+
+public sealed record TryRequest(bool Try);
+
+public enum StoryScene { Opening, When, Tried, Around, Rhythm, Sleep, Working, Focus }
+
+/// <param name="Hills">For When: how high the hills stand in the morning, afternoon, evening and late, each from 0 to 1. For Tried: the week before, then last week.</param>
+/// <param name="Clouds">For Around: what was there.</param>
+public sealed record StorySlide(StoryScene Scene, string Title, IReadOnlyList<string> Lines, IReadOnlyList<double>? Hills = null, IReadOnlyList<StoryCloud>? Clouds = null);
+
+/// <param name="Size">1 to 3, the biggest for what was there most.</param>
+public sealed record StoryCloud(string Text, int Size);
 
 /// <summary>The GLP-1 mode as the screens need it. QuietHunger, Relearning and WorthACall are explained on <see cref="GlpMode"/>.</summary>
 public sealed record GlpDto(GlpStage Stage, IReadOnlyList<int> MealHours, bool AskComfort, bool AskChange, bool QuietHunger, bool Relearning, bool WorthACall);
@@ -76,7 +101,11 @@ public sealed record ForecastDto(
     IReadOnlyList<ZoneDto> Zones,
     IReadOnlyList<HourDto> Hours,
     NudgeDto? NextNudge,
-    SleepQuality? Sleep = null);
+    SleepQuality? Sleep = null,
+    string? TimeZoneId = null);
+
+/// <summary>What someone told Salus about themselves, for the screens where they change it.</summary>
+public sealed record AboutMeDto(OnboardingRequest Answers, IReadOnlyList<string> Foods, IReadOnlyList<string> Activities);
 
 public sealed record OnboardingResponse(Guid UserId, ForecastDto Forecast);
 

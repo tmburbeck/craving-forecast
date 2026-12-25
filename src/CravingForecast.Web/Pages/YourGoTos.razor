@@ -1,0 +1,58 @@
+@page "/go-tos"
+@layout AppLayout
+@inject Api Api
+@inject AppState State
+@inject NavigationManager Nav
+
+<PageTitle>@GoToText.Title · Salus</PageTitle>
+<div class="wide close stack" style="--gap:20px">
+    <div class="stack" style="--gap:8px">
+        <h1 class="heading">@GoToText.Title</h1>
+        <p class="body">@GoToText.Lead</p>
+    </div>
+    @if (_loaded)
+    {
+        <GoToList Title="@GoToText.Foods" Example="@GoToText.FoodsExample" Items="_foods" Disabled="_busy" OnChange="items => Save(items, _activities)" />
+        <GoToList Title="@GoToText.Activities" Example="@GoToText.ActivitiesExample" Items="_activities" Disabled="_busy" OnChange="items => Save(_foods, items)" />
+        <p class="small muted center">@GoToText.Privacy</p>
+    }
+    else if (!_error) { <p class="body" role="status">Getting your list…</p> }
+    @if (_error)
+    {
+        <p class="error" role="alert">@Replies.Failed</p>
+        @if (!_loaded) { <button class="btn btn-primary" @onclick="Load">Try again</button> }
+    }
+    <p style="font-weight:600">@Notes.Hunger</p>
+    <a class="btn btn-plain" style="align-self:center" href="insights">Back to Insights</a>
+</div>
+
+@code {
+    private IReadOnlyList<string> _foods = [], _activities = [];
+    private bool _loaded, _busy, _error;
+
+    protected override Task OnInitializedAsync() => Load();
+
+    private Task Load() => Run(async () =>
+    {
+        var me = await Api.GetAboutMeAsync();
+        (_foods, _activities, _loaded) = (me.Foods, me.Activities, true);
+    });
+
+    private Task<bool> Save(IReadOnlyList<string> foods, IReadOnlyList<string> activities) => Run(async () =>
+    {
+        await State.SaveGoTosAsync(foods, activities);
+        (_foods, _activities) = (foods, activities);
+    });
+
+    private async Task<bool> Run(Func<Task> action)
+    {
+        if (_busy) return false;
+        _busy = true;
+        _error = false;
+        try { await action(); return true; }
+        catch (SignedOutException) { State.Reset(); Nav.NavigateTo("signin"); }
+        catch (Exception) { _error = true; }
+        finally { _busy = false; StateHasChanged(); }
+        return false;
+    }
+}

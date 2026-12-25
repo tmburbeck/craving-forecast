@@ -1,0 +1,41 @@
+@* One list of someone's own ideas. Each change is saved as it's made. *@
+<section class="card stack" style="--gap:14px" aria-labelledby="@_id">
+    <h2 class="title" id="@_id">@Title</h2>
+    @if (Items.Count > 0)
+    {
+        <ul class="own">
+            @foreach (var item in Items)
+            {
+                <li @key="item"><span>@item</span><button type="button" aria-label="Remove @item" disabled="@Disabled" @onclick="() => OnChange([.. Items.Where(i => i != item)])"><Icon Name="close" Size="14" Stroke="2.4" /></button></li>
+            }
+        </ul>
+    }
+    @if (Items.Count >= GoTos.Most) { <p class="small muted">@GoToText.Full</p> }
+    else
+    {
+        <form class="add" @onsubmit="Add">
+            <input aria-labelledby="@_id" placeholder="@Example" maxlength="@GoTos.Longest" autocomplete="off" enterkeyhint="done" @bind="_typed" @bind:event="oninput" />
+            <button type="submit" class="pill" disabled="@(Disabled || string.IsNullOrWhiteSpace(_typed))">Add</button>
+        </form>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public string Example { get; set; } = "";
+    [Parameter, EditorRequired] public IReadOnlyList<string> Items { get; set; } = [];
+    [Parameter] public bool Disabled { get; set; }
+
+    /// <summary>Saves the whole list, and says whether it went through.</summary>
+    [Parameter, EditorRequired] public Func<IReadOnlyList<string>, Task<bool>> OnChange { get; set; } = default!;
+
+    private readonly string _id = $"go-{Guid.NewGuid():N}";
+    private string _typed = "";
+
+    private async Task Add()
+    {
+        var items = GoTos.Tidy(Items.Append(_typed));
+        if (items.Count == Items.Count) { _typed = ""; return; } // it's there already
+        if (await OnChange(items)) _typed = "";
+    }
+}
