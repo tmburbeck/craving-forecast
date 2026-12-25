@@ -45,10 +45,9 @@
         _error = null;
         try
         {
-            await Api.RequestPasswordResetAsync(_email.Trim());
-            _sent = true;
+            _error = await Api.RequestPasswordResetAsync(_email.Trim());
+            _sent = _error is null;
         }
-        catch (HttpRequestException e) when (e.Message.StartsWith("Too many")) { _error = e.Message; }
         catch (Exception) { _error = "Couldn't reach Salus. Check your connection and try again."; }
         finally { _busy = false; }
     }
