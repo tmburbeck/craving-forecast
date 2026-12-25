@@ -9,5 +9,8 @@
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Check in", "url": "/checkin", "icons": [{ "src": "icons/check-in-96.png", "sizes": "96x96", "type": "image/png" }] }
   ]
 }

@@ -662,6 +662,16 @@ try {
     await page.waitForURL('**/today');
   });
 
+  await step('the installed app\'s icon offers "Check in", and it opens the check-in', async () => {
+    const manifest = await (await page.request.get(`${base}/manifest.webmanifest`)).json();
+    const shortcut = manifest.shortcuts.find(s => s.name === 'Check in');
+    const icon = await page.request.get(new URL(shortcut.icons[0].src, `${base}/`).href);
+    if (!icon.headers()['content-type']?.startsWith('image/png')) throw new Error('the shortcut has no picture');
+    await page.goto(new URL(shortcut.url, `${base}/`).href);
+    await page.getByRole('heading', { name: 'Are you physically hungry?' }).waitFor();
+    await page.goto(`${base}/today`);
+  });
+
   await step('notifications are offered, and the worker shows a pushed nudge', async () => {
     await page.getByRole('button', { name: 'Turn on notifications' }).waitFor();
     // Deliver a push straight to the service worker, the way a push service would, and check it's shown.

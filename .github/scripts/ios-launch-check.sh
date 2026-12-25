@@ -41,6 +41,12 @@ if ! kill -0 "$pid" 2>/dev/null; then
 fi
 echo "Still open after 25 seconds."
 
+# What the app icon's "Check in" opens. Holding an icon can't be scripted, so this starts at the step after the tap.
+SIMCTL_CHILD_SALUS_API_URL=http://localhost:9/ SIMCTL_CHILD_SALUS_SCREEN=icon-check-in \
+  xcrun simctl launch --terminate-running-process "$phone" "$id"
+sleep 16
+xcrun simctl io "$phone" screenshot "$shots/iphone-icon-check-in.png"
+
 # Screens this script can't tap its way to. Today shows an example day. SALUS_SCREEN only works in debug builds.
 for screen in slide-2 slide-3 sign-up sign-in quiz today today-night today-question \
   today-checkout today-fullness today-comfort today-lower today-offers today-sleep glp-off glp-on glp-care \

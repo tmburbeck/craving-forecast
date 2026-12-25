@@ -53,6 +53,11 @@
     <MauiFont Include="Resources\Fonts\*.ttf" />
   </ItemGroup>
 
+  <!-- The picture beside "Check in" when someone holds the app icon. -->
+  <ItemGroup>
+    <MauiImage Include="Resources\Shortcuts\check_in.svg" BaseSize="24,24" />
+  </ItemGroup>
+
   <ItemGroup Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">
     <BundleResource Include="Platforms\iOS\PrivacyInfo.xcprivacy" LogicalName="PrivacyInfo.xcprivacy" />
   </ItemGroup>

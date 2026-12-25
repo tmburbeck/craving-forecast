@@ -59,6 +59,34 @@ public class App : Application
         Windows[0].Page = page;
     }
 
+    private readonly TaskCompletionSource _checkInAsked = new();
+    private bool _checkInWaiting;
+
+    /// <summary>Done once someone has opened the app to check in, so the greeting doesn't hold them up.</summary>
+    public Task CheckInAsked => _checkInAsked.Task;
+
+    /// <summary>
+    /// "Check in" was tapped on the app icon. If the main screen is open, the check-in opens now. Otherwise it opens as soon as that
+    /// screen shows: after loading, or after signing in.
+    /// </summary>
+    public async void OpenCheckIn()
+    {
+        _checkInWaiting = true;
+        _checkInAsked.TrySetResult();
+        if (Windows.Count == 0 || Windows[0].Page is not HomePage { IsLoaded: true } home) return;
+        if (home.Navigation.ModalStack.LastOrDefault() is CheckInPage) { _checkInWaiting = false; return; } // it's already open
+        while (home.Navigation.ModalStack.Count > 0) await home.Navigation.PopModalAsync(false);
+        await ShowCheckInAsync(home);
+    }
+
+    /// <summary>Opens the check-in over the main screen, if someone asked for it from the app icon.</summary>
+    public async Task ShowCheckInAsync(HomePage home)
+    {
+        if (!_checkInWaiting) return;
+        _checkInWaiting = false;
+        await home.Navigation.PushModalAsync(_services.GetRequiredService<CheckInPage>());
+    }
+
     private Page FirstPage()
     {
 #if DEBUG
@@ -90,6 +118,7 @@ public class App : Application
             case "glp-off" or "glp-on" or "glp-care":
                 _services.GetRequiredService<ForecastStore>().ShowExample(new AsksDto(true, null, Glp: screen == "glp-off" ? null : ExampleGlp));
                 return _services.GetRequiredService<GlpPage>().Also(page => page.ToCare = screen == "glp-care");
+            case "icon-check-in": OpenCheckIn(); return Home();
             case "check-in-ask": return CheckIn(CheckInStep.Hunger, keep: null);
             case "check-in-hunger": return CheckIn(CheckInStep.Hunger);
             case "check-in-eat": return CheckIn(CheckInStep.Eat);

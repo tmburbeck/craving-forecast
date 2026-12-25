@@ -97,7 +97,7 @@ public sealed class SplashPage : ContentPage
 
     private async Task StartAsync()
     {
-        var minimum = Task.Delay(MinimumOnScreen);
+        var minimum = Task.WhenAny(Task.Delay(MinimumOnScreen), App.Instance.CheckInAsked);
         if (!_auth.IsSignedIn)
         {
             await minimum;
