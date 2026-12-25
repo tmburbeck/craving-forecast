@@ -117,6 +117,13 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
         Changed?.Invoke();
     }
 
+    /// <summary>Someone came back to the app. It may have been left open overnight, and a new day needs its own forecast.</summary>
+    public async Task ReturnAsync()
+    {
+        try { await (Forecast is { } f && f.Date != DateOnly.FromDateTime(DateTime.Now) ? LoadAsync() : RefreshAsksAsync()); }
+        catch (Exception) { /* what's on screen still works, and pulling down tries again */ }
+    }
+
     public async Task KeepAnswersAsync(bool keep)
     {
         Asks = await api.KeepAnswersAsync(keep);
@@ -159,7 +166,7 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
         try
         {
             Forecast = await api.GetForecastAsync() ?? Forecast;
-            await nudges.RescheduleAsync(await api.GetNudgesAsync(2));
+            await nudges.RescheduleAsync(await api.GetNudgesAsync());
         }
         catch (Exception) { /* the change is saved; the forecast catches up on the next load */ }
         Changed?.Invoke();
@@ -280,7 +287,7 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
         Forecast = await call() ?? Forecast;
         try
         {
-            await nudges.RescheduleAsync(await api.GetNudgesAsync(2));
+            await nudges.RescheduleAsync(await api.GetNudgesAsync());
         }
         catch (Exception) { /* the answer is saved; the rest catches up on the next load, and trying again would save it twice */ }
         Changed?.Invoke();

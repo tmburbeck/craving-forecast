@@ -100,7 +100,7 @@ public sealed class WebPushSender(VapidKeyStore keys, IConfiguration config, ILo
         {
             return PushResult.Gone; // the person turned notifications off or the browser dropped the subscription
         }
-        catch (Exception e) when (e is PushServiceClientException or HttpRequestException or TaskCanceledException)
+        catch (Exception e) when (!ct.IsCancellationRequested) // a refused message, a lost connection, or a device that sent unusable keys
         {
             log.LogWarning(e, "Push to {Host} failed", new Uri(s.Endpoint).Host);
             return PushResult.Failed;
@@ -151,13 +151,23 @@ public sealed class NudgeDispatcher(IServiceScopeFactory scopes, ForecastService
 
         foreach (var devices in subscriptions.GroupBy(s => s.UserId))
         {
-            if (!stamps.TryGetValue(devices.Key, out var updated)) continue;
+            try { await SendDueAsync(devices); }
+            catch (Exception e) when (!ct.IsCancellationRequested) { log.LogError(e, "Couldn't send one person's notifications"); } // the others still get theirs
+        }
+
+        if (gone.Count > 0)
+            await db.PushSubscriptions.Where(s => gone.Contains(s.Id)).ExecuteDeleteAsync(ct);
+        return delivered;
+
+        async Task SendDueAsync(IGrouping<Guid, PushSubscriptionRow> devices)
+        {
+            if (!stamps.TryGetValue(devices.Key, out var updated)) return;
             if (!_states.TryGetValue(devices.Key, out var known) || known.Updated != updated)
             {
-                if (await store.GetAsync(devices.Key) is not { } fresh) continue;
+                if (await store.GetAsync(devices.Key) is not { } fresh) return;
                 _states[devices.Key] = known = (updated, fresh);
             }
-            if (Due(known.State).Count == 0) continue;
+            if (Due(known.State).Count == 0) return;
 
             // Claim what's due under the user's lock, then send outside it.
             var claimed = await store.UpdateAsync(devices.Key, u =>
@@ -179,10 +189,6 @@ public sealed class NudgeDispatcher(IServiceScopeFactory scopes, ForecastService
                     if (result == PushResult.Gone) gone.Add(device.Id);
                 }
         }
-
-        if (gone.Count > 0)
-            await db.PushSubscriptions.Where(s => gone.Contains(s.Id)).ExecuteDeleteAsync(ct);
-        return delivered;
     }
 
     private enum Kind { Nudge, Checkout, Meal }

@@ -3,13 +3,14 @@
 @implements IDisposable
 @inject AppState State
 @inject NavigationManager Nav
+@inject PushService Push
 
 <PageTitle>Today · Salus</PageTitle>
 @if (State.Forecast is { } f)
 {
     var now = DateTime.Now;
     var hour = _look ?? now.Hour + now.Minute / 60.0;
-    var outlook = OutlookBuilder.For(f, now);
+    var outlook = OutlookBuilder.For(f, now, Push.On);
     var (headline, detail) = _look is { } look ? OutlookBuilder.At(f, (int)look) : (outlook.Headline, outlook.Detail);
     var card = OutlookBuilder.CardFor(f, now);
     <div class="today @Landscape.Light(hour)">
@@ -135,10 +136,35 @@
     protected override async Task OnInitializedAsync()
     {
         State.Changed += OnChanged;
+        Push.Changed += OnChanged;
+        _ = KeepTimeAsync();
         // Left open overnight: get the new day's forecast.
         if (State.Forecast is not null && !State.IsToday) await Run(State.LoadAsync);
         else _ = Run(State.RefreshAsksAsync, quiet: true);
     }
+
+    /// <summary>Someone may leave Today open for hours, so the sun moves on, and a new day or the evening checkout turns up by itself.</summary>
+    private async Task KeepTimeAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
+        try
+        {
+            for (var minute = 1; await timer.WaitForNextTickAsync(_left.Token); minute++)
+            {
+                // Quietly: someone who isn't looking doesn't need to hear that a check didn't get through.
+                try
+                {
+                    if (State.IsStale) await State.LoadAsync();
+                    else if (minute % 10 == 0) await State.RefreshAsksAsync();
+                }
+                catch (Exception) { }
+                StateHasChanged();
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private readonly CancellationTokenSource _left = new();
 
     private async Task Run(Func<Task> action, bool quiet = false)
     {
@@ -155,6 +181,9 @@
     public void Dispose()
     {
         State.Changed -= OnChanged;
+        Push.Changed -= OnChanged;
+        _left.Cancel();
+        _left.Dispose();
         State.ComfortGiven = null;
     }
 }

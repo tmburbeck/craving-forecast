@@ -47,7 +47,8 @@ public sealed class ApiClient(HttpClient http, JsonSerializerOptions json)
     public Task<AsksDto?> SaveComfortAsync(Comfort answer) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/glp/comfort", new ComfortRequest(answer));
     public Task<AsksDto?> GlpSameAsync() => SendAsync<AsksDto>(HttpMethod.Post, "api/me/glp/same");
 
-    public async Task<IReadOnlyList<NudgeDto>> GetNudgesAsync(int days = 2) =>
+    /// <summary>A week ahead, like the evening notes, so the heads-ups keep coming when nobody opens the app for a few days.</summary>
+    public async Task<IReadOnlyList<NudgeDto>> GetNudgesAsync(int days = 7) =>
         await http.GetFromJsonAsync<List<NudgeDto>>($"api/me/nudges?days={days}", json) ?? [];
 
     private async Task<T?> SendAsync<T>(HttpMethod method, string url, object? body = null)
