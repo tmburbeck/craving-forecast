@@ -99,7 +99,7 @@ Everything runs on free plans:
 |---|---|
 | `ConnectionStrings__Salus` | The Supabase address |
 | `Proxy__Key` | A long random string, so sign-in limits count each visitor separately |
-| `Email__BrevoApiKey`, `Email__Sender` | A Brevo API key and a sender address verified there, or empty |
+| `Email__BrevoApiKey`, `Email__Sender` | A Brevo API key (not an SMTP key) and a sender address verified there, or empty |
 | `Contact__ForwardTo` | The inbox for contact-form messages, or empty |
 | `Premium__Testers` | Emails of accounts that try Premium features early, separated by commas, or empty |
 
@@ -117,7 +117,8 @@ Everything runs on free plans:
 ### Alerts
 
 - **When the server logs an error,** it emails `Contact__ForwardTo`, or `Alerts__To` if that's set: within a minute of the first, then at most once an hour. The email holds the wording from the code and the kind of error, never anything about a person. It needs the email settings above.
-- **When Salus doesn't answer,** `uptime.yml` opens an issue here, which GitHub emails to the repository's owner, and closes it once Salus is back. It looks every half hour. GitHub pauses scheduled workflows in a public repository after 60 days without activity. If that happens, turn it back on under Actions.
+- **When Salus doesn't answer, or can't send email,** `uptime.yml` opens an issue here, which GitHub emails to the repository's owner, and closes it once that's fixed. It's set to look every half hour, but GitHub often starts it hours apart. GitHub also pauses scheduled workflows in a public repository after 60 days without activity. If that happens, turn it back on under Actions.
+- **If emails don't arrive,** open `/api/health/email` on the live site. It asks Brevo and says what's wrong; the server's log has Brevo's own words. When Brevo refuses the server's address, allow it under Settings → Security → Authorized IPs in Brevo.
 
 ### Backups
 
@@ -160,7 +161,7 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/health`, `/api/health/database` | Whether the server is up, and whether its database answers. No sign-in |
+| GET | `/api/health`, `/api/health/database`, `/api/health/email` | Whether the server is up, its database answers, and email can go out (or what stops it). No sign-in |
 | POST | `/api/auth/register` | Create an account (email + password of 10+ characters) |
 | POST | `/api/auth/login` | Sign in → `accessToken` (1 hour) + `refreshToken` |
 | POST | `/api/auth/refresh` | Swap a refresh token for new tokens |
@@ -212,7 +213,7 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 - **Health data stays coarse.** The phone sends only `Poor / Ok / Good` and `Low / Normal / High`, never raw sleep or step counts. Calendar event details never leave the device; only a back-to-back yes/no is sent. Apple Health or Health Connect, the calendar and notifications are each off until someone turns them on, and the phone's own permission prompt comes only after that tap.
 - **Sleep shows as a dot and a word**, never hours: Rested, A bit short or Short. Time asleep from a phone is sorted by the 2015 consensus of US sleep researchers: 7 hours or more, between 6 and 7, and 6 or fewer.
 - **Vesta** is a warm companion for accounts with Premium; the server refuses everyone else, and the apps show them nothing. Her chats are written ahead of time in `Api/VestaChats.cs` and filled in from what the person already told Salus; no AI service is involved. `Api/VestaFoods.cs` answers what people type. An account has Premium when its saved state says so or its email is in `Premium__Testers`.
-- **Looks.** Salus is drawn as a garden, or as an ocean for accounts with Premium (`/api/me/look`; the server refuses everyone else). `theme.css` and `ocean.css` give the same names different colors and textures, and `Core/Looks.cs` holds the shapes only the ocean has: swells for hills, and a boat that sits on the hour being looked at. The account keeps the choice and each browser remembers it, so the right look is there before the app has loaded. The phone app shows the garden for now.
+- **Looks.** Salus is drawn as a garden, or as an ocean for accounts with Premium (`/api/me/look`; the server refuses everyone else). `theme.css` and `ocean.css` give the same names different colors and textures, and `Core/Looks.cs` holds the shapes only the ocean has: swells for hills, and a boat that sits on the hour being looked at. The account keeps the choice and each browser remembers it, so the right look is there before the app has loaded. The phone app wears the same look: `Theme` in `Pages/UI.cs` holds both sets of colors, and the main screen is drawn again when the look changes.
 - **Today says little until asked.** Below the hills there's one small question at most, then single lines that open in place, one at a time (`Fold.razor` on the web, `Fold` in `TodayView.cs` on the phone). Something new for Today is another line, not another card.
 - **Daily tips** are a fixed list in `Core/DailyTips.cs`, each written from the source it links to. The rules for adding one are at the top of that file, and `DailyTipTests` checks the ones a test can.
 - **Health Connect (Android)** needs Android 14 or later, where it is part of the phone (`HealthConnectSignals.cs`). Older phones keep the morning sleep tap. Before a release on Google Play, its health apps form has to say why Salus reads sleep and steps.

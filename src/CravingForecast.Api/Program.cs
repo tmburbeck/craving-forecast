@@ -139,6 +139,19 @@ api.MapGet("/health/database", async (AppDbContext db, CancellationToken ct) =>
     return up ? Results.Ok(new { status = "ok" }) : Results.Json(new { status = "no database" }, statusCode: StatusCodes.Status503ServiceUnavailable);
 }).RequireRateLimiting("auth");
 
+// Says what's wrong with the email setup, never which address or key it is. No email set up at all is a choice, not a fault.
+api.MapGet("/health/email", async (IEmailSender email, CancellationToken ct) => await email.CheckAsync(ct) switch
+{
+    EmailState.Ok => Results.Ok(new { status = "ok" }),
+    EmailState.Off => Results.Ok(new { status = "email isn't set up" }),
+    EmailState.KeyRefused => EmailTrouble("the email service refuses the key or the server's address"),
+    EmailState.AccountOff => EmailTrouble("the email service hasn't turned on sending for the account"),
+    EmailState.SenderUnverified => EmailTrouble("the sender isn't verified with the email service"),
+    _ => EmailTrouble("the email service isn't answering")
+}).RequireRateLimiting("auth");
+
+static IResult EmailTrouble(string what) => Results.Json(new { status = what }, statusCode: StatusCodes.Status503ServiceUnavailable);
+
 api.MapGet("/archetypes", () => ArchetypeCatalog.All.Select(a => new { a.Id, a.Name, a.Description }));
 
 // /api/auth/register, /login, /refresh and the account-management endpoints.
@@ -150,9 +163,15 @@ auth.MapIdentityApi<AppUser>().RequireRateLimiting("auth");
 // ask people to confirm theirs, so these two do the same job for any account. Using a reset link proves the
 // person owns the address, so it marks it confirmed.
 
-// Always the same answer, so the page can't be used to find out who has an account.
+// Always the same answer, so the page can't be used to find out who has an account. When no email can go out,
+// everyone hears that, whichever address they typed.
 auth.MapPost("/forgot", async (ForgotPasswordRequest r, UserManager<AppUser> users, IEmailSender email, IConfiguration config, ILogger<Program> log) =>
 {
+    if ((await email.CheckAsync()).CantSend())
+    {
+        log.LogError("A password-reset email couldn't be sent, because email isn't working. /api/health/email says why.");
+        return Results.Problem("Salus can't send email right now, so there's no link on its way. Please try again later.", statusCode: 503);
+    }
     if (await users.FindByEmailAsync((r.Email ?? "").Trim()) is { Email: { } address } user)
     {
         var code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(await users.GeneratePasswordResetTokenAsync(user)));
@@ -213,6 +232,11 @@ api.MapPost("/contact", async (ContactRequest r, IEmailSender email, IConfigurat
     if (config["Contact:ForwardTo"] is not { Length: > 0 } to)
     {
         log.LogError("A contact-form message couldn't be delivered: Contact:ForwardTo isn't set.");
+        return Results.Problem("The contact form isn't working right now. Please try again later.", statusCode: 503);
+    }
+    if ((await email.CheckAsync()).CantSend())
+    {
+        log.LogError("A contact-form message couldn't be delivered, because email isn't working. /api/health/email says why.");
         return Results.Problem("The contact form isn't working right now. Please try again later.", statusCode: 503);
     }
     try { await email.SendAsync(Emails.ContactMessage(to, from, message, svc.Now)); }

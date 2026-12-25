@@ -30,7 +30,7 @@ public sealed class VestaPage : ContentPage
         _store = store;
         _time = time;
         _light = Theme.LightAt(VestaText.Light(time));
-        _tray = Mix(_light.Soil, Theme.SoilShade, .3f);
+        _tray = Mix(_light.Soil, _light.SoilShade, .3f);
         BackgroundColor = _tray;
 
         var name = UI.Heading(VestaText.Name, 24);
@@ -50,9 +50,9 @@ public sealed class VestaPage : ContentPage
         _scroll.BackgroundColor = _light.Soil;
         _scroll.Content = UI.Stack(0, VestaArt.Scene(_light), _log);
 
-        var small = UI.Text(VestaText.Privacy, 14, Weight.Regular, Theme.OnDarkMuted);
+        var small = UI.Text(VestaText.Privacy, 14, Weight.Regular, _light.OnSoil.WithAlpha(.85f));
         small.HorizontalTextAlignment = TextAlignment.Center;
-        var foot = UI.Stack(0, _replies, small, UI.WebLink("Find support", "support", 14, Theme.OnLeaf));
+        var foot = UI.Stack(0, _replies, small, UI.WebLink("Find support", "support", 14, _light.OnSoil));
         foot.BackgroundColor = _tray;
         foot.Padding = new Thickness(14, 8, 14, 4);
 
@@ -145,7 +145,7 @@ public sealed class VestaPage : ContentPage
         var talk = _talk!;
         _undo.IsVisible = talk.CanUndo;
         _replies.Content = Center(talk.Ended
-            ? new HorizontalStackLayout { Spacing = 12, HorizontalOptions = LayoutOptions.Center, Children = { Go(VestaText.Leave, Close), Quiet(VestaText.Over, () => _ = LoadAsync(), Theme.OnDark) } }
+            ? new HorizontalStackLayout { Spacing = 12, HorizontalOptions = LayoutOptions.Center, Children = { Go(VestaText.Leave, Close), Quiet(VestaText.Over, () => _ = LoadAsync(), _light.OnSoil) } }
             : ChoicesView.SmallClouds([.. talk.Now.Replies.Select(r => r.Text)], Pick));
     }
 
@@ -173,8 +173,8 @@ public sealed class VestaPage : ContentPage
         (box.Text, box.MaxLength, box.ReturnType) = (typed, VestaReply.Longest, ReturnType.Send);
         SemanticProperties.SetDescription(box, VestaText.Ask);
         box.Completed += (_, _) => Send(box.Text);
-        var form = UI.Stack(10, UI.Text(VestaText.Ask, 16, Weight.SemiBold, Theme.OnDark), UI.Box(box),
-            new HorizontalStackLayout { Spacing = 10, Children = { Go(VestaText.Send, () => Send(box.Text)), Quiet(VestaText.Never, Ask, Theme.OnDark) } });
+        var form = UI.Stack(10, UI.Text(VestaText.Ask, 16, Weight.SemiBold, _light.OnSoil), UI.Box(box),
+            new HorizontalStackLayout { Spacing = 10, Children = { Go(VestaText.Send, () => Send(box.Text)), Quiet(VestaText.Never, Ask, _light.OnSoil) } });
         if (problem is not null) form.Insert(0, Problem(problem));
         _replies.Content = Center(form);
         box.Loaded += (_, _) => box.Focus();
@@ -250,7 +250,7 @@ public sealed class VestaPage : ContentPage
         return line;
     }
 
-    private static Label Problem(string text) => UI.Text(text, 15, Weight.SemiBold, Theme.OnDark);
+    private Label Problem(string text) => UI.Text(text, 15, Weight.SemiBold, _light.OnSoil);
 
     private static Button Go(string text, Action onTap) => Raised(UI.Plain(text, onTap, Theme.Ink));
 
@@ -371,7 +371,7 @@ internal sealed class VestaLand(Light light) : IDrawable
         Fill(Far, light.FarHill);
         Fill(Hill, light.HillLow);
         foreach (var (x, kind, tall, shade) in new[] { (44, PlantKind.Flower, 52, 1), (88, PlantKind.Leafy, 34, 2), (134, PlantKind.Leafy, 42, 1), (172, PlantKind.Grass, 24, 2), (222, PlantKind.Flower, 42, 1), (338, PlantKind.Leafy, 30, 2), (374, PlantKind.Leafy, 36, 1) })
-            LandscapeDrawing.DrawPlant(canvas, light, Plant.Draw(x / 390.0, kind, tall * 2, shade), across + x, area.Y + 180, .5f, true);
+            LandscapeDrawing.DrawPlant(canvas, light, Plant.Draw(x / 390.0, kind, tall * 2, shade, look: Theme.Look), across + x, area.Y + 180, .5f, true);
 
         var foot = Matrix3x2.CreateScale(1.28f) * Matrix3x2.CreateTranslation(across + 284, area.Y + 172);
         Fill(Plinth, Theme.Stone, foot);
@@ -380,7 +380,7 @@ internal sealed class VestaLand(Light light) : IDrawable
         canvas.FillRoundedRectangle(across + 254, area.Y + 127, 60, 8, 2);
 
         Fill(Soil + "V192H-1400Z", light.Soil);
-        canvas.StrokeColor = light.Plant1;
+        canvas.StrokeColor = light.Edge;
         canvas.StrokeSize = 6;
         canvas.DrawPath(LandscapeDrawing.Shape(Soil, sheet));
         canvas.RestoreState();

@@ -1,6 +1,7 @@
 using CravingForecast.Core;
 using CravingForecast.Core.Contracts;
 using CravingForecast.Core.Presentation;
+using CravingForecast.Mobile.Pages;
 
 namespace CravingForecast.Mobile.Services;
 
@@ -20,7 +21,12 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
         private set
         {
             field = value;
-            if (value is not null) _ = RemindAsync(); // also catches a change made on the web
+            if (value is null) return;
+            _ = RemindAsync(); // also catches a change made on the web
+            var look = value.Look ?? SalusLook.Garden;
+            if (look == Session.Look) return;
+            Session.Look = look;
+            LookChanged?.Invoke();
         }
     }
 
@@ -41,6 +47,16 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
     public bool Synced { get; private set; }
 
     public event Action? Changed;
+    public event Action? LookChanged;
+
+    /// <summary>The main screen is about to be made again, so the old one stops listening.</summary>
+    public void ForgetScreens() => Changed = null;
+
+    public async Task PickLookAsync(SalusLook look)
+    {
+        Asks = await api.PickLookAsync(look);
+        Changed?.Invoke();
+    }
 
     private static string TodayKey => $"sleepTap:{DateTime.Now:yyyy-MM-dd}";
 
@@ -372,7 +388,7 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
         };
         NeedsSleepTap = true;
         CheckoutBody = checkoutBody;
-        Asks = (asks ?? new AsksDto(true, null)) with { Notifications = new() };
+        Asks = (asks ?? new AsksDto(true, null)) with { Notifications = new(), Look = Theme.Look == SalusLook.Ocean ? SalusLook.Ocean : null };
         Synced = true;
     }
 #endif

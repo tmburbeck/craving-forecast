@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using CravingForecast.Core;
 using CravingForecast.Core.Contracts;
 
 namespace CravingForecast.Mobile.Services;
@@ -140,6 +141,7 @@ public sealed class AuthService
         _tokens = null;
         await DeleteAsync();
         Session.LastSync = null;
+        Session.Look = SalusLook.Garden;
         PhoneChoices.Forget();
         SignedOut?.Invoke(accountDeleted);
     }

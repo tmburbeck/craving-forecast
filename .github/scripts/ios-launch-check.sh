@@ -51,7 +51,8 @@ xcrun simctl io "$phone" screenshot "$shots/iphone-icon-check-in.png"
 for screen in slide-2 slide-3 sign-up sign-in quiz today today-night today-question \
   today-helped today-checkout today-fullness today-comfort today-lower today-offers today-tip today-ideas today-feel today-sleep glp-off glp-on glp-care \
   check-in-ask check-in-hunger check-in-eat check-in-pull check-in-wave check-in-choices check-in-done insights insights-lower insights-helping quiz-answers go-tos delete-account today-vesta vesta vesta-type vesta-end \
-  week-1 week-2 week-3 week-4 week-5 week-6 week-7; do
+  week-1 week-2 week-3 week-4 week-5 week-6 week-7 \
+  ocean-today ocean-today-night ocean-today-offers ocean-today-vesta ocean-insights-look ocean-check-in-pull ocean-check-in-wave ocean-check-in-done ocean-vesta ocean-week-2; do
   SIMCTL_CHILD_SALUS_API_URL=http://localhost:9/ SIMCTL_CHILD_SALUS_SCREEN=$screen \
     xcrun simctl launch --terminate-running-process "$phone" "$id"
   sleep 16 # a busy Mac can still be showing the launch screen after 8
