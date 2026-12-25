@@ -1,4 +1,5 @@
 #if DEBUG
+using System.Runtime.Versioning;
 using Android.App;
 using Android.Health.Connect;
 using Android.Health.Connect.DataTypes;
@@ -25,7 +26,7 @@ public sealed class HealthExample : ContentPage
                 await Task.Delay(1500);
                 var allowed = await health.AskAsync();
                 var before = await health.GetLastNightSleepAsync();
-                await SaveAsync();
+                if (health.IsAvailable) await SaveAsync();
                 // Seven and a half hours in bed with 45 minutes awake is a bit short, and 12,000 steps is an active day.
                 said.Text = $"Allowed {allowed}. Before: {before?.ToString() ?? "nothing"}. Sleep {await health.GetLastNightSleepAsync()}, steps {await health.GetYesterdayActivityAsync()}.";
             }
@@ -33,9 +34,9 @@ public sealed class HealthExample : ContentPage
         };
     }
 
+    [SupportedOSPlatform("android34.0")]
     private static async Task SaveAsync()
     {
-        if (!OperatingSystem.IsAndroidVersionAtLeast(34)) return;
         var about = new Metadata.Builder().Build();
         var bed = DateTime.Today.AddHours(-1);
         Record night = new SleepSessionRecord.Builder(about, HealthConnectSignals.Instant(bed), HealthConnectSignals.Instant(bed.AddHours(7.5)))

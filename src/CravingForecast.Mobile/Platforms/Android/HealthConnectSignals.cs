@@ -39,9 +39,12 @@ public sealed class HealthConnectSignals : IHealthSignals
         catch (ActivityNotFoundException) { Microsoft.Maui.ApplicationModel.AppInfo.ShowSettingsUI(); }
     }
 
-    public async Task<SleepQuality?> GetLastNightSleepAsync()
+    public async Task<SleepQuality?> GetLastNightSleepAsync() => IsAvailable && May(Reading.Sleep) ? await SleepAsync() : null;
+    public async Task<ActivityLevel?> GetYesterdayActivityAsync() => IsAvailable && May(Reading.Steps) ? await ActivityAsync() : null;
+
+    [SupportedOSPlatform("android34.0")]
+    private static async Task<SleepQuality?> SleepAsync()
     {
-        if (!IsAvailable || !May(Reading.Sleep)) return null;
         var nights = (await ReadAsync<SleepSessionRecord>(DateTime.Today.AddHours(-6), DateTime.Now)).ToList(); // from 6 PM yesterday
         var asleep = nights.SelectMany(night => SignalClassifier.Asleep(At(night.StartTime), At(night.EndTime), night.Stages
             .Where(stage => stage.Type is SleepStageType.Awake or SleepStageType.AwakeInBed or SleepStageType.AwakeOutOfBed)
@@ -49,9 +52,9 @@ public sealed class HealthConnectSignals : IHealthSignals
         return asleep.Count == 0 ? null : SignalClassifier.Sleep(SignalClassifier.HoursAsleep(asleep));
     }
 
-    public async Task<ActivityLevel?> GetYesterdayActivityAsync()
+    [SupportedOSPlatform("android34.0")]
+    private static async Task<ActivityLevel?> ActivityAsync()
     {
-        if (!IsAvailable || !May(Reading.Steps)) return null;
         // Health Connect adds these up itself, so steps that a phone and a watch both counted aren't counted twice.
         var request = new AggregateRecordsRequest.Builder(Between(DateTime.Today.AddDays(-1), DateTime.Today)).AddAggregationType(StepsRecord.StepsCountTotal).Build();
         var total = await CallAsync<AggregateRecordsResponse>((store, answer) => store.Aggregate(request, Phone.MainExecutor!, answer));
