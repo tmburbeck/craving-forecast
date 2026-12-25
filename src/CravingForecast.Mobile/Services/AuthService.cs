@@ -116,8 +116,27 @@ public sealed class AuthService
         return null;
     }
 
+    /// <summary>Changes the password and signs in with the new one. Returns null when it's done, or what went wrong.</summary>
+    public async Task<string?> ChangePasswordAsync(string email, string current, string next)
+    {
+        if (await GetAccessTokenAsync() is not { } token) return "You're signed out. Sign in and try again.";
+        using var request = new HttpRequestMessage(HttpMethod.Post, "api/me/password")
+        {
+            Content = JsonContent.Create(new ChangePasswordRequest(current, next), options: _json)
+        };
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var res = await _http.SendAsync(request);
+        if (res.StatusCode == HttpStatusCode.TooManyRequests) return TooMany;
+        if (!res.IsSuccessStatusCode) return await ProblemMessageAsync(res) ?? "Couldn't change the password. Please try again.";
+        // It's changed by now, so a failure here isn't one to show: the app asks to sign in again when the old sign-in runs out.
+        try { await SignInAsync(email, next); }
+        catch (Exception) { /* offline since a moment ago */ }
+        return null;
+    }
+
     public async Task SignOutAsync(bool accountDeleted = false)
     {
+        Pages.DataFile.Forget();
         _tokens = null;
         await DeleteAsync();
         Session.LastSync = null;

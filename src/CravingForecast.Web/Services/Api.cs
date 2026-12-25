@@ -77,6 +77,15 @@ public sealed class Api(HttpClient http)
         return res.IsSuccessStatusCode ? null : await ProblemAsync(res) ?? "Couldn't delete the account. Please try again.";
     }
 
+    /// <returns>Null when it's changed (and still signed in), otherwise a message to show.</returns>
+    public async Task<string?> ChangePasswordAsync(string current, string next)
+    {
+        var res = await http.PostAsJsonAsync("api/me/password", new ChangePasswordRequest(current, next), Json);
+        if (res.StatusCode == HttpStatusCode.Unauthorized) throw new SignedOutException();
+        if (res.StatusCode == HttpStatusCode.TooManyRequests) return TooMany;
+        return res.IsSuccessStatusCode ? null : await ProblemAsync(res) ?? "Couldn't change the password. Please try again.";
+    }
+
     /// <returns>Null when nobody is signed in.</returns>
     public async Task<MeResponse?> GetMeAsync()
     {

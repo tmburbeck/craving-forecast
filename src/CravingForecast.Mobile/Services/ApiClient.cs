@@ -20,6 +20,9 @@ public sealed class ApiClient(HttpClient http, JsonSerializerOptions json)
         return (await res.Content.ReadFromJsonAsync<OnboardingResponse>(json))!;
     }
 
+    /// <summary>Everything Salus keeps about the person, as a file.</summary>
+    public Task<byte[]> ExportAsync() => http.GetByteArrayAsync("api/me/export");
+
     // What someone can change about themselves
     public Task<AboutMeDto?> GetAboutMeAsync() => http.GetFromJsonAsync<AboutMeDto>("api/me/profile", json);
     public Task<ForecastDto?> ChangeProfileAsync(OnboardingRequest answers) => SendAsync<ForecastDto>(HttpMethod.Put, "api/me/profile", answers);

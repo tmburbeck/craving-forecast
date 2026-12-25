@@ -25,6 +25,7 @@ public sealed class InsightsView : ContentView
         var page = UI.Stack(20, _noticing, new WeeklyView(store), new YoursView(), new PhoneSettingsView(store, nudges), new NotificationChoicesView(store), new KeptAnswersView(store), new GlpSettingView(store), UI.Stack(0,
             UI.WebLink("Help & FAQ", "help", color: Theme.Link),
             UI.WebLink("Find support", "support", color: Theme.Link),
+            UI.Plain(AccountText.Link, async () => await Navigation.PushModalAsync(App.Instance.Create<YourAccountPage>()), Theme.Link).Also(b => b.HorizontalOptions = LayoutOptions.Center),
             Quiet("Sign out", SignOut, 16),
             Quiet("Delete my account", async () => await Navigation.PushModalAsync(App.Instance.Create<DeleteAccountPage>()), 14),
             UI.WebLink("Privacy policy", "privacy", 14)));

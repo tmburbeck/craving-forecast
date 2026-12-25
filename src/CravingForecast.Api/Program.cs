@@ -266,6 +266,8 @@ me.MapPost("/delete", async (DeleteAccountRequest r, ClaimsPrincipal user, UserM
     return Results.NoContent();
 }).RequireRateLimiting("auth");
 
+me.MapAccount();
+
 me.MapGet("", async (ClaimsPrincipal user, IUserStore store) =>
     Results.Ok(new MeResponse(user.FindFirstValue(ClaimTypes.Email) ?? user.Identity?.Name ?? "", await store.GetAsync(UserId(user)) is not null)));
 

@@ -874,6 +874,30 @@ try {
     }
   });
 
+  await step('download my data, and change the password while staying signed in', async () => {
+    await page.goto(`${base}/insights`);
+    await page.getByRole('link', { name: 'Your data and password' }).click();
+    await page.waitForURL('**/your-account');
+    const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download my data' }).click()]);
+    const data = JSON.parse(await readFile(await file.path(), 'utf8'));
+    if (data.email !== email || !data.salus?.checkIns?.length) throw new Error('the file is missing the email or the check-ins');
+    if (!/^salus-data-.*\.json$/.test(file.suggestedFilename())) throw new Error(`unexpected file name ${file.suggestedFilename()}`);
+
+    const before = errors.length;
+    await page.getByLabel('Current password').fill('not my password');
+    await page.getByLabel('New password').fill('one more passphrase');
+    await page.getByRole('button', { name: 'Save new password' }).click();
+    await page.getByText("That current password isn't right.").waitFor();
+    errors.push(...errors.splice(before).filter(e => !e.includes('400'))); // the browser logs the refusal
+    await page.screenshot({ path: join(out, 'account-phone.png'), fullPage: true });
+    await page.getByLabel('Current password').fill(password);
+    await page.getByRole('button', { name: 'Save new password' }).click();
+    await page.getByText("Password changed. You're still signed in here.").waitFor();
+    password = 'one more passphrase';
+    await page.goto(`${base}/today`);
+    await page.getByRole('link', { name: 'Check in' }).first().waitFor();
+  });
+
   await step('when the server cannot be reached, nobody looks signed out, and signing out says it did not work', async () => {
     const before = errors.length;
     const unreachable = route => route.fulfill({ status: 502 });
