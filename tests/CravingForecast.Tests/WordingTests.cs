@@ -150,6 +150,7 @@ public class WordingTests
             .. Enum.GetValues<GlpStage>().SelectMany(g => GlpText.Ideas(g).Append(GlpText.Label(g)).Append(GlpText.Lead(g)).Append(GlpText.Forecast(g))),
             .. Enum.GetValues<Comfort>().SelectMany(c => new[] { GlpText.Answer(c), GlpText.Reply(c) ?? "" }),
             .. OnboardingQuiz.Questions.SelectMany(q => q.Options.Select(o => o.Label).Append(q.Text).Append(AnswersText.Short(q.Key))),
+            AccountText.Title, AccountText.Link, AccountText.DataTitle, AccountText.DataLead, AccountText.DataCare, AccountText.PasswordTitle, AccountText.PasswordLead, AccountText.Saved,
             AnswersText.Title, AnswersText.Lead, AnswersText.Offer, AnswersText.Saved, AnswersText.SameHour, AnswersText.NewZone("Europe/Paris"),
             GoToText.Title, GoToText.Lead, GoToText.Offer, GoToText.Foods, GoToText.FoodsExample, GoToText.Activities, GoToText.ActivitiesExample, GoToText.Privacy, GoToText.Full,
             ChoicesText.Title, ChoicesText.HeadsUps, ChoicesText.Checkout, ChoicesText.Pause, ChoicesText.Resume,

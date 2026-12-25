@@ -1,0 +1,93 @@
+@page "/your-account"
+@inject Api Api
+@inject AppState State
+@inject NavigationManager Nav
+
+<PageTitle>@AccountText.Title · Salus</PageTitle>
+<div class="narrow stack" style="--gap:28px">
+    <div class="stack" style="--gap:14px">
+        <Brand />
+        <h1 class="heading">@AccountText.Title</h1>
+        @if (_email is not null) { <p class="body">Signed in as <b>@_email</b>.</p> }
+    </div>
+    @if (_email is not null)
+    {
+        <section class="card stack" style="--gap:12px" aria-labelledby="data-title">
+            <h2 class="title" id="data-title">@AccountText.DataTitle</h2>
+            <p class="body">@AccountText.DataLead</p>
+            <p class="small muted">@AccountText.DataCare</p>
+            <a class="btn btn-primary" href="api/me/export" download>@AccountText.Download</a>
+        </section>
+
+        <section class="card stack" style="--gap:14px" aria-labelledby="password-title">
+            <h2 class="title" id="password-title">@AccountText.PasswordTitle</h2>
+            <p class="body">@AccountText.PasswordLead</p>
+            <form class="stack" style="--gap:18px" @onsubmit="Save" novalidate>
+                <input type="email" autocomplete="username" value="@_email" hidden readonly aria-hidden="true" />
+                <div class="field">
+                    <label for="current">@AccountText.Current</label>
+                    <input id="current" type="password" autocomplete="current-password" @bind="_current" required />
+                </div>
+                <div class="field">
+                    <label for="new">@AccountText.New</label>
+                    <input id="new" type="password" autocomplete="new-password" @bind="_new" required minlength="@AccountText.Shortest" aria-describedby="new-hint" />
+                    <span id="new-hint" class="tiny muted">@AccountText.Hint</span>
+                </div>
+                @if (_error is not null) { <p class="error" role="alert">@_error</p> }
+                @if (_saved) { <p style="font-weight:600" role="status">@AccountText.Saved</p> }
+                <button class="btn btn-primary" type="submit" disabled="@_busy">@(_busy ? "Saving…" : AccountText.Save)</button>
+            </form>
+        </section>
+    }
+    else if (_offline)
+    {
+        <p class="error" role="alert">@Unreachable</p>
+        <button class="btn btn-primary" @onclick="Load">Try again</button>
+    }
+    <a class="btn btn-plain" href="insights">Back to Insights</a>
+</div>
+
+@code {
+    private const string Unreachable = "Couldn't reach Salus. Check your connection and try again.";
+
+    private string? _email;
+    private string _current = "", _new = "";
+    private string? _error;
+    private bool _busy, _saved, _offline;
+
+    protected override Task OnInitializedAsync() => Load();
+
+    private async Task Load()
+    {
+        _offline = false;
+        try
+        {
+            if (await Api.GetMeAsync() is { } me) _email = me.Email;
+            else SignedOut();
+        }
+        catch (Exception) { _offline = true; }
+    }
+
+    private async Task Save()
+    {
+        if (_busy) return;
+        _saved = false;
+        _error = _current.Length == 0 ? AccountText.NeedCurrent : _new.Length < AccountText.Shortest ? AccountText.TooShort : null;
+        if (_error is not null) return;
+        _busy = true;
+        try
+        {
+            _error = await Api.ChangePasswordAsync(_current, _new);
+            if (_error is null) (_saved, _current, _new) = (true, "", "");
+        }
+        catch (SignedOutException) { SignedOut(); }
+        catch (Exception) { _error = Unreachable; }
+        finally { _busy = false; }
+    }
+
+    private void SignedOut()
+    {
+        State.Reset();
+        Nav.NavigateTo("signin");
+    }
+}

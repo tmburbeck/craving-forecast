@@ -94,6 +94,7 @@ public class App : Application
             case "check-in-done": return CheckIn(CheckInStep.Done);
             case "quiz-answers": return _services.GetRequiredService<QuizAnswersPage>().Also(page => page.ShowExample());
             case "go-tos": return _services.GetRequiredService<GoTosPage>().Also(page => page.ShowExample());
+            case "your-account": return _services.GetRequiredService<YourAccountPage>();
             case "delete-account": return _services.GetRequiredService<DeleteAccountPage>();
             case "sign-up": return _services.GetRequiredService<AccountPage>();
             case "sign-in": return _services.GetRequiredService<AccountPage>().Also(page => page.SigningIn = true);

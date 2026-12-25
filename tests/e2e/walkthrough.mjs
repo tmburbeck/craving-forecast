@@ -15,9 +15,11 @@ const sizes = {
   ipad: { width: 820, height: 1180 },
   desktop: { width: 1440, height: 900 },
 };
-// Screenshots are taken at 2 PM in Chicago on today's date, so they stay comparable from run to run
+// Screenshots are taken at 2 PM, usually in Chicago, on today's date, so they stay comparable from run to run
 // (the server decides what "today" is, so the date itself must stay real).
-const zone = 'America/Chicago';
+// In Chicago's evening the server would ask its evening questions in the middle of a step, so then it's somewhere where it's day.
+const chicagoHour = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hourCycle: 'h23' }).format(new Date());
+const zone = chicagoHour >= 6 && chicagoHour < 20 ? 'America/Chicago' : 'Asia/Karachi';
 const context = { timezoneId: zone, locale: 'en-US' };
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const offset = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'longOffset' })
@@ -831,7 +833,7 @@ try {
     await there.screenshot({ path: `${out}/travel-phone.png` });
     await away.close();
     await page.goto(`${base}/today`);
-    await page.getByText('Salus now follows the time in Chicago.').waitFor();
+    await page.getByText(`Salus now follows the time in ${zone.split('/')[1]}.`).waitFor();
     await page.reload();
     await page.getByRole('heading', { level: 1 }).waitFor();
     if (await page.getByText('Salus now follows').count()) throw new Error('it says so again after nothing changed');
@@ -947,6 +949,30 @@ try {
     await page.getByLabel('Password').fill(password);
     await page.getByRole('button', { name: 'Sign in' }).click();
     await page.waitForURL('**/today');
+  });
+
+  await step('download my data, and change the password while staying signed in', async () => {
+    await page.goto(`${base}/insights`);
+    await page.getByRole('link', { name: 'Your data and password' }).click();
+    await page.waitForURL('**/your-account');
+    const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('link', { name: 'Download my data' }).click()]);
+    const data = JSON.parse(await readFile(await file.path(), 'utf8'));
+    if (data.email !== email || !data.salus?.checkIns?.length) throw new Error('the file is missing the email or the check-ins');
+    if (!/^salus-data-.*\.json$/.test(file.suggestedFilename())) throw new Error(`unexpected file name ${file.suggestedFilename()}`);
+
+    const before = errors.length;
+    await page.getByLabel('Current password').fill('not my password');
+    await page.getByLabel('New password').fill('one more passphrase');
+    await page.getByRole('button', { name: 'Save new password' }).click();
+    await page.getByText("That current password isn't right.").waitFor();
+    errors.push(...errors.splice(before).filter(e => !e.includes('400'))); // the browser logs the refusal
+    await page.screenshot({ path: join(out, 'account-phone.png'), fullPage: true });
+    await page.getByLabel('Current password').fill(password);
+    await page.getByRole('button', { name: 'Save new password' }).click();
+    await page.getByText("Password changed. You're still signed in here.").waitFor();
+    password = 'one more passphrase';
+    await page.goto(`${base}/today`);
+    await page.getByRole('link', { name: 'Check in' }).first().waitFor();
   });
 
   await step('delete my account: needs the password, then erases it for good', async () => {

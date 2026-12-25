@@ -151,6 +151,8 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 | POST | `/api/me/push/subscriptions` | Save this browser's push subscription |
 | POST | `/api/me/push/unsubscribe` | Stop notifications on this browser |
 | POST | `/api/me/push/test` | Send a test notification to every device |
+| GET | `/api/me/export` | Everything kept about the person, as a JSON file |
+| POST | `/api/me/password` | Changes the password (`currentPassword`, `newPassword`) and ends every other session |
 | POST | `/api/me/delete` | Delete the account and all its data (password required) |
 | POST | `/api/contact` | Contact form: forwards a message to the owner's inbox |
 
