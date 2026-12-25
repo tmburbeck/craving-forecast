@@ -4,16 +4,13 @@
 @* Offered once on Today. "No thanks" stays on this device, so Salus's server never learns who said it. *@
 @if (_show && State.Asks is { Glp: null })
 {
-    <section class="card soft stack" style="--gap:12px" aria-labelledby="glp-offer">
-        <div class="stack" style="--gap:4px">
-            <h2 class="title" id="glp-offer">@GlpText.OfferTitle</h2>
-            <p class="body">@GlpText.OfferBody</p>
-        </div>
+    <Fold Title="@GlpText.OfferTitle">
+        <p class="body">@GlpText.OfferBody</p>
         <div class="wrap">
             <a class="btn pill" href="glp-1">See how</a>
             <button class="btn btn-plain muted" @onclick="Dismiss">No thanks</button>
         </div>
-    </section>
+    </Fold>
 }
 
 @code {

@@ -13,6 +13,7 @@
     var outlook = OutlookBuilder.For(f, now, Push.On && State.SendsNextNudge);
     var (headline, detail) = _look is { } look ? OutlookBuilder.At(f, (int)look) : (outlook.Headline, outlook.Detail);
     var card = OutlookBuilder.CardFor(f, now);
+    var fromQuiz = f.PersonalShare < 0.1;
     <div class="today @Landscape.Light(hour)">
         <section class="sky" aria-label="Your day">
             <div class="sky-text">
@@ -86,49 +87,11 @@
                     {
                         <GrowIn Vine="true"><GlpAsk Glp="glp" /></GrowIn>
                     }
-
-                    <GrowIn Vine="true">
-                        <section class="card sprig stack" style="--gap:8px" aria-labelledby="next-title">
-                            <h2 class="title" id="next-title">@card.Title</h2>
-                            <p class="body">@card.When</p>
-                            @if (card.Ideas.Count > 0)
-                            {
-                                <p class="body">A few ideas, if you'd like one:</p>
-                                <ul class="ideas body">
-                                    @foreach (var idea in card.Ideas) { <li>@idea</li> }
-                                </ul>
-                                <a class="btn btn-plain" style="align-self:flex-start;padding-left:0" href="go-tos">@GoToText.AddYours</a>
-                            }
-                            <p style="font-weight:600">@Notes.Hunger</p>
-                            @if (card.Later is { } later) { <p class="small muted">@later</p> }
-                            @if (f.PersonalShare < 0.1) { <p class="small muted">Today's hills come from your quiz. They take your shape as you check in.</p> }
-                        </section>
-                    </GrowIn>
-
-                    <TipCard />
-
-                    @if (State.Asks?.Glp is { } mode)
+                    else if (State.NeedsSleepTap)
                     {
-                        <section class="card soft stack" style="--gap:6px" aria-labelledby="glp-title">
-                            <h2 class="title" id="glp-title">@GlpText.Heading(mode.Stage)</h2>
-                            <p class="body">One idea for today: @(GlpText.TodaysIdea(mode.Stage, now)).</p>
-                            @if (mode.Relearning) { <p class="small body">@GlpText.Forecast(mode.Stage)</p> }
-                            <a class="btn btn-plain" style="align-self:flex-start;padding-left:0" href="glp-1">More, and when to call someone</a>
-                        </section>
-                    }
-                </div>
-
-                <div class="col">
-                    @if (State.Asks?.Vesta is { } vesta) { <VestaCard Vesta="vesta" /> }
-
-                    @if (State.NeedsSleepTap)
-                    {
-                        <GrowIn Vine="@(!Asking)">
+                        <GrowIn Vine="true">
                             <section class="card sage stack" style="--gap:12px" aria-labelledby="sleep-title">
-                                <div class="stack" style="--gap:4px">
-                                    <h2 class="title" id="sleep-title">How did you sleep?</h2>
-                                    <p class="body">One tap helps today's forecast.</p>
-                                </div>
+                                <h2 class="title" id="sleep-title">How did you sleep?</h2>
                                 <div class="wrap">
                                     @foreach (var answer in SleepText.Answers)
                                     {
@@ -139,9 +102,46 @@
                         </GrowIn>
                     }
 
-                    @if (State.Asks is not null && !State.CheckoutBody) { <FullnessAsk /> }
-                    <GlpOffer />
-                    <NotificationsCard />
+                    @if (State.Asks?.Vesta is { } vesta) { <VestaCard Vesta="vesta" /> }
+                </div>
+
+                <div class="col">
+                    <GrowIn Vine="true">
+                        <section class="card soft explore" aria-labelledby="explore-title">
+                            <h2 class="caps" id="explore-title">@TodayText.Explore</h2>
+                            @if (card.Line(fromQuiz) is { } line)
+                            {
+                                <Fold Title="@line">
+                                    @if (card.Next)
+                                    {
+                                        <p class="body">@card.When</p>
+                                        @if (card.Ideas.Count > 0)
+                                        {
+                                            <ul class="ideas body">
+                                                @foreach (var idea in card.Ideas) { <li>@idea</li> }
+                                            </ul>
+                                        }
+                                        <p style="font-weight:600">@Notes.Hunger</p>
+                                    }
+                                    @if (card.Later is { } later) { <p class="small muted">@later</p> }
+                                    @if (fromQuiz) { <p class="small muted">@TodayText.FromQuiz</p> }
+                                    @if (card.Ideas.Count > 0) { <a class="btn btn-plain" style="align-self:flex-start;padding-left:0" href="go-tos">@GoToText.AddYours</a> }
+                                </Fold>
+                            }
+                            @if (State.Asks?.Glp is { } mode)
+                            {
+                                <Fold Title="@GlpText.Heading(mode.Stage)">
+                                    <p class="body">One idea for today: @(GlpText.TodaysIdea(mode.Stage, now)).</p>
+                                    @if (mode.Relearning) { <p class="small body">@GlpText.Forecast(mode.Stage)</p> }
+                                    <a class="btn btn-plain" style="align-self:flex-start;padding-left:0" href="glp-1">More, and when to call someone</a>
+                                </Fold>
+                            }
+                            <TipCard />
+                            @if (State.Asks is not null && !State.CheckoutBody) { <FullnessAsk /> }
+                            <GlpOffer />
+                            <NotificationsCard />
+                        </section>
+                    </GrowIn>
                 </div>
             </div>
             <p class="aside"><a href="support">Eating feels harder lately? Find support</a></p>
@@ -151,8 +151,6 @@
 }
 
 @code {
-    private bool Asking => State.CheckoutBody || State.WentWell is not null || State.Asks is { FollowUp: not null } or { Checkout: not null } or { Glp: { AskComfort: true } or { AskChange: true } };
-
     private bool _busy;
     private double? _look; // the hour someone dragged to; null follows the clock
 

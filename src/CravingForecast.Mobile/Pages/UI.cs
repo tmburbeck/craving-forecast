@@ -121,6 +121,7 @@ public static class Icons
     public const string Close = "M6 6l12 12 M18 6 6 18";
     public const string Back = "M15 18l-6-6 6-6";
     public const string Check = "M20 6 9 17l-5-5";
+    public const string Down = "M6 9l6 6 6-6";
     public const string Moon = "M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z";
     public const string Calendar = "M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2H5a2 2 0 0 1 -2 -2V7a2 2 0 0 1 2 -2z M16 3v4 M8 3v4 M3 11h18";
 }

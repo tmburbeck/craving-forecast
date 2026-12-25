@@ -49,7 +49,7 @@ xcrun simctl io "$phone" screenshot "$shots/iphone-icon-check-in.png"
 
 # Screens this script can't tap its way to. Today shows an example day. SALUS_SCREEN only works in debug builds.
 for screen in slide-2 slide-3 sign-up sign-in quiz today today-night today-question \
-  today-helped today-checkout today-fullness today-comfort today-lower today-offers today-sleep glp-off glp-on glp-care \
+  today-helped today-checkout today-fullness today-comfort today-lower today-offers today-tip today-ideas today-feel today-sleep glp-off glp-on glp-care \
   check-in-ask check-in-hunger check-in-eat check-in-pull check-in-wave check-in-choices check-in-done insights insights-lower insights-helping quiz-answers go-tos delete-account today-vesta vesta vesta-type vesta-end \
   week-1 week-2 week-3 week-4 week-5 week-6 week-7; do
   SIMCTL_CHILD_SALUS_API_URL=http://localhost:9/ SIMCTL_CHILD_SALUS_SCREEN=$screen \

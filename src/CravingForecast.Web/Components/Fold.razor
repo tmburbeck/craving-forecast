@@ -1,0 +1,11 @@
+@* One line that opens in place. Folds that share a Group close each other, so only one is ever open. *@
+<details class="fold" name="@Group">
+    <summary><h3>@Title</h3><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></summary>
+    <div class="fold-body stack" style="--gap:12px">@ChildContent</div>
+</details>
+
+@code {
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+    [Parameter] public string Group { get; set; } = "explore";
+}

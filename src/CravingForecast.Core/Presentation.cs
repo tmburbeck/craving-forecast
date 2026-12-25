@@ -11,6 +11,18 @@ public static class Notes
     public const string Hunger = "Salus won't ask you to resist physical hunger. If you're hungry, eat.";
 }
 
+/// <summary>Today below the hills: one question at most, what's next, and the rest as single lines that open.</summary>
+public static class TodayText
+{
+    public const string Explore = "Explore";
+    public const string More = "More about today";
+    public const string Tip = "Something good to know";
+    public const string Fullness = "Hungry, full or in between?";
+    public const string HeadsUps = "Heads-ups before cravings";
+    public const string HeadsUpsBody = "One idea 30 minutes before each craving window, and one note in the evening.";
+    public const string FromQuiz = "Today's hills come from your quiz. They take your shape as you check in.";
+}
+
 public static class TriggerLabels
 {
     public static readonly IReadOnlyDictionary<Trigger, string> All = new Dictionary<Trigger, string>
@@ -126,8 +138,14 @@ public static class SleepText
 /// <summary>The weather-style headline at the top of Today.</summary>
 public sealed record Outlook(RiskLevel Now, bool InZone, string Status, string Headline, string Detail);
 
-/// <summary>The one card on Today about what's coming. <c>Ideas</c> is empty when no heads-up is planned for that window.</summary>
-public sealed record WindowCard(string Title, string When, IReadOnlyList<string> Ideas, string? Later);
+/// <summary>What someone can open on Today about what's coming; the headline already says it in brief. <c>Ideas</c> is empty when no heads-up is planned for that window.</summary>
+/// <param name="Next">A window is still ahead, rather than here now or done for the day.</param>
+public sealed record WindowCard(string Title, string When, IReadOnlyList<string> Ideas, string? Later, bool Next = false)
+{
+    /// <summary>The line that opens it, or null when the headline has said everything.</summary>
+    /// <param name="fromQuiz">The hills still come from the quiz, which is worth saying somewhere.</param>
+    public string? Line(bool fromQuiz) => Next ? Title : Later is not null || fromQuiz ? TodayText.More : null;
+}
 
 public static class OutlookBuilder
 {
@@ -183,7 +201,7 @@ public static class OutlookBuilder
 
         var next = later[0];
         var ideas = f.NextNudge is { } n && n.Zone.StartHour % 24 == next.StartHour % 24 ? n.Tips : [];
-        return new WindowCard($"Your {PartOfDay(next)} window is next", $"Around {TimeText.Span(next.StartHour, next.EndHour + 1)}. {TriggerLabels.Of(next)}.", ideas, Later(later.Skip(1)));
+        return new WindowCard($"Your {PartOfDay(next)} window is next", $"Around {TimeText.Span(next.StartHour, next.EndHour + 1)}. {TriggerLabels.Of(next)}.", ideas, Later(later.Skip(1)), Next: true);
     }
 
     /// <summary>"afternoon", "evening"...: windows are named by the time of day, never by the person.</summary>
@@ -570,7 +588,6 @@ public static class WeeklyText
 public static class FullnessText
 {
     public const string Question = "How does your body feel right now?";
-    public const string Offer = "Notice how hungry or full you feel, in words. Before a meal, after one, or any time.";
 
     public static readonly IReadOnlyList<BodyFeeling> Scale =
         [BodyFeeling.VeryHungry, BodyFeeling.Hungry, BodyFeeling.Neutral, BodyFeeling.ComfortablyFull, BodyFeeling.TooFull];

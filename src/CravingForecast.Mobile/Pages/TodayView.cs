@@ -20,11 +20,12 @@ public sealed class TodayView : ContentView
     private Action? _drawSky;
     private ForecastDto? _drawn;
     private VerticalStackLayout? _soil;
-    private bool _noticingFullness; // the hunger and fullness words are open, though Salus didn't ask
+    private string? _open; // the one line that is open
+    private readonly List<Action> _folds = [];
     private string? _fullnessReply;
 
-    // Kept on this phone only, so the server never learns who said "Not today" or "No thanks".
-    private const string TipSkippedKey = "tipSkippedOn", GlpDismissedKey = "glpOfferDismissed";
+    // Kept on this phone only, so the server never learns who said "No thanks".
+    private const string GlpDismissedKey = "glpOfferDismissed";
     private static string Today => $"{DateTime.Now:yyyy-MM-dd}";
 
     public TodayView(ForecastStore store)
@@ -80,6 +81,7 @@ public sealed class TodayView : ContentView
     private void Fill(VerticalStackLayout soil, ForecastDto f)
     {
         soil.Clear();
+        _folds.Clear();
         if (_notice is not null) soil.Add(Notice(_notice));
         var asks = _store.Asks;
         if (asks?.Checkout is null) _came.Clear();
@@ -89,19 +91,14 @@ public sealed class TodayView : ContentView
             soil.Add(SmallQuestion(LoopText.Question(ask.Choice), [.. FollowUps.AnswersFor(ask.Choice), FollowUpAnswer.Passed],
                 LoopText.Answer, a => Run(() => _store.FollowUpAsync(ask, a), LoopText.Thanks(a))));
         else if (_store.WentWell is { } well) soil.Add(WhatHelped(well));
-        else if (_store.CheckoutBody) soil.Add(Fullness(MealMoment.EndOfDay));
+        else if (_store.CheckoutBody) soil.Add(Question(FullnessText.Question, FullnessText.Lead(MealMoment.EndOfDay), Fullness(MealMoment.EndOfDay)));
         else if (asks?.Checkout is { } checkout) soil.Add(CheckoutAsk(checkout));
         else if (asks?.Glp is { } due && (due.AskComfort || due.AskChange || _store.ComfortGiven is not null))
             soil.Add(new GlpAskView(_store, due, reply => { _notice = reply; Render(); }));
+        else if (_store.NeedsSleepTap && DateTime.Now.Hour >= SleepText.AskFromOn(f)) soil.Add(SleepPrompt());
 
-        soil.Add(NextWindow(f));
         if (asks?.Vesta is { } vesta) soil.Add(VestaArt.Card(vesta, VestaPage.Talked(vesta.Time), () => VestaPage.Open(this, vesta.Time)));
-        if (Preferences.Get(TipSkippedKey, "") != Today) soil.Add(TipCard());
-        if (asks?.Glp is { } mode) soil.Add(Medicine(mode));
-        if (_store.NeedsSleepTap && DateTime.Now.Hour >= SleepText.AskFromOn(f)) soil.Add(SleepPrompt());
-        if (asks is not null && !_store.CheckoutBody) soil.Add(FullnessOffer());
-        if (asks is { Glp: null } && !Preferences.Get(GlpDismissedKey, false)) soil.Add(GlpOffer());
-        if (PhoneOffer() is { } offer) soil.Add(offer);
+        soil.Add(Explore(f, asks));
 
         var support = UI.WebLink("Eating feels harder lately? Find support", "support", 15, Theme.OnLeaf);
         support.HorizontalOptions = LayoutOptions.Start;
@@ -206,24 +203,77 @@ public sealed class TodayView : ContentView
         LightChanged?.Invoke();
     }
 
-    private View NextWindow(ForecastDto f)
+    private static bool FromQuiz(ForecastDto f) => f.PersonalShare < 0.1;
+
+    private View Coming(WindowCard card, bool fromQuiz)
     {
-        var next = OutlookBuilder.CardFor(f, DateTime.Now);
-        var card = UI.Stack(8, UI.Title(next.Title), UI.Body(next.When));
-        if (next.Ideas.Count > 0)
+        var words = UI.Stack(12);
+        if (card.Next)
         {
-            card.Children.Add(UI.Body("A few ideas, if you'd like one:"));
-            card.Children.Add(UI.List(next.Ideas));
-            card.Children.Add(Left(GoToText.AddYours, () => GoTosPage.Open(this), Theme.Link));
+            words.Add(UI.Body(card.When));
+            if (card.Ideas.Count > 0) words.Add(UI.List(card.Ideas));
+            words.Add(UI.Text(Notes.Hunger, 16, Weight.SemiBold));
         }
-        card.Children.Add(UI.Text(Notes.Hunger, 16, Weight.SemiBold));
-        if (next.Later is { } later) card.Children.Add(UI.Text(later, 14, Weight.Regular, Theme.Muted));
-        if (f.PersonalShare < 0.1) card.Children.Add(UI.Text("Today's hills come from your quiz. They take your shape as you check in.", 14, Weight.Regular, Theme.Muted));
-        return UI.Card(card, outline: false, padding: 22);
+        if (card.Later is { } later) words.Add(UI.Text(later, 14, Weight.Regular, Theme.Muted));
+        if (fromQuiz) words.Add(UI.Text(TodayText.FromQuiz, 14, Weight.Regular, Theme.Muted));
+        if (card.Ideas.Count > 0) words.Add(Left(GoToText.AddYours, () => GoTosPage.Open(this), Theme.Link));
+        return words;
     }
 
-    private View SleepPrompt() => Question("How did you sleep?", "One tap helps today's forecast.",
-        UI.Wrap(SleepText.Answers.Select(a => (View)UI.Pill(SleepText.Of(a), false, () => Run(() => _store.SetSleepAsync(a), Replies.Sleep(a))))));
+    /// <summary>Everything nobody has to read: one line each, and a tap opens it.</summary>
+    private View Explore(ForecastDto f, AsksDto? asks)
+    {
+        List<View> lines = [];
+        var card = OutlookBuilder.CardFor(f, DateTime.Now);
+        if (card.Line(FromQuiz(f)) is { } coming) lines.Add(Fold(coming, () => Coming(card, FromQuiz(f))));
+        if (asks?.Glp is { } mode) lines.Add(Fold(GlpText.Heading(mode.Stage), () => Medicine(mode)));
+        lines.Add(Fold(TodayText.Tip, Tip));
+        if (asks is not null && !_store.CheckoutBody) lines.Add(Fold(TodayText.Fullness, FullnessAnytime));
+        if (asks is { Glp: null } && !Preferences.Get(GlpDismissedKey, false)) lines.Add(Fold(GlpText.OfferTitle, GlpOffer));
+        if (PhoneOffer() is var (title, offer)) lines.Add(Fold(title, offer));
+
+        var list = UI.Stack(0, UI.Caps(TodayText.Explore).Also(l => l.Margin = new Thickness(0, 0, 0, 6)));
+        foreach (var line in lines)
+        {
+            if (list.Count > 1) list.Add(new BoxView { HeightRequest = 1, Color = Theme.Ink.WithAlpha(.14f) });
+            list.Add(line);
+        }
+        return UI.Card(list, Theme.Soft, outline: false, padding: new Thickness(22, 22, 22, 8));
+    }
+
+    /// <summary>One line that opens in place. Opening one closes the others, so there's never much to read at once.</summary>
+    private View Fold(string title, Func<View> inside)
+    {
+        var name = UI.Text(title, 17, Weight.SemiBold).Also(l => l.VerticalOptions = LayoutOptions.Center);
+        AutomationProperties.SetIsInAccessibleTree(name, false); // the button over it says the same
+        var arrow = UI.Icon(Icons.Down, Theme.Link, 14);
+        var tap = UI.Plain("", () =>
+        {
+            _open = _open == title ? null : title;
+            foreach (var show in _folds) show();
+        });
+        var line = new Grid { MinimumHeightRequest = 56, ColumnSpacing = 12, ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) } };
+        line.Add(name, 0);
+        line.Add(arrow, 1);
+        line.Add(tap, 0);
+        Grid.SetColumnSpan(tap, 2);
+
+        var body = new ContentView { Padding = new Thickness(0, 2, 0, 20) };
+        void Show()
+        {
+            var open = _open == title;
+            if (open != body.IsVisible || body.Content is null) body.Content = open ? inside() : null;
+            body.IsVisible = open;
+            arrow.Rotation = open ? 180 : 0;
+            SemanticProperties.SetDescription(tap, $"{title}, {(open ? "open" : "closed")}");
+        }
+        _folds.Add(Show);
+        Show();
+        return UI.Stack(0, line, body);
+    }
+
+    private View SleepPrompt() => UI.Card(UI.Stack(12, UI.Title("How did you sleep?"),
+        UI.Wrap(SleepText.Answers.Select(a => (View)UI.Pill(SleepText.Of(a), false, () => Run(() => _store.SetSleepAsync(a), Replies.Sleep(a)))))), Theme.Sage, outline: false, padding: 22);
 
     private View? _sleepWhy;
 
@@ -252,18 +302,16 @@ public sealed class TodayView : ContentView
     }
 
     /// <summary>One tip a day, the same all day.</summary>
-    private View TipCard()
+    private static View Tip()
     {
         var tip = DailyTips.For(DateOnly.FromDateTime(DateTime.Now));
         var words = UI.Heading(tip.Text, 22);
         SemanticProperties.SetHeadingLevel(words, SemanticHeadingLevel.None);
-        return UI.Card(UI.Stack(8,
-            UI.Caps("Something good to know"),
+        return UI.Stack(8,
             words,
             UI.Body(tip.Try),
             UI.Text($"{tip.EvidenceText}. Checked {DailyTips.Checked}.", 14, Weight.Regular, Theme.Muted),
-            UI.WebLink(tip.Source, tip.Url, 14, Theme.Link).Also(b => { b.HorizontalOptions = LayoutOptions.Start; b.Padding = 0; b.LineBreakMode = LineBreakMode.WordWrap; }),
-            Left("Not today", () => { Preferences.Set(TipSkippedKey, Today); Render(); })), outline: false, padding: 22);
+            UI.WebLink(tip.Source, tip.Url, 14, Theme.Link).Also(b => { b.HorizontalOptions = LayoutOptions.Start; b.Padding = 0; b.LineBreakMode = LineBreakMode.WordWrap; }));
     }
 
     private static Button Left(string text, Action onTap, Color? color = null) =>
@@ -271,26 +319,26 @@ public sealed class TodayView : ContentView
 
     private View Medicine(GlpDto mode)
     {
-        var card = UI.Stack(6, UI.Title(GlpText.Heading(mode.Stage)), UI.Body($"One idea for today: {GlpText.TodaysIdea(mode.Stage, DateTime.Now)}."));
-        if (mode.Relearning) card.Add(UI.Body(GlpText.Forecast(mode.Stage), 14));
-        card.Add(Left("More, and when to call someone", () => GlpPage.Open(this), Theme.Link));
-        return UI.Card(card, Theme.Soft, outline: false, padding: 22);
+        var words = UI.Stack(6, UI.Body($"One idea for today: {GlpText.TodaysIdea(mode.Stage, DateTime.Now)}."));
+        if (mode.Relearning) words.Add(UI.Body(GlpText.Forecast(mode.Stage), 14));
+        words.Add(Left("More, and when to call someone", () => GlpPage.Open(this), Theme.Link));
+        return words;
     }
 
-    private View GlpOffer() => UI.Card(UI.Stack(12, UI.Stack(4, UI.Title(GlpText.OfferTitle), UI.Body(GlpText.OfferBody)), UI.Wrap(
+    private View GlpOffer() => UI.Stack(12, UI.Body(GlpText.OfferBody), UI.Wrap(
     [
         UI.Pill("See how", false, () => GlpPage.Open(this)),
         UI.Plain("No thanks", () => { Preferences.Set(GlpDismissedKey, true); Render(); }, Theme.Muted)
-    ])), Theme.Soft, outline: false, padding: 22);
+    ]));
 
     /// <summary>What this phone could do for someone, one offer at a time. The phone's own question comes only after a tap here.</summary>
-    private View? PhoneOffer()
+    private (string Title, Func<View> Inside)? PhoneOffer()
     {
-        View Offer(string title, string body, IEnumerable<View> answers) =>
-            UI.Card(UI.Stack(12, UI.Stack(4, UI.Title(title), UI.Body(body)), UI.Wrap(answers)), Theme.Soft, outline: false, padding: 22);
+        static (string, Func<View>) Offer(string title, string body, Func<IEnumerable<View>> answers) =>
+            (title, () => UI.Stack(12, UI.Body(body), UI.Wrap(answers())));
 
         if (PhoneChoices.Notifications is null)
-            return Offer(PhoneText.NotifyTitle, PhoneText.NotifyBody,
+            return Offer(TodayText.HeadsUps, TodayText.HeadsUpsBody, () =>
             [
                 UI.Pill(PhoneText.NotifyOn, false, () => Use(() => _store.UseNotificationsAsync(true), PhoneText.NotifyDone, PhoneText.NotifyBlocked)),
                 UI.Plain("Not now", () => { PhoneChoices.Notifications = false; Render(); }, Theme.Muted)
@@ -298,11 +346,14 @@ public sealed class TodayView : ContentView
 
         var health = _store.HealthAvailable && PhoneChoices.Health is null;
         if (!health && PhoneChoices.Calendar is not null) return null;
-        var answers = new List<View>();
-        if (health) answers.Add(UI.Pill(PhoneText.HealthOn, false, () => Use(async () => { await _store.UseHealthAsync(true); return true; }, PhoneText.HealthDone, "")));
-        if (PhoneChoices.Calendar is null) answers.Add(UI.Pill(PhoneText.CalendarOn, false, () => Use(() => _store.UseCalendarAsync(true), PhoneText.CalendarDone, PhoneText.CalendarBlocked)));
-        answers.Add(UI.Plain("No thanks", () => { PhoneChoices.Health ??= false; PhoneChoices.Calendar ??= false; Render(); }, Theme.Muted));
-        return Offer(PhoneText.SignalsTitle, health ? PhoneText.HealthOffer : PhoneText.CalendarOffer, answers);
+        return Offer(PhoneText.SignalsTitle, health ? PhoneText.HealthOffer : PhoneText.CalendarOffer, () =>
+        {
+            var answers = new List<View>();
+            if (health) answers.Add(UI.Pill(PhoneText.HealthOn, false, () => Use(async () => { await _store.UseHealthAsync(true); return true; }, PhoneText.HealthDone, "")));
+            if (PhoneChoices.Calendar is null) answers.Add(UI.Pill(PhoneText.CalendarOn, false, () => Use(() => _store.UseCalendarAsync(true), PhoneText.CalendarDone, PhoneText.CalendarBlocked)));
+            answers.Add(UI.Plain("No thanks", () => { PhoneChoices.Health ??= false; PhoneChoices.Calendar ??= false; Render(); }, Theme.Muted));
+            return answers;
+        });
     }
 
     private void Use(Func<Task<bool>> turnOn, string done, string blocked)
@@ -313,14 +364,10 @@ public sealed class TodayView : ContentView
 
     // ---------- Hunger and fullness, in words ----------
 
-    private View FullnessOffer()
-    {
-        if (_noticingFullness) return Fullness(MealMoment.Anytime);
-        return UI.Card(UI.Stack(12,
-            UI.Stack(4, UI.Title("Hungry, full or in between?"), _fullnessReply is { } reply ? UI.Text(reply, 16, Weight.SemiBold) : UI.Body(FullnessText.Offer)),
-            UI.Pill(_fullnessReply is null ? "Take a moment" : "Answer again", false, () => { _noticingFullness = true; _fullnessReply = null; Render(); })
-                .Also(b => b.HorizontalOptions = LayoutOptions.Start)), Theme.Soft, outline: false, padding: 22);
-    }
+    private View FullnessAnytime() => _fullnessReply is { } reply
+        ? UI.Stack(12, UI.Text(reply, 16, Weight.SemiBold),
+            UI.Pill("Answer again", false, () => { _fullnessReply = null; Render(); }).Also(b => b.HorizontalOptions = LayoutOptions.Start))
+        : UI.Stack(12, UI.Body(FullnessText.Lead(MealMoment.Anytime)), Fullness(MealMoment.Anytime));
 
     /// <summary>The words in order down one stem. Every leaf is the same size, so no answer looks like the goal.</summary>
     private View Fullness(MealMoment moment)
@@ -336,13 +383,9 @@ public sealed class TodayView : ContentView
         var scale = new Grid();
         scale.Add(new BoxView { Color = Theme.Stem, WidthRequest = 4, CornerRadius = 2, HorizontalOptions = LayoutOptions.Start, Margin = new Thickness(13, 10, 0, 10) });
         scale.Add(words);
-        return Question(FullnessText.Question, FullnessText.Lead(moment), UI.Stack(12, scale, UI.Wrap(
-        [
-            UI.Pill(FullnessText.Of(BodyFeeling.NotSure), false, () => Feel(moment, BodyFeeling.NotSure)),
-            moment == MealMoment.Anytime
-                ? UI.Plain("Close", () => { _noticingFullness = false; Render(); }, Theme.Body)
-                : UI.Plain(FullnessText.Of(BodyFeeling.Passed), () => Feel(moment, BodyFeeling.Passed), Theme.Body)
-        ])));
+        List<View> others = [UI.Pill(FullnessText.Of(BodyFeeling.NotSure), false, () => Feel(moment, BodyFeeling.NotSure))];
+        if (moment != MealMoment.Anytime) others.Add(UI.Plain(FullnessText.Of(BodyFeeling.Passed), () => Feel(moment, BodyFeeling.Passed), Theme.Body));
+        return UI.Stack(12, scale, UI.Wrap(others));
     }
 
     private async void Feel(MealMoment moment, BodyFeeling feeling)
@@ -350,17 +393,12 @@ public sealed class TodayView : ContentView
         if (_busy) return;
         _busy = true;
         string? reply;
-        try
-        {
-            reply = await _store.FullnessAsync(moment, feeling);
-            _noticingFullness = false;
-        }
+        try { reply = await _store.FullnessAsync(moment, feeling); }
         catch (Exception) { reply = Replies.Failed; }
         finally { _busy = false; }
         // An answer nobody asked for is given further down the page, so its reply stays there too.
         if (moment == MealMoment.Anytime) _fullnessReply = reply;
         else _notice = reply;
-        if (reply == Replies.Failed) _noticingFullness = false;
         Render();
         if (reply is not null) SemanticScreenReader.Announce(reply);
     }
@@ -368,6 +406,7 @@ public sealed class TodayView : ContentView
 #if DEBUG
     /// <summary>For the simulator's pictures.</summary>
     public void ShowLower(bool end = false) => Loaded += async (_, _) => { await Task.Delay(1500); await _scroll.ScrollToAsync(0, end ? _scroll.ContentSize.Height : 640, false); };
+    public void ShowOpen(string? title) { _open = title ?? OutlookBuilder.CardFor(_store.Forecast!, DateTime.Now).Line(true); Render(); }
     public void ShowSleep() { Preferences.Set($"sleepTap:{Today}", nameof(SleepQuality.Ok)); _drawn = null; Render(); _sleepWhy!.IsVisible = true; }
 #endif
 

@@ -9,27 +9,21 @@
     {
         @if (!_dismissed && (s.CanAsk || s.NeedsHomeScreen))
         {
-            <section class="card soft stack" style="--gap:12px" aria-labelledby="notify-title">
-                <div class="row" style="--gap:10px;align-items:flex-start">
-                    <span class="tile" style="width:38px;height:38px;border-radius:50%"><Icon Name="bell" Size="18" /></span>
-                    <div class="stack" style="--gap:4px">
-                        <h2 class="title" id="notify-title">Get a heads-up before each craving window</h2>
-                        @if (s.NeedsHomeScreen)
-                        {
-                            <p class="body">On iPhone and iPad, add Salus to your Home Screen first: tap <b>Share</b>, then <b>Add to Home Screen</b>, and open Salus from there.</p>
-                        }
-                        else
-                        {
-                            <p class="body">Salus sends a heads-up 30 minutes before each craving window with an idea that fits, and one note in the evening for a short checkout.</p>
-                        }
-                    </div>
-                </div>
+            <Fold Title="@TodayText.HeadsUps">
+                @if (s.NeedsHomeScreen)
+                {
+                    <p class="body">On iPhone and iPad, add Salus to your Home Screen first: tap <b>Share</b>, then <b>Add to Home Screen</b>, and open Salus from there.</p>
+                }
+                else
+                {
+                    <p class="body">@TodayText.HeadsUpsBody</p>
+                }
                 @if (_message is not null) { <p class="small" role="status" style="font-weight:600;color:var(--link)">@_message</p> }
                 <div class="wrap">
                     @if (s.CanAsk) { <button class="btn btn-primary" style="width:auto;min-height:48px;font-size:16px" disabled="@_busy" @onclick="Enable">Turn on notifications</button> }
                     <button class="btn btn-plain muted" @onclick="Dismiss">Not now</button>
                 </div>
-            </section>
+            </Fold>
         }
     }
     else
