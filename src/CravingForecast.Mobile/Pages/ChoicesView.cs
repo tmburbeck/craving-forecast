@@ -280,8 +280,8 @@ internal sealed class SeedlingDrawing : IDrawable
 
         Fill("M94 -4C98 34 66 90 8 95C-46 98 -92 60 -96 8C-98 -44 -58 -92 -4 -96C52 -98 90 -52 94 -4Z", Theme.Sage);
         Fill("M-88 44C-50 34 -20 38 0 36C30 34 60 42 89 36C80 72 50 96 0 96C-48 96 -76 76 -88 44Z", light.Soil);
-        Line("M-84 54C-44 46 40 52 84 50M-74 68C-30 60 30 68 74 64", Theme.SoilLine.WithAlpha(.35f), 1);
-        Line("M0 38C-2 54 4 62 0 84M0 50C-12 58 -22 58 -34 70M0 54C12 60 22 62 32 74M-14 58C-18 66 -16 72 -20 80", Theme.SoilLine.WithAlpha(.8f), 2);
+        Line("M-84 54C-44 46 40 52 84 50M-74 68C-30 60 30 68 74 64", light.SoilLine.WithAlpha(.35f), 1);
+        Line("M0 38C-2 54 4 62 0 84M0 50C-12 58 -22 58 -34 70M0 54C12 60 22 62 32 74M-14 58C-18 66 -16 72 -20 80", light.SoilLine.WithAlpha(.8f), 2);
         Line("M0 40C4 16 -4 0 0 -22", Theme.Stem, 5);
         Leaf("M0 -20C-8 -56 -38 -72 -70 -66C-64 -34 -36 -12 0 -20Z", new RectF(-70, -68, 70, 50));
         Line("M0 -20C-24 -34 -44 -52 -64 -63M-18 -31L-22 -48M-32 -42L-38 -60M-20 -32L-38 -30M-35 -44L-52 -46", Theme.Sunlit.WithAlpha(.5f), 1.2f);

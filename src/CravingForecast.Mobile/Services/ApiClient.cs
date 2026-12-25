@@ -54,6 +54,9 @@ public sealed class ApiClient(HttpClient http, JsonSerializerOptions json)
     public Task<AsksDto?> SaveHelpedAsync(Guid loop, HelpedRequest what) => SendAsync<AsksDto>(HttpMethod.Post, $"api/me/loops/{loop}/helped", what);
     public Task<AsksDto?> SaveFullnessAsync(FullnessRequest answer) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/fullness", answer);
 
+    /// <summary>For people with Premium. The server refuses anyone else.</summary>
+    public Task<AsksDto?> PickLookAsync(SalusLook look) => SendAsync<AsksDto>(HttpMethod.Put, "api/me/look", new LookRequest(look));
+
     // Vesta, for people with Premium. The server refuses anyone else.
     public Task<VestaChatDto?> GetVestaAsync() => http.GetFromJsonAsync<VestaChatDto>("api/me/vesta", json);
     public Task<VestaChatDto?> TellVestaAsync(VestaTypedRequest typed) => SendAsync<VestaChatDto>(HttpMethod.Post, "api/me/vesta/typed", typed);

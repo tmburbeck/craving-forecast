@@ -14,11 +14,14 @@ public class App : Application
     {
         _services = services;
         UserAppTheme = AppTheme.Light; // the palette is designed for light mode
+        Theme.Wear(Session.Look);
         Resources = UI.Styles();
+        services.GetRequiredService<ForecastStore>().LookChanged += () => MainThread.BeginInvokeOnMainThread(Dress);
 
         // Signed out, by choice or because the server stopped accepting the session: back to the sign-in screen.
         services.GetRequiredService<AuthService>().SignedOut += deleted => MainThread.BeginInvokeOnMainThread(async () =>
         {
+            Wear(SalusLook.Garden);
             services.GetRequiredService<ForecastStore>().Reset();
             services.GetRequiredService<NudgeScheduler>().CancelAll(); // meal reminders would repeat for good
             if (Windows.Count == 0 || Windows[0].Page is SplashPage or AccountPage) return;
@@ -60,6 +63,24 @@ public class App : Application
         Windows[0].Page = page;
     }
 
+    private void Wear(SalusLook look)
+    {
+        Theme.Wear(look);
+        Resources = UI.Styles();
+    }
+
+    /// <summary>Puts on the look the account has, and draws the main screen again in it. A sheet that's open on top finishes first.</summary>
+    public void Dress()
+    {
+        if (Session.Look == Theme.Look || Windows.Count == 0) return;
+        var home = Windows[0].Page as HomePage;
+        if (home?.Navigation.ModalStack.Count > 0) return;
+        Wear(Session.Look);
+        if (home is null) return; // whatever comes next is drawn in it
+        _services.GetRequiredService<ForecastStore>().ForgetScreens();
+        Show<HomePage>(page => { if (home.ShowingInsights) page.ShowYours(); });
+    }
+
     private readonly TaskCompletionSource _checkInAsked = new();
     private bool _checkInWaiting;
 
@@ -93,6 +114,12 @@ public class App : Application
 #if DEBUG
         // Lets ios-launch-check.sh photograph screens it can't reach by tapping.
         var screen = Environment.GetEnvironmentVariable("SALUS_SCREEN");
+        if (screen is not null)
+        {
+            Session.Look = screen.StartsWith("ocean-") ? SalusLook.Ocean : SalusLook.Garden;
+            Wear(Session.Look);
+            screen = screen.Replace("ocean-", "");
+        }
         switch (screen)
         {
             case "slide-2": return new WelcomePage(1);
@@ -112,6 +139,7 @@ public class App : Application
             case "today-comfort": return Home(new AsksDto(true, null, Glp: ExampleGlp));
             case "today-lower": return Home(new AsksDto(true, null, Glp: ExampleGlp with { AskComfort = false })).Also(page => page.ShowLower());
             case "today-sleep": return Home().Also(page => page.ShowSleep());
+            case "insights-look": return Home().Also(page => page.ShowYours());
             case "insights": return Home().Also(page => page.ShowInsights());
             case "today-vesta": return Home(new AsksDto(true, null, Vesta: new(VestaTime.Dinner, ForecastStore.ExampleChat.Hello))).Also(page => page.ShowLower());
             case "vesta" or "vesta-type" or "vesta-end":

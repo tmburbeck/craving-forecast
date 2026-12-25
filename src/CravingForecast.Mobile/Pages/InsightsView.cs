@@ -16,6 +16,7 @@ public sealed class InsightsView : ContentView
     private readonly ContentView _noticing = new(); // drawn again when the forecast changes, so the rest holds still
     private readonly ScrollView _scroll;
     private readonly HelpingView _helping;
+    private readonly YoursView _yours;
     private ForecastDto? _drawn;
 
     public InsightsView(ForecastStore store, AuthService auth, NudgeScheduler nudges)
@@ -24,7 +25,8 @@ public sealed class InsightsView : ContentView
         _auth = auth;
         _nudges = nudges;
         _helping = new HelpingView(store);
-        var page = UI.Stack(20, _noticing, new WeeklyView(store), _helping, new YoursView(), new PhoneSettingsView(store, nudges), new NotificationChoicesView(store), new KeptAnswersView(store), new GlpSettingView(store), UI.Stack(0,
+        _yours = new YoursView(store);
+        var page = UI.Stack(20, _noticing, new WeeklyView(store), _helping, _yours, new PhoneSettingsView(store, nudges), new NotificationChoicesView(store), new KeptAnswersView(store), new GlpSettingView(store), UI.Stack(0,
             UI.WebLink("Help & FAQ", "help", color: Theme.Link),
             UI.WebLink("Find support", "support", color: Theme.Link),
             UI.Plain(AccountText.Link, async () => await Navigation.PushModalAsync(App.Instance.Create<YourAccountPage>()), Theme.Link).Also(b => b.HorizontalOptions = LayoutOptions.Center),
@@ -35,6 +37,16 @@ public sealed class InsightsView : ContentView
         Content = _scroll = new ScrollView { Content = page };
         store.Changed += () => MainThread.BeginInvokeOnMainThread(Render);
         Render();
+    }
+
+    /// <summary>Back to choosing a look, on a screen that was just drawn again in the new one. The weekly card above arrives a moment later, so it holds on briefly.</summary>
+    public void ShowYours()
+    {
+        var until = DateTime.Now.AddSeconds(3);
+        _scroll.PropertyChanged += async (_, e) =>
+        {
+            if (e.PropertyName == nameof(ScrollView.ContentSize) && DateTime.Now < until) await _scroll.ScrollToAsync(_yours, ScrollToPosition.End, false);
+        };
     }
 
 #if DEBUG

@@ -77,8 +77,8 @@ public sealed class StoryPage : ContentPage
 
     private Button Move(string text, int by)
     {
-        var button = UI.Plain(text, () => { if (by > 0 && _at == _story.Slides.Count - 1) Close(); else Go(by); }, by > 0 ? Theme.Ink : Theme.OnDark);
-        button.BackgroundColor = by > 0 ? Theme.Card : Theme.Card.WithAlpha(.16f);
+        var button = UI.Plain(text, () => { if (by > 0 && _at == _story.Slides.Count - 1) Close(); else Go(by); }, Theme.Ink);
+        button.BackgroundColor = Theme.Card;
         button.HeightRequest = 50;
         button.CornerRadius = 25;
         button.MinimumWidthRequest = 104;
@@ -110,7 +110,7 @@ public sealed class StoryPage : ContentPage
     {
         _at = at;
         var slide = _story.Slides[at];
-        _drawing.Art = StoryArt.For(slide);
+        _drawing.Art = StoryArt.For(slide, Theme.Look);
         _picture.Invalidate();
         var ink = Light.SkyInk;
         BackgroundColor = Light.Sky;
@@ -118,6 +118,8 @@ public sealed class StoryPage : ContentPage
         for (var i = 0; i < _bars.Count; i++) ((BoxView)_bars[i]).Color = ink.WithAlpha(i <= at ? 1 : .25f);
         SemanticProperties.SetDescription(_bars, $"Slide {at + 1} of {_story.Slides.Count}");
         _back.IsVisible = at > 0;
+        _back.TextColor = Light.OnSoil;
+        _back.BackgroundColor = Light.OnSoil.WithAlpha(.16f);
         _next.Text = at == _story.Slides.Count - 1 ? "Done" : "Next";
 
         Label Line(string text) => UI.Text(text, 19, Weight.Regular, ink).Also(l => l.LineHeight = 1.15);
@@ -138,7 +140,7 @@ public sealed class StoryPage : ContentPage
 
         _labels.Clear();
         foreach (var (_, text) in _drawing.Art.Labels)
-            _labels.Add(UI.Text(text, 14, Weight.SemiBold, Theme.OnDark).Also(l => l.HorizontalTextAlignment = TextAlignment.Center));
+            _labels.Add(UI.Text(text, 14, Weight.SemiBold, Light.OnSoil).Also(l => l.HorizontalTextAlignment = TextAlignment.Center));
         PlaceLabels();
 
         if (IsLoaded) UseBars();
@@ -224,7 +226,7 @@ internal sealed class StoryDrawing(float below = 0) : IDrawable
     /// <summary>How far the picture's bottom edge is under the screen's, or above it when negative.</summary>
     public float Below { get; set; } = below;
 
-    public StoryArt Art { get; set; } = StoryArt.For(new(StoryScene.Opening, "", []));
+    public StoryArt Art { get; set; } = StoryArt.For(new(StoryScene.Opening, "", []), Theme.Look);
 
     /// <summary>Wide screens get a middle-sized picture with the ground carried on beside it.</summary>
     public static double Scale(double width) => Math.Min(width / StoryArt.Width, 1.4);
@@ -252,7 +254,7 @@ internal sealed class StoryDrawing(float below = 0) : IDrawable
                 StoryPaint.FarHill => light.FarHill,
                 StoryPaint.Soil => light.Soil,
                 StoryPaint.Sun => light.Sun,
-                StoryPaint.Meadow => light.Plant1,
+                StoryPaint.Meadow => light.Edge,
                 StoryPaint.Hill => light.HillLow,
                 _ => light.Contour
             };
