@@ -50,6 +50,7 @@
             <li><b>Render</b> runs the Salus server, and <b>Supabase</b> stores its database, both in the United States.</li>
             <li><b>Cloudflare</b> delivers the web app. What you send to Salus, and your IP address, pass through it on the way to the server.</li>
             <li><b>Brevo</b> sends password reset emails and forwards contact-form messages. It sees the email addresses and what's in those emails.</li>
+            <li><b>GitHub</b> makes and stores any encrypted backups, described below.</li>
             <li><b>Your browser or phone maker's notification service</b> (Apple, Google or Mozilla) delivers notifications. Each notification is encrypted before it leaves Salus, so that service can't read it.</li>
         </ul>
         <p class="body">Salus would share data otherwise only if the law required it.</p>
@@ -69,7 +70,8 @@
         <p class="body">
             Your data is kept while you have an account. You can delete your account at any time from
             <b>Insights → Delete my account</b>. That erases your account and everything listed above from the database straight away,
-            and stops notifications on every device. It can't be undone.
+            and stops notifications on every device. It can't be undone. Salus may also keep encrypted backups, in case the database is lost.
+            Each one is deleted within 30 days, and with it any copy of what you erased.
         </p>
     </section>
 

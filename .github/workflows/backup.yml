@@ -1,0 +1,82 @@
+name: Back up the database
+
+# Never runs here: this repository is public, and so are its files. A small private repository runs it every night and
+# keeps the encrypted copies. README.md, "Backups", has the setup and how to restore.
+on:
+  workflow_call:
+    inputs:
+      restore-run:
+        description: The number of the run whose backup to restore. Empty makes a new backup.
+        type: string
+        default: ''
+    secrets:
+      DATABASE:
+        description: The live database's postgresql:// address. It's only read.
+        required: true
+      PASSPHRASE:
+        description: Locks the backups. Without it they can't be opened.
+        required: true
+      RESTORE_DATABASE:
+        description: Only for a restore, the postgresql:// address of a new, empty database.
+        required: false
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  PG_IMAGE: postgres:17
+  PASSPHRASE: ${{ secrets.PASSPHRASE }}
+
+jobs:
+  backup:
+    name: Back up
+    if: inputs.restore-run == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      scratch:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: scratch
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
+    steps:
+      - name: Check that this repository is private
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = true ] || { echo "Backups must live in a private repository." >&2; exit 1; }
+      - uses: actions/checkout@v5
+        with:
+          repository: tmburbeck/craving-forecast
+      - name: Copy the database, test the copy and lock it
+        env:
+          DATABASE: ${{ secrets.DATABASE }}
+          SCRATCH: postgresql://postgres:scratch@127.0.0.1:5432/postgres
+        run: bash .github/scripts/backup.sh save salus.backup
+      - uses: actions/upload-artifact@v4
+        with:
+          name: salus-backup
+          path: salus.backup
+          retention-days: 30
+          compression-level: 0
+
+  restore:
+    name: Restore
+    if: inputs.restore-run != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          repository: tmburbeck/craving-forecast
+      - uses: actions/download-artifact@v4
+        with:
+          name: salus-backup
+          run-id: ${{ inputs.restore-run }}
+          github-token: ${{ github.token }}
+      - name: Restore into the new database
+        env:
+          DATABASE: ${{ secrets.RESTORE_DATABASE }}
+        run: bash .github/scripts/backup.sh restore salus.backup

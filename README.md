@@ -113,12 +113,53 @@ Everything runs on free plans:
 | Variable | `API_ORIGIN` | Only if Render's address isn't the one in `cloudflare/wrangler.toml` |
 | Variable | `WEB_ADDRESS` | Only if the site's address isn't `https://<project>.pages.dev` |
 
+### Alerts
+
+- **When the server logs an error,** it emails `Contact__ForwardTo`, or `Alerts__To` if that's set: within a minute of the first, then at most once an hour. The email holds the wording from the code and the kind of error, never anything about a person. It needs the email settings above.
+- **When Salus doesn't answer,** `uptime.yml` opens an issue here, which GitHub emails to the repository's owner, and closes it once Salus is back. It looks every half hour. GitHub pauses scheduled workflows in a public repository after 60 days without activity. If that happens, turn it back on under Actions.
+
+### Backups
+
+Supabase's free plan makes no automatic backups. `backup.yml` makes one every night: it copies the database, restores the copy into an empty one to prove it works, and locks it with a passphrase. It runs from a private repository of yours, because files kept by this one are public. Backups are deleted after 30 days, which the privacy policy promises.
+
+**To set it up:**
+
+1. On GitHub, create a **private** repository, such as `salus-backups`.
+2. In its Settings → Secrets and variables → Actions, add `DATABASE` (the address in `ConnectionStrings__Salus`) and `PASSPHRASE` (a new one, 20 characters or more). Keep the passphrase in a password manager too: without it, no backup can be opened.
+3. Add this as `.github/workflows/backup.yml`, then choose **Actions → Back up Salus → Run workflow** to make the first one. GitHub emails you if a night fails.
+
+```yaml
+name: Back up Salus
+on:
+  schedule:
+    - cron: '20 9 * * *'
+  workflow_dispatch:
+    inputs:
+      restore-run:
+        description: To restore, the number at the end of a backup run's address
+permissions:
+  contents: read
+  actions: read
+jobs:
+  salus:
+    uses: tmburbeck/craving-forecast/.github/workflows/backup.yml@main
+    with:
+      restore-run: ${{ inputs.restore-run || '' }}
+    secrets:
+      DATABASE: ${{ secrets.DATABASE }}
+      PASSPHRASE: ${{ secrets.PASSPHRASE }}
+      RESTORE_DATABASE: ${{ secrets.RESTORE_DATABASE }}
+```
+
+**To restore,** create a new Supabase project and save its address as the secret `RESTORE_DATABASE`. Run the workflow with the number of the backup's run, then set `ConnectionStrings__Salus` in Render to the new address. A restore never writes to a database that already holds Salus, so the live one can't be overwritten.
+
 ## Endpoints
 
 Everything under `/api/me` needs a signed-in user (the apps send `Authorization: Bearer <accessToken>`; the web app uses the `salus.auth` cookie from `/api/auth/login?useCookies=true`) and only ever touches that user's data.
 
 | Method | Path | Purpose |
 |---|---|---|
+| GET | `/api/health`, `/api/health/database` | Whether the server is up, and whether its database answers. No sign-in |
 | POST | `/api/auth/register` | Create an account (email + password of 10+ characters) |
 | POST | `/api/auth/login` | Sign in → `accessToken` (1 hour) + `refreshToken` |
 | POST | `/api/auth/refresh` | Swap a refresh token for new tokens |
