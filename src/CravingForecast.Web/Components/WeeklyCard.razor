@@ -6,7 +6,7 @@
 @if (_ready)
 {
     <section class="card weekly light-dawn" aria-labelledby="weekly-title">
-        <StoryPicture Art="Opening" />
+        <StoryPicture Art="StoryArt.For(Opening, State.Look)" />
         <div class="stack" style="--gap:6px">
             <h2 class="title" id="weekly-title">@WeeklyText.CardTitle</h2>
             <p>@(_trying is { } t ? WeeklyText.CardTrying(t) : WeeklyText.CardLine)</p>
@@ -16,7 +16,7 @@
 }
 
 @code {
-    private static readonly StoryArt Opening = StoryArt.For(new(StoryScene.Opening, "", []));
+    private static readonly StorySlide Opening = new(StoryScene.Opening, "", []);
 
     private bool _ready;
     private string? _trying;

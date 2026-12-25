@@ -562,6 +562,16 @@ me.MapPost("/vesta/typed", async (VestaTypedRequest r, ClaimsPrincipal user, IUs
     : !Enum.IsDefined(r.Time) || string.IsNullOrWhiteSpace(r.Text) || r.Text.Length > VestaReply.Longest ? Invalid("text", "Type a few words.")
     : Results.Ok(VestaFoods.Answer(r.Text, svc.VestaNow(u, r.Time))));
 
+// ---------- How Salus looks, for people with Premium ----------
+me.MapPut("/look", async (LookRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
+{
+    if (!Enum.IsDefined(r.Look)) return Invalid("look", "Pick one of the looks.");
+    if (await store.GetAsync(UserId(user)) is not { } now) return Results.NotFound();
+    if (!svc.HasPremium(now, user)) return Results.StatusCode(StatusCodes.Status403Forbidden);
+    var dto = await store.UpdateAsync(UserId(user), u => { u.Look = r.Look; return svc.Asks(u, user); });
+    return dto is null ? Results.NotFound() : Results.Ok(dto);
+});
+
 // ---------- Nudges for the device to schedule as local notifications ----------
 me.MapGet("/nudges", async (int? days, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
     await store.GetAsync(UserId(user)) is { } u

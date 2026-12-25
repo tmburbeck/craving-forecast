@@ -1,50 +1,104 @@
 @* The day as a landscape: hills rise where cravings tend to show up, and the sun sits on the hour being looked at.
-   Plants open as the day goes by. They follow the clock only, never what someone did, so nothing here is a reward and nothing wilts. *@
+   Plants open as the day goes by. They follow the clock only, never what someone did, so nothing here is a reward and nothing wilts.
+   With the ocean look the hills are swells, a boat sits on the hour, and the sun crosses the sky above them. *@
+@inject AppState State
 
 <div class="land" aria-hidden="@(OnLook.HasDelegate ? null : "true")">
-    <svg class="layer far" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-            <linearGradient id="@Id("mist")" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--sky)" stop-opacity="0" /><stop offset="1" style="stop-color:var(--sky)" stop-opacity=".5" /></linearGradient>
-        </defs>
-        <path class="fill" d="@DayLandscape.Closed(DayLandscape.FarHill)" style="fill:var(--far-hill)" opacity=".5" />
-        <path class="fill" d="@DayLandscape.Closed(DayLandscape.BackHill)" style="fill:var(--far-hill)" />
-        @for (var i = 0; i < 4; i++) { <path class="line" d="@DayLandscape.BackHill" transform="translate(0 @(8 + i * 9))" opacity="@N(.16 - i * .033)" /> }
-        <rect y="110" width="1000" height="110" fill="url(#@Id("mist"))" />
-    </svg>
-
-    <span class="sun" style="--x:@Percent(_land.Curve.Along(Hour));--y:@Percent(_land.Y(Hour) / 300)" aria-hidden="true"></span>
-
-    <svg class="layer" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-            <linearGradient id="@Id("hill")" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="65" y2="165"><stop offset="0" style="stop-color:var(--hill-high)" /><stop offset="1" style="stop-color:var(--hill-low)" /></linearGradient>
-            <linearGradient id="@Id("foot")" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="165" y2="250"><stop offset="0" style="stop-color:var(--shade)" stop-opacity="0" /><stop offset="1" style="stop-color:var(--shade)" stop-opacity=".34" /></linearGradient>
-        </defs>
-        <path d="@DayLandscape.Closed(_land.Ridge)" fill="url(#@Id("hill"))" />
-        @for (var i = 0; i < 9; i++) { <path class="line" d="@_land.Ridge" transform="translate(0 @(8 + i * 11))" opacity="@N(.42 - i * .037)" /> }
-        <path d="@DayLandscape.Closed(_land.Ridge)" fill="url(#@Id("foot"))" />
-    </svg>
-
-    @foreach (var (x, roomy) in DayLandscape.Trees)
+    @if (Ocean)
     {
-        <svg class="trees @(roomy ? "roomy" : "")" viewBox="0 0 60 40" style="left:@Percent(x);top:69%" aria-hidden="true"><path d="@DayLandscape.TreeShape" /></svg>
+        <span class="sun" style="--x:@Percent(_land.Curve.Along(Hour));--y:@Percent((Shore.SunY(_land.Curve.Along(Hour)) + 16) / 300)" aria-hidden="true"></span>
+        <svg class="gulls" viewBox="0 0 40 14" style="left:70%;top:21%" aria-hidden="true"><path d="@Shore.Gulls" /></svg>
+        <svg class="headland" viewBox="0 0 120 70" style="left:13%;top:@Percent(Shore.Horizon / 300)" aria-hidden="true">
+            <circle class="beam" cx="56" cy="11.5" r="17" />
+            <path class="fill rock" d="@Shore.Headland" /><path class="tower" d="@Shore.Tower" /><path class="band" d="@Shore.Band" /><path class="lamp" d="@Shore.Lamp" /><path class="band" d="@Shore.Roof" />
+        </svg>
+        <svg class="layer" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+                <linearGradient id="@Id("sea")" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="128" y2="210"><stop offset="0" style="stop-color:var(--far-hill)" /><stop offset="1" style="stop-color:var(--hill-high)" /></linearGradient>
+            </defs>
+            <rect y="@N(Shore.Horizon)" width="1000" height="172" fill="url(#@Id("sea"))" />
+            @for (var i = 0; i < 5; i++) { <path class="line" d="M0 0H1000" transform="translate(0 @N(Shore.Horizon + 5 + i * (6 + i)))" stroke-dasharray="@(60 + i * 34) @(26 + i * 8) @(18 + i * 9) @(40 + i * 6)" opacity="@N(.6 - i * .07)" /> }
+        </svg>
+        <svg class="glint" viewBox="-40 0 80 44" style="left:@Percent(_land.Curve.Along(Hour));top:@Percent(Shore.Horizon / 300)" aria-hidden="true"><path d="M-17 3H17M-22 9H9M13 9H24M-13 15H20M-26 22H-6M0 22H15M-10 29H10M-4 37H15" /></svg>
+        <svg class="boat" viewBox="0 0 44 46" style="left:@Percent(_land.Curve.Along(Hour));top:@Percent((Shore.Y(_land, Hour) + 2) / 300);--lean:@N(Shore.Lean(_land, Hour))deg" aria-hidden="true">
+            <path class="mast" d="@Shore.Mast" /><path class="sail" d="@Shore.MainSail" /><path class="sail jib" d="@Shore.Jib" /><path class="hull" d="@Shore.Hull" />
+        </svg>
+        <svg class="layer" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+                <linearGradient id="@Id("swell")" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="95" y2="235"><stop offset="0" style="stop-color:var(--hill-high)" /><stop offset=".55" style="stop-color:var(--hill-low)" /><stop offset="1" style="stop-color:var(--hill-high)" /></linearGradient>
+            </defs>
+            <path d="@DayLandscape.Closed(_water[0])" fill="url(#@Id("swell"))" />
+            @for (var i = 1; i < _water.Length; i++) { <path class="line" d="@_water[i]" opacity="@N(.62 - i * .05)" /> }
+            <path class="crest" d="@_water[0]" />
+        </svg>
+    }
+    else
+    {
+        <svg class="layer far" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+                <linearGradient id="@Id("mist")" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--sky)" stop-opacity="0" /><stop offset="1" style="stop-color:var(--sky)" stop-opacity=".5" /></linearGradient>
+            </defs>
+            <path class="fill" d="@DayLandscape.Closed(DayLandscape.FarHill)" style="fill:var(--far-hill)" opacity=".5" />
+            <path class="fill" d="@DayLandscape.Closed(DayLandscape.BackHill)" style="fill:var(--far-hill)" />
+            @for (var i = 0; i < 4; i++) { <path class="line" d="@DayLandscape.BackHill" transform="translate(0 @(8 + i * 9))" opacity="@N(.16 - i * .033)" /> }
+            <rect y="110" width="1000" height="110" fill="url(#@Id("mist"))" />
+        </svg>
+
+        <span class="sun" style="--x:@Percent(_land.Curve.Along(Hour));--y:@Percent(_land.Y(Hour) / 300)" aria-hidden="true"></span>
+
+        <svg class="layer" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+                <linearGradient id="@Id("hill")" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="65" y2="165"><stop offset="0" style="stop-color:var(--hill-high)" /><stop offset="1" style="stop-color:var(--hill-low)" /></linearGradient>
+                <linearGradient id="@Id("foot")" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="165" y2="250"><stop offset="0" style="stop-color:var(--shade)" stop-opacity="0" /><stop offset="1" style="stop-color:var(--shade)" stop-opacity=".34" /></linearGradient>
+            </defs>
+            <path d="@DayLandscape.Closed(_land.Ridge)" fill="url(#@Id("hill"))" />
+            @for (var i = 0; i < 9; i++) { <path class="line" d="@_land.Ridge" transform="translate(0 @(8 + i * 11))" opacity="@N(.42 - i * .037)" /> }
+            <path d="@DayLandscape.Closed(_land.Ridge)" fill="url(#@Id("foot"))" />
+        </svg>
+
+        @foreach (var (x, roomy) in DayLandscape.Trees)
+        {
+            <svg class="trees @(roomy ? "roomy" : "")" viewBox="0 0 60 40" style="left:@Percent(x);top:69%" aria-hidden="true"><path d="@DayLandscape.TreeShape" /></svg>
+        }
     }
 
-    @foreach (var p in DayLandscape.Plants)
+    @if (Ocean)
     {
-        <PlantArt Plant="p" Open="_land.Opened(Hour, p.X)" Place="@($"left:{Percent(p.X)};top:{Percent((DayLandscape.Ground(p.X) + 9) / 300)}")" />
+        <svg class="layer shore" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
+            <path d="@DayLandscape.Closed(Shore.Foam)" style="fill:var(--foam)" opacity=".55" transform="translate(0 -7)" />
+            <path class="fill" d="@DayLandscape.Closed(Shore.Foam)" style="fill:var(--soil)" />
+            <path d="@Shore.Foam" transform="translate(0 7)" fill="none" style="stroke:var(--soil-shade)" stroke-width="13" opacity=".13" />
+            <path d="@Shore.Foam" fill="none" style="stroke:var(--foam)" stroke-width="5" stroke-linecap="round" />
+            <path d="@Shore.Tide" transform="translate(0 7)" fill="none" style="stroke:var(--foam)" stroke-width="1.6" opacity=".6" />
+            <path d="@Shore.Tide" transform="translate(0 30)" fill="none" style="stroke:var(--soil-line)" opacity=".5" />
+        </svg>
+        @foreach (var p in DayLandscape.PlantsOf(SalusLook.Ocean))
+        {
+            <PlantArt Plant="p" Open="_land.Opened(Hour, p.X)" Place="@($"left:{Percent(p.X)};top:{Percent((DayLandscape.Ground(p.X) + 15) / 300)}")" />
+        }
+        @foreach (var (p, i) in DayLandscape.Plants.Where(p => p.Stem.Length > 0).Select((p, i) => (p, i)))
+        {
+            <svg class="root find @(p.Roomy ? "roomy" : "")" style="left:@Percent(p.X + .022);top:@Percent((DayLandscape.Ground(p.X) + 17 + i % 2 * 5) / 300)" aria-hidden="true"><path d="@Shore.Finds[i % 3]" transform="rotate(@(i * 47 % 60 - 30) 0 6) scale(.9)" /></svg>
+        }
     }
-
-    <svg class="layer" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
-        <path class="fill" d="@DayLandscape.Closed(DayLandscape.FrontHill)" style="fill:var(--soil)" />
-        <path d="@DayLandscape.FrontHill" transform="translate(0 17)" fill="none" style="stroke:var(--soil-line)" opacity=".3" />
-        <path d="@DayLandscape.FrontHill" transform="translate(0 24)" fill="none" style="stroke:var(--soil-shade)" stroke-width="5" opacity=".2" />
-        <path d="@DayLandscape.FrontHill" transform="translate(0 41)" fill="none" style="stroke:var(--soil-line)" opacity=".2" />
-        <path class="fill" d="@DayLandscape.FrontHill" fill="none" style="stroke:var(--plant-1)" stroke-width="9" />
-        <path d="@DayLandscape.FrontHill" transform="translate(0 -3.5)" fill="none" style="stroke:var(--sunlit)" stroke-width="1.4" stroke-dasharray="2 5 1 7" opacity=".5" />
-    </svg>
-    @foreach (var p in DayLandscape.Plants.Where(p => p.Stem.Length > 0))
+    else
     {
-        <svg class="root @(p.Roomy ? "roomy" : "")" style="left:@Percent(p.X);top:@Percent((DayLandscape.Ground(p.X) + 8) / 300)" aria-hidden="true"><path d="@DayLandscape.RootShape" /></svg>
+        @foreach (var p in DayLandscape.Plants)
+        {
+            <PlantArt Plant="p" Open="_land.Opened(Hour, p.X)" Place="@($"left:{Percent(p.X)};top:{Percent((DayLandscape.Ground(p.X) + 9) / 300)}")" />
+        }
+        <svg class="layer" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
+            <path class="fill" d="@DayLandscape.Closed(DayLandscape.FrontHill)" style="fill:var(--soil)" />
+            <path d="@DayLandscape.FrontHill" transform="translate(0 17)" fill="none" style="stroke:var(--soil-line)" opacity=".3" />
+            <path d="@DayLandscape.FrontHill" transform="translate(0 24)" fill="none" style="stroke:var(--soil-shade)" stroke-width="5" opacity=".2" />
+            <path d="@DayLandscape.FrontHill" transform="translate(0 41)" fill="none" style="stroke:var(--soil-line)" opacity=".2" />
+            <path class="fill" d="@DayLandscape.FrontHill" fill="none" style="stroke:var(--plant-1)" stroke-width="9" />
+            <path d="@DayLandscape.FrontHill" transform="translate(0 -3.5)" fill="none" style="stroke:var(--sunlit)" stroke-width="1.4" stroke-dasharray="2 5 1 7" opacity=".5" />
+        </svg>
+        @foreach (var p in DayLandscape.Plants.Where(p => p.Stem.Length > 0))
+        {
+            <svg class="root @(p.Roomy ? "roomy" : "")" style="left:@Percent(p.X);top:@Percent((DayLandscape.Ground(p.X) + 8) / 300)" aria-hidden="true"><path d="@DayLandscape.RootShape" /></svg>
+        }
     }
 
     @if (OnLook.HasDelegate)

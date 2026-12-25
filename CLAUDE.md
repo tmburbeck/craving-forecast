@@ -21,5 +21,5 @@ Salus is for people who are tired of counting and tracking. Keep it plain and wa
 # Gotchas
 - `Core` has no dependencies and is shared by the server, web and phone apps, so its wording appears in all three.
 - The phone app has its own copies of some screen text in `src/CravingForecast.Mobile/Pages`.
-- Web colors, fonts and textures live only in `wwwroot/css/theme.css`. Screens and artwork use its names, so a second theme stays possible.
+- Web colors, fonts and textures live only in `wwwroot/css/theme.css` (garden) and `wwwroot/css/ocean.css`. Screens and artwork use their names, so a new name goes in both, and a new picture needs a look at both.
 - On Today, plants follow the time of day, never what someone did. Growth isn't a reward and nothing wilts.

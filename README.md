@@ -190,6 +190,7 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 | GET | `/api/me/week` | The weekly look back: a few slides about the last full week, or none when it holds too few answers |
 | PUT | `/api/me/week/experiment` | Takes on the last slide's idea for a week (`try`), or lets it go. The next story says what changed |
 | GET | `/api/me/vesta` | Premium only: the chat with Vesta that fits the time of day, with every line and reply |
+| PUT | `/api/me/look` | Premium only: `Garden` or `Ocean`. The look worn comes back with `/asks` |
 | POST | `/api/me/vesta/typed` | Premium only: Vesta's answer to a typed food or anything else. The text isn't kept |
 | GET | `/api/me/nudges?days=7` | Upcoming nudges for the phone to schedule |
 | GET | `/api/push/public-key` | VAPID public key for Web Push |
@@ -210,6 +211,7 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 - **Health data stays coarse.** The phone sends only `Poor / Ok / Good` and `Low / Normal / High`, never raw sleep or step counts. Calendar event details never leave the device; only a back-to-back yes/no is sent. Apple Health, the calendar and notifications are each off until someone turns them on, and the phone's own permission prompt comes only after that tap.
 - **Sleep shows as a dot and a word**, never hours: Rested, A bit short or Short. Time asleep from a phone is sorted by the 2015 consensus of US sleep researchers: 7 hours or more, between 6 and 7, and 6 or fewer.
 - **Vesta** is a warm companion for accounts with Premium; the server refuses everyone else, and the apps show them nothing. Her chats are written ahead of time in `Api/VestaChats.cs` and filled in from what the person already told Salus; no AI service is involved. `Api/VestaFoods.cs` answers what people type. An account has Premium when its saved state says so or its email is in `Premium__Testers`.
+- **Looks.** Salus is drawn as a garden, or as an ocean for accounts with Premium (`/api/me/look`; the server refuses everyone else). `theme.css` and `ocean.css` give the same names different colors and textures, and `Core/Looks.cs` holds the shapes only the ocean has: swells for hills, and a boat that sits on the hour being looked at. The account keeps the choice and each browser remembers it, so the right look is there before the app has loaded. The phone app shows the garden for now.
 - **Today says little until asked.** Below the hills there's one small question at most, then single lines that open in place, one at a time (`Fold.razor` on the web, `Fold` in `TodayView.cs` on the phone). Something new for Today is another line, not another card.
 - **Daily tips** are a fixed list in `Core/DailyTips.cs`, each written from the source it links to. The rules for adding one are at the top of that file, and `DailyTipTests` checks the ones a test can.
 - **Health Connect (Android)** is stubbed. Android users get the morning sleep tap instead. See `HealthConnectSignals.cs` for wiring it up.

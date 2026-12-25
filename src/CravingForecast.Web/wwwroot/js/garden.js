@@ -22,7 +22,24 @@
     return el;
   }
 
+  // ---------- The look (theme.css, ocean.css) ----------
+
+  const root = document.documentElement;
+  const look = () => root.dataset.look ?? null;
+  const ocean = () => look() === 'ocean';
+  function wear(name) {
+    if (name === 'garden') delete root.dataset.look; else root.dataset.look = name;
+    try { if (name === 'garden') localStorage.removeItem('salus.look'); else localStorage.setItem('salus.look', name); } catch { /* storage is blocked: it arrives with the first answer instead */ }
+    document.querySelector('meta[name=theme-color]').content = getComputedStyle(root).getPropertyValue('--page').trim();
+  }
+
   // ---------- Vines ----------
+
+  // What grows along a stem: leaves and petals, or seaweed and shells.
+  const garlands = {
+    garden: ['M0 0C4 -9 14 -9 21 0C14 8 4 7 0 0Z', 'M0 0C2 -9 13 -10 14 -2C20 -1 18 9 11 7C6 11 -1 6 0 0Z'],
+    ocean: ['M0 0C5 -7 10 -5 14 -3C19 -1 23 -5 28 -4C25 2 19 5 14 4C8 3 4 5 0 0Z', 'M0 0L5 -8A9 9 0 1 1 6 8Z']
+  };
 
   /** A point and direction for any distance along the outline of a rounded box, clockwise from its bottom-left corner. */
   function outline(w, h, r) {
@@ -50,7 +67,7 @@
     const svg = document.createElementNS(svgNs, 'svg');
     svg.setAttribute('aria-hidden', 'true');
     const { length, at } = outline(w, h, Math.min(28, h / 2));
-    const end = length * 0.505;
+    const end = length * 0.505, [leaf, flower] = garlands[ocean() ? 'ocean' : 'garden'];
     for (const way of [1, -1]) {
       const along = s => {
         const a = at(way * s), b = at(way * (s + 1)), dx = b[0] - a[0], dy = b[1] - a[1], wander = 3.2 * Math.sin(s / 17);
@@ -65,7 +82,7 @@
         const g = add(svg, 'g', { transform: `translate(${round(x)} ${round(y)}) rotate(${round(angle + (i % 2 ? 48 : -48))}) scale(${round(size)})` });
         const wait = `${(0.05 + s / end * 0.8).toFixed(2)}s`;
         add(g, 'path', {
-          d: petal ? 'M0 0C2 -9 13 -10 14 -2C20 -1 18 9 11 7C6 11 -1 6 0 0Z' : 'M0 0C4 -9 14 -9 21 0C14 8 4 7 0 0Z',
+          d: petal ? flower : leaf,
           class: `leaf ${petal ? 'petal' : i % 2 ? 'leaf-2' : 'leaf-1'}`, style: `--wait:${wait};animation-delay:${wait}`
         });
       }
@@ -209,21 +226,8 @@
   const order = ['today', 'insights', 'checkin', 'checkin/unsure', 'checkin/eat', 'checkin/pull', 'checkin/wave', 'checkin/done'];
   const placeOf = url => order.indexOf(new URL(url, document.baseURI).pathname.replace(/^\/|\/$/g, ''));
 
-  /** Called just before the app moves to another screen: keeps a picture of the old one and pulls the new one in over it. */
-  function turnPage(target) {
-    const main = document.querySelector('.shell > main'), stage = document.querySelector('.turn-stage');
-    const from = placeOf(location.href), to = placeOf(target);
-    if (!main || !stage || from < 0 || to < 0 || from === to || still.matches || document.hidden) return;
-    const way = to > from ? 1 : -1, width = innerWidth, height = innerHeight;
-
-    const old = main.cloneNode(true);
-    old.setAttribute('inert', '');
-    old.style.top = `${-scrollY}px`;
-    stage.replaceChildren(old);
-
-    const svg = document.createElementNS(svgNs, 'svg');
-    svg.setAttribute('class', 'turn-edge');
-    svg.setAttribute('aria-hidden', 'true');
+  /** The edge of the page turn in the garden: a vine with leaves on both sides. */
+  function vineEdge(svg, way, height) {
     const sway = y => 9 * Math.sin(y / 46);
     let d = `M0 ${height}`;
     for (let y = height - 10; y >= -40; y -= 14) d += `L${round(sway(y))} ${y}`;
@@ -240,6 +244,39 @@
       add(g, 'path', { d: 'M4 0Q40 -5 78 0', class: 'rib', 'stroke-width': 2 });
       add(g, 'path', { d: 'M16 -1L26 -17M30 -2L43 -22M46 -2L59 -20M61 -2L71 -13M20 0L31 15M35 0L48 18M50 0L63 15', class: 'rib', 'stroke-width': 1.1, opacity: 0.75 });
     }
+  }
+
+  /** And on the ocean: a wave that breaks both ways, so it hides the seam whichever side it comes from. */
+  function waveEdge(svg, height) {
+    const edge = (side, reach, lift) => {
+      let d = `M0 ${height + 60}`;
+      for (let y = height + 60; y >= -60; y -= 6) d += `L${round(side * (reach + 13 * Math.sin(y / 61 + side) + lift * Math.abs(Math.sin(y / 23 + side))))} ${y}`;
+      return `${d}L0 -60Z`;
+    };
+    for (const [kind, reach, lift] of [['foam', 78, 13], ['wave-2', 66, 11], ['foam', 47, 8], ['wave-3', 41, 8]])
+      for (const side of [-1, 1]) add(svg, 'path', { d: edge(side, reach, lift), class: kind });
+    for (let i = 0; i < height / 21; i++) {
+      const side = i % 2 ? 1 : -1;
+      add(svg, 'circle', { class: 'foam', cx: round(side * (92 + (i * 37) % 26)), cy: i * 21, r: round(1.5 + (i * 13) % 5) });
+    }
+  }
+
+  /** Called just before the app moves to another screen: keeps a picture of the old one and pulls the new one in over it. */
+  function turnPage(target) {
+    const main = document.querySelector('.shell > main'), stage = document.querySelector('.turn-stage');
+    const from = placeOf(location.href), to = placeOf(target);
+    if (!main || !stage || from < 0 || to < 0 || from === to || still.matches || document.hidden) return;
+    const way = to > from ? 1 : -1, width = innerWidth, height = innerHeight;
+
+    const old = main.cloneNode(true);
+    old.setAttribute('inert', '');
+    old.style.top = `${-scrollY}px`;
+    stage.replaceChildren(old);
+
+    const svg = document.createElementNS(svgNs, 'svg');
+    svg.setAttribute('class', 'turn-edge');
+    svg.setAttribute('aria-hidden', 'true');
+    if (ocean()) waveEdge(svg, height); else vineEdge(svg, way, height);
     stage.after(svg);
 
     const timing = { duration: 950, easing: 'cubic-bezier(.65, 0, .35, 1)' };
@@ -273,5 +310,5 @@
   /** Shows the newest line of a chat. */
   const toEnd = el => { if (el) el.scrollTop = el.scrollHeight; };
 
-  window.salusGarden = { turnPage, blowAway, onReturn, toEnd, still: () => still.matches };
+  window.salusGarden = { look, wear, turnPage, blowAway, onReturn, toEnd, still: () => still.matches };
 })();

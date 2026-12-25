@@ -1038,6 +1038,8 @@ try {
     if (asks.vesta) throw new Error('the server sent her opening line');
     const refused = await ctx.request.get(`${base}/api/me/vesta`);
     if (refused.status() !== 403) throw new Error(`her chat answered ${refused.status()}`);
+    const dry = await ctx.request.put(`${base}/api/me/look`, { data: { look: 'Ocean' } });
+    if (asks.look || dry.status() !== 403) throw new Error('a free account was offered the ocean look');
     expecting403 = true; // the browser logs it
     await page.goto(`${base}/vesta`);
     await page.waitForURL('**/today');
@@ -1047,7 +1049,7 @@ try {
   // An account the server's Premium:Testers setting names. Unset: this part is skipped.
   const vestaEmail = process.env.VESTA_EMAIL;
   if (!vestaEmail) console.log('skip  Vesta (set VESTA_EMAIL to an account named in Premium__Testers)');
-  else await step('someone with Premium talks with Vesta, by tapping and by typing a food', async () => {
+  else await step('someone with Premium talks with Vesta, by tapping and by typing a food, and picks the ocean look', async () => {
     const hers = await browser.newContext({ viewport: sizes.phone, ...context });
     const post = (url, data) => hers.request.post(`${base}/api/${url}`, { data });
     const account = { email: vestaEmail, password: 'correct horse battery' };
@@ -1115,6 +1117,30 @@ try {
     await talk.getByRole('link', { name: 'Back to my day' }).click();
     await talk.waitForURL('**/today');
     await card.getByText("The fire's still going").waitFor();
+
+    // The ocean look: picked in Insights, everywhere at once, and there from the first moment next time.
+    const worn = () => talk.evaluate(() => document.documentElement.dataset.look ?? 'garden');
+    await talk.goto(`${base}/insights`);
+    const looks = talk.getByRole('group', { name: 'The look of Salus' });
+    await looks.getByRole('button', { name: 'Ocean' }).click();
+    await looks.getByRole('button', { name: 'Ocean', pressed: true }).waitFor();
+    if (await worn() !== 'ocean') throw new Error('the ocean look was picked but not put on');
+    await settled(talk);
+    await looks.scrollIntoViewIfNeeded();
+    await talk.screenshot({ path: `${out}/ocean-pick-phone.png` });
+    await talk.goto(`${base}/today`, { waitUntil: 'commit' });
+    await talk.locator('#intro').waitFor({ state: 'attached' });
+    if (await worn() !== 'ocean') throw new Error('the garden showed before the ocean look');
+    await talk.locator('.boat').first().waitFor();
+    await settled(talk);
+    await talk.screenshot({ path: `${out}/ocean-today-phone.png` });
+    await talk.setViewportSize(sizes.desktop);
+    await settled(talk);
+    await talk.screenshot({ path: `${out}/ocean-today-desktop.png` });
+    await talk.goto(`${base}/insights`);
+    await looks.getByRole('button', { name: 'Garden' }).click();
+    await looks.getByRole('button', { name: 'Garden', pressed: true }).waitFor();
+    if (await worn() !== 'garden') throw new Error('the garden did not come back');
     await hers.close();
   });
 

@@ -139,6 +139,8 @@ public sealed class Api(HttpClient http)
 
     public Task<VestaChatDto> TellVestaAsync(VestaTypedRequest r) => SendAsync<VestaChatDto>(HttpMethod.Post, "api/me/vesta/typed", r);
 
+    public Task<AsksDto> PickLookAsync(SalusLook look) => SendAsync<AsksDto>(HttpMethod.Put, "api/me/look", new LookRequest(look));
+
     // ---------- GLP-1 mode ----------
 
     public Task<AsksDto> SetGlpAsync(GlpStage stage) => SendAsync<AsksDto>(HttpMethod.Put, "api/me/glp", new GlpStageRequest(stage));

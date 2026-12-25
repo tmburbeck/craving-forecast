@@ -1,17 +1,42 @@
 using CravingForecast.Core;
 using CravingForecast.Core.Contracts;
 using CravingForecast.Core.Presentation;
+using Microsoft.JSInterop;
 
 namespace CravingForecast.Web.Services;
 
 /// <summary>Who is signed in and today's forecast, shared by every screen so they redraw together.</summary>
-public sealed class AppState(Api api)
+public sealed class AppState(Api api, IJSRuntime js)
 {
     public MeResponse? Me { get; private set; }
     public ForecastDto? Forecast { get; private set; }
 
     /// <summary>What Salus may keep and what it would like to ask. Null when the server couldn't say, and then it asks and keeps nothing.</summary>
-    public AsksDto? Asks { get; private set; }
+    public AsksDto? Asks
+    {
+        get;
+        private set
+        {
+            field = value;
+            if (value is not null) Wear(value.Look ?? SalusLook.Garden);
+        }
+    }
+
+    /// <summary>What Salus is drawn as. This device remembers it, so the right one is there from the first moment (index.html).</summary>
+    public SalusLook Look { get; private set; } = Enum.TryParse<SalusLook>(((IJSInProcessRuntime)js).Invoke<string?>("salusGarden.look"), true, out var worn) ? worn : SalusLook.Garden;
+
+    private void Wear(SalusLook look)
+    {
+        if (look == Look) return;
+        Look = look;
+        ((IJSInProcessRuntime)js).InvokeVoid("salusGarden.wear", look.ToString().ToLowerInvariant());
+    }
+
+    public async Task PickLookAsync(SalusLook look)
+    {
+        Asks = await api.PickLookAsync(look);
+        Changed?.Invoke();
+    }
 
     private long? _askedAt;
     private DateOnly? _loadedOn;
@@ -216,6 +241,7 @@ public sealed class AppState(Api api)
         Forecast = null;
         CheckoutBody = false;
         Asks = null;
+        Wear(SalusLook.Garden);
         _askedAt = null;
         WaveLevel = null;
         HelpedBefore = null;

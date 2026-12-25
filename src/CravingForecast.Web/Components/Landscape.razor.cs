@@ -1,4 +1,5 @@
 using System.Globalization;
+using CravingForecast.Core;
 using CravingForecast.Core.Contracts;
 using CravingForecast.Core.Presentation;
 using Microsoft.AspNetCore.Components;
@@ -18,16 +19,23 @@ public partial class Landscape
     /// <summary>Leave this out for a picture nobody can move.</summary>
     [Parameter] public EventCallback<double> OnLook { get; set; }
 
+    /// <summary>Draws this look whatever Salus is wearing, for choosing between them.</summary>
+    [Parameter] public SalusLook? As { get; set; }
+
+    private bool Ocean => (As ?? State.Look) == SalusLook.Ocean;
+
     private static int _count;
     private readonly int _me = ++_count; // two landscapes can be on the page at once, so their gradients need their own names
     private ForecastDto? _drawn;
     private DayLandscape _land = default!;
+    private string[] _water = [];
 
     protected override void OnParametersSet()
     {
         if (ReferenceEquals(_drawn, Forecast)) return;
         _drawn = Forecast;
         _land = new DayLandscape(Forecast);
+        _water = [.. Enumerable.Range(0, 8).Select(i => Shore.Water(_land, i))];
     }
 
     /// <summary>The color of the light at an hour, as a class from theme.css.</summary>

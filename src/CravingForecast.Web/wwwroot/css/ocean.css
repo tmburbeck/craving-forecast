@@ -1,0 +1,37 @@
+/* The ocean look, for people with Premium: theme.css's names with other values. Whatever the garden file adds or renames, this one does too.
+   The attribute sits on <html> (index.html, salusGarden.wear), and on the small pictures someone chooses between (LookCard.razor). */
+
+[data-look="ocean"] {
+  /* Paper */
+  --page: #E9ECE7; --card: #FAFAF5; --sage: #BDD0CC; --chip: #D0DCD9; --soft: #DCE5E2; --border: #C6D2CF; --outline: #6A7F83;
+  /* Words */
+  --ink: #18272F; --body: #3A4C54; --muted: #4C5F66; --link: #1B4C5E; --on-dark: #EDF1EC; --on-dark-muted: #C3D3D5;
+  /* Things to press */
+  --leaf: #1F5468; --leaf-hover: #174253; --on-leaf: #FFFFFF; --night-leaf: #14303D; --night-leaf-raised: #1F4656; --disabled: #9AAAAC;
+  --focus: #8C4A1C;
+  /* Calm, some pull, craving window */
+  --calm: #8DB8B0; --watch: #CFAB6B; --danger: #3F4274; --watch-text: #684E18; --danger-text: #3F4274;
+
+  --sleep-rested: #4F9A8E; --sleep-bit-short: #D6A743; --sleep-short: #A5652C;
+
+  /* Seaweed, shells and sea holly */
+  --stem: #2C5A58; --leaf-1: #3C7873; --leaf-2: #84AC9C; --leaf-3: #5A918B; --leaf-4: #B3C8A9; --petal: #CDA96C;
+  --bloom: #46598C; --bloom-heart: #E6CF95; --sunlit: #F4ECD2; --shade: #0D2230;
+  /* The craving flower opens from sea-glass through sand and slate to indigo, like an anemone. */
+  --bud: #8DBAAE; --bud-deep: #5E9186; --bud-tip: #BCD8CD;
+  --half: #D3BA86; --half-deep: #B2955A; --half-tip: #E8D8B0;
+  --late: #5D7F96; --late-deep: #3C5C73; --late-tip: #96B1C2;
+  --full: #3F4274; --full-deep: #272950; --full-tip: #7A7DAF; --flower-heart: #8A6A2C; --pollen: #EAD08A;
+  /* The breathing wave */
+  --wave-sky: #D6E3E4; --wave-glow: #F0DEB4; --wave-1: #A3C5C6; --wave-2: #558D97; --wave-3: #1C4C5E; --wave-deep: #0A1F2B; --wave-line: #FAFAF5;
+  /* Vesta */
+  --stone: #C9C1AB; --stone-light: #DDD7C5; --stone-foot: #B7AF99; --stone-shade: #A29A85; --flame: #D08F3C; --flame-heart: #F1DDA6;
+  --foam: #FBFAF3; --root: #8C7448; --soil-line: #A58D5F; --soil-shade: #6B5530; --soil-depth: 30%;
+  --pebbles: url("../art/sand.svg"); --sprig: url("../art/coral.svg");
+}
+
+/* The light changes with the hour being looked at. */
+:is([data-look="ocean"] .light-dawn, .light-dawn[data-look="ocean"]) { --sky: #E8DFCC; --sky-ink: #18272F; --far-hill: #A9C0BF; --rock: #7F9599; --hill-low: #2B6675; --hill-high: #7DB0AC; --soil: #DCC7A0; --sun: #DB9A3E; --plant-1: #4C6A55; --plant-2: #93995F; --edge: var(--foam); --on-soil: #18272F; --contour: #F1F5EC; }
+:is([data-look="ocean"] .light-day, .light-day[data-look="ocean"]) { --sky: #D5E3E5; --sky-ink: #18272F; --far-hill: #9FC0C6; --rock: #718E95; --hill-low: #1E6074; --hill-high: #6FAFB0; --soil: #E0CDA8; --sun: #E2AE49; --plant-1: #45684F; --plant-2: #98A064; --edge: var(--foam); --on-soil: #18272F; --contour: #F4F8F2; }
+:is([data-look="ocean"] .light-dusk, .light-dusk[data-look="ocean"]) { --sky: #D3BE9F; --sky-ink: #18272F; --far-hill: #8E9AA6; --rock: #5C6C7C; --hill-low: #28475F; --hill-high: #6B84A0; --soil: #C4AB82; --sun: #C27430; --plant-1: #3B5448; --plant-2: #7C8150; --edge: var(--foam); --on-soil: #18272F; --contour: #EFE9DA; }
+:is([data-look="ocean"] .light-night, .light-night[data-look="ocean"]) { --sky: #14222E; --sky-ink: #EDF1EC; --far-hill: #1F3848; --rock: #0E1A24; --hill-low: #15394B; --hill-high: #41708A; --soil: #38424C; --soil-shade: #0D161E; --soil-line: #8D9AA3; --root: #9FABB0; --sun: #F0E9D0; --plant-1: #4F7468; --plant-2: #7B8B70; --edge: var(--foam); --on-soil: #EDF1EC; --contour: #B4C8D2; --bloom: #8C9BCB; --foam: #D5E0E2; }

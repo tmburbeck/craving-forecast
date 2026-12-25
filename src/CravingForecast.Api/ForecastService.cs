@@ -41,7 +41,7 @@ public sealed class ForecastService(TimeProvider clock, Premium premium)
             .Where(at => at > Now && u.Notifications.SendsCheckout(at)).Take(7)];
 
     public AsksDto Asks(UserState u, ClaimsPrincipal user) =>
-        premium.Has(u, user) && VestaNow(u) is var at ? Asks(u) with { Vesta = new(at.Time, VestaChats.For(at).Hello) } : Asks(u);
+        premium.Has(u, user) && VestaNow(u) is var at ? Asks(u) with { Vesta = new(at.Time, VestaChats.For(at).Hello), Look = u.Look } : Asks(u);
 
     public bool HasPremium(UserState u, ClaimsPrincipal user) => premium.Has(u, user);
 
