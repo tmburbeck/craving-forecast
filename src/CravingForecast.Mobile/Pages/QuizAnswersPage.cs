@@ -158,6 +158,8 @@ public sealed class QuizAnswersPage : ContentPage
 /// <summary>The ways in to what someone can change about themselves, in Insights.</summary>
 internal sealed class YoursView : ContentView
 {
+    public View Looks { get; }
+
     public YoursView(ForecastStore store)
     {
         View Way(string title, string offer, string go, Action open) => UI.Card(UI.Stack(12, UI.Stack(4, UI.Title(title), UI.Body(offer)),
@@ -165,6 +167,6 @@ internal sealed class YoursView : ContentView
         Content = UI.Stack(10, UI.Caps("Make it yours"),
             Way(AnswersText.Title, AnswersText.Offer, "Change my answers", () => QuizAnswersPage.Open(this)),
             Way(GoToText.Title, GoToText.Offer, "See my go-tos", () => GoTosPage.Open(this)),
-            new LookView(store));
+            Looks = new LookView(store));
     }
 }

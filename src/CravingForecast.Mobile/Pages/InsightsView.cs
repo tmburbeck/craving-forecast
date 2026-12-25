@@ -39,15 +39,21 @@ public sealed class InsightsView : ContentView
         Render();
     }
 
-    /// <summary>Back to choosing a look, on a screen that was just drawn again in the new one. The weekly card above arrives a moment later, so it holds on briefly.</summary>
-    public void ShowYours()
+    /// <summary>
+    /// Back to choosing a look, on a screen that was just drawn again in the new one. The weekly card above can arrive a moment later and
+    /// push it down, so this looks again a few times, unless someone has started scrolling.
+    /// </summary>
+    public void ShowLooks() => Loaded += async (_, _) =>
     {
-        var until = DateTime.Now.AddSeconds(3);
-        _scroll.PropertyChanged += async (_, e) =>
+        var left = 0.0;
+        foreach (var wait in new[] { 50, 250, 700, 1000 })
         {
-            if (e.PropertyName == nameof(ScrollView.ContentSize) && DateTime.Now < until) await _scroll.ScrollToAsync(_yours, ScrollToPosition.End, false);
-        };
-    }
+            await Task.Delay(wait);
+            if (Math.Abs(_scroll.ScrollY - left) > 1) return;
+            await _scroll.ScrollToAsync(_yours.Looks, ScrollToPosition.Center, false);
+            left = _scroll.ScrollY;
+        }
+    };
 
 #if DEBUG
     /// <summary>For the simulator's pictures.</summary>

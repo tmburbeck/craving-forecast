@@ -114,10 +114,10 @@ public sealed class HomePage : ContentPage
 
     public bool ShowingInsights => _showingInsights;
 
-    public void ShowYours()
+    public void ShowLooks()
     {
         Select(true);
-        _insights.ShowYours();
+        _insights.ShowLooks();
     }
 
     private void Select(bool insights)

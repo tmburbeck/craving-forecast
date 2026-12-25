@@ -78,7 +78,7 @@ public class App : Application
         Wear(Session.Look);
         if (home is null) return; // whatever comes next is drawn in it
         _services.GetRequiredService<ForecastStore>().ForgetScreens();
-        Show<HomePage>(page => { if (home.ShowingInsights) page.ShowYours(); });
+        Show<HomePage>(page => { if (home.ShowingInsights) page.ShowLooks(); });
     }
 
     private readonly TaskCompletionSource _checkInAsked = new();
@@ -139,7 +139,7 @@ public class App : Application
             case "today-comfort": return Home(new AsksDto(true, null, Glp: ExampleGlp));
             case "today-lower": return Home(new AsksDto(true, null, Glp: ExampleGlp with { AskComfort = false })).Also(page => page.ShowLower());
             case "today-sleep": return Home().Also(page => page.ShowSleep());
-            case "insights-look": return Home().Also(page => page.ShowYours());
+            case "insights-look": return Home().Also(page => page.ShowLooks());
             case "insights": return Home().Also(page => page.ShowInsights());
             case "today-vesta": return Home(new AsksDto(true, null, Vesta: new(VestaTime.Dinner, ForecastStore.ExampleChat.Hello))).Also(page => page.ShowLower());
             case "vesta" or "vesta-type" or "vesta-end":
