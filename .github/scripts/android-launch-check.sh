@@ -37,6 +37,7 @@ adb shell pidof "$id" > /dev/null || fail "The app closed after opening."
 
 # Health Connect asks people itself, on its own screen. This turns everything on there, then reads the example night back.
 adb shell am force-stop "$id"
+for write in WRITE_SLEEP WRITE_STEPS; do adb shell pm grant "$id" "android.permission.health.$write"; done # only to save the example
 adb shell am start -W -n "$main" -e SALUS_SCREEN health
 asked=
 for _ in $(seq 40); do
