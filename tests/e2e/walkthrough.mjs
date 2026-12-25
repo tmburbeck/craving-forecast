@@ -781,6 +781,27 @@ try {
     }
   });
 
+  await step('when the server cannot be reached, nobody looks signed out, and signing out says it did not work', async () => {
+    const before = errors.length;
+    const unreachable = route => route.fulfill({ status: 502 });
+    await page.route('**/api/me', unreachable);
+    await page.goto(`${base}/`);
+    const retry = page.getByRole('button', { name: 'Try again' });
+    await retry.waitFor();
+    await page.unroute('**/api/me', unreachable);
+    await retry.click();
+    await page.locator('h1.hero').waitFor();
+
+    await page.goto(`${base}/insights`);
+    await page.route('**/api/auth/logout', unreachable);
+    await page.getByRole('button', { name: 'Sign out' }).last().click();
+    await page.getByText("Couldn't sign you out.").waitFor();
+    if (!page.url().endsWith('/insights')) throw new Error('it left Insights without signing out');
+    await page.unroute('**/api/auth/logout', unreachable);
+    // The browser logs the refused requests, which were refused on purpose.
+    errors.push(...errors.splice(before).filter(e => !e.includes('502')));
+  });
+
   await step('sign out, and a signed-out visit to Today goes to sign-in', async () => {
     await page.goto(`${base}/insights`);
     await page.getByRole('button', { name: 'Sign out' }).last().click();

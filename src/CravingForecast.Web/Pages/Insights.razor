@@ -85,7 +85,8 @@
                 @if (State.Me?.Email is { Length: > 0 } email) { <p class="small muted center">Signed in as @email</p> }
                 <a class="btn btn-plain" style="align-self:center" href="help"><Icon Name="help" Size="18" /> Help & FAQ</a>
                 <a class="btn btn-plain" style="align-self:center;margin-top:-10px" href="support">Find support</a>
-                <button class="btn btn-plain muted" style="align-self:center" @onclick="SignOut">Sign out</button>
+                <button class="btn btn-plain muted" style="align-self:center" disabled="@_signingOut" @onclick="SignOut">Sign out</button>
+                @if (_signOutFailed) { <p class="error center" role="alert">Couldn't sign you out. Check your connection and try again.</p> }
                 <a class="btn btn-plain muted small" style="align-self:center;margin-top:-10px" href="delete-account">Delete my account</a>
                 <a class="btn btn-plain muted small" style="align-self:center;margin-top:-14px" href="privacy">Privacy policy</a>
             </div>
@@ -96,13 +97,23 @@
 @code {
     protected override void OnInitialized() => State.Changed += OnChanged;
 
+    private bool _signingOut, _signOutFailed;
+
     private async Task SignOut()
     {
-        // Stop this device getting the old account's nudges.
-        try { await Push.DisableAsync(); } catch (Exception) { }
-        await Api.SignOutAsync();
-        State.Reset();
-        Nav.NavigateTo("signin");
+        if (_signingOut) return;
+        _signingOut = true;
+        _signOutFailed = false;
+        try
+        {
+            // Stop this device getting the old account's nudges.
+            try { await Push.DisableAsync(); } catch (Exception) { }
+            await Api.SignOutAsync();
+            State.Reset();
+            Nav.NavigateTo("signin");
+        }
+        catch (Exception) { _signOutFailed = true; }
+        finally { _signingOut = false; }
     }
 
     private void OnChanged() => InvokeAsync(StateHasChanged);

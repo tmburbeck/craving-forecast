@@ -14,14 +14,16 @@
 @code {
     protected override async Task OnInitializedAsync()
     {
+        var reached = true;
         try
         {
             var me = await State.RefreshMeAsync();
             if (me is not null) { Nav.NavigateTo(me.HasProfile ? "today" : "quiz", replace: true); return; }
         }
-        catch (Exception) { /* offline or the server is waking up: the next screen will retry */ }
+        catch (Exception) { reached = false; }
 
+        // Offline, or the server is waking up. Whoever has been here may still be signed in, and Today offers to try again.
         var seen = await JS.InvokeAsync<string?>("localStorage.getItem", "salus.seenWelcome");
-        Nav.NavigateTo(seen is null ? "welcome" : "signin", replace: true);
+        Nav.NavigateTo(seen is null ? "welcome" : reached ? "signin" : "today", replace: true);
     }
 }

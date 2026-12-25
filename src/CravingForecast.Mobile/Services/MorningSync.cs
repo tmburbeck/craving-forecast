@@ -2,28 +2,30 @@ using CravingForecast.Core.Contracts;
 
 namespace CravingForecast.Mobile.Services;
 
-public sealed record SyncResult(ForecastDto? Forecast, bool SleepFromHealth);
-
 /// <summary>
-/// Layer 2, once per day: read sleep and activity from Health and the day's calendar,
-/// send them to the API, then reschedule tomorrow's and today's nudges.
+/// Layer 2, once per day: read sleep and activity from Health and the day's calendar, where someone said yes to them
+/// (see <see cref="PhoneChoices"/>), send them to the API, then reschedule tomorrow's and today's nudges.
 /// </summary>
 public sealed class MorningSync(ApiClient api, IHealthSignals health, ICalendarSignals calendar, NudgeScheduler nudges)
 {
-    public async Task<SyncResult> RunAsync(bool force = false)
+    public bool HealthAvailable => health.IsAvailable;
+
+    public async Task<ForecastDto?> RunAsync(bool force = false)
     {
         var today = DateOnly.FromDateTime(DateTime.Now);
         if (!force && Session.LastSync == today)
-            return new SyncResult(await api.GetForecastAsync(), true);
+            return await api.GetForecastAsync();
 
-        var sleep = health.IsAvailable ? await Safe(health.GetLastNightSleepAsync) : null;
-        var activity = health.IsAvailable ? await Safe(health.GetYesterdayActivityAsync) : null;
-        var busy = await Safe(() => calendar.HasBackToBackMeetingsAsync(today));
+        var useHealth = HealthAvailable && PhoneChoices.Health == true;
+        var sleep = useHealth && ForecastStore.SleepTapToday is null ? // someone's own answer comes first
+            await Safe(health.GetLastNightSleepAsync) : null;
+        var activity = useHealth ? await Safe(health.GetYesterdayActivityAsync) : null;
+        var busy = PhoneChoices.Calendar == true ? await Safe(() => calendar.HasBackToBackMeetingsAsync(today)) : null;
 
         var forecast = await api.PutContextAsync(today, new ContextRequest(sleep, busy, activity));
-        await nudges.RescheduleAsync(await api.GetNudgesAsync(2));
+        await nudges.RescheduleAsync(await api.GetNudgesAsync());
         Session.LastSync = today;
-        return new SyncResult(forecast, sleep is not null);
+        return forecast;
     }
 
     /// <summary>A denied permission or missing sensor should never block the forecast.</summary>

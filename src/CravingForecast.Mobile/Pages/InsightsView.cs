@@ -22,7 +22,7 @@ public sealed class InsightsView : ContentView
         _store = store;
         _auth = auth;
         _nudges = nudges;
-        var page = UI.Stack(20, _noticing, new WeeklyView(store), new KeptAnswersView(store), new GlpSettingView(store), UI.Stack(0,
+        var page = UI.Stack(20, _noticing, new WeeklyView(store), new KeptAnswersView(store), new GlpSettingView(store), new PhoneSettingsView(store, nudges), UI.Stack(0,
             UI.WebLink("Help & FAQ", "help", color: Theme.Link),
             UI.WebLink("Find support", "support", color: Theme.Link),
             Quiet("Sign out", SignOut, 16),
@@ -33,6 +33,11 @@ public sealed class InsightsView : ContentView
         store.Changed += () => MainThread.BeginInvokeOnMainThread(Render);
         Render();
     }
+
+#if DEBUG
+    /// <summary>For the simulator's pictures.</summary>
+    public void ShowEnd() => Loaded += async (_, _) => { await Task.Delay(1500); await _scroll.ScrollToAsync(0, _scroll.ContentSize.Height, false); };
+#endif
 
     private static Button Quiet(string text, Action onTap, double size) =>
         UI.Plain(text, onTap, Theme.Muted).Also(b => { b.FontSize = size; b.HorizontalOptions = LayoutOptions.Center; });

@@ -51,6 +51,16 @@ public class ApiTests
     }
 
     [Fact]
+    public async Task An_answer_that_doesnt_exist_is_refused_and_the_forecast_still_works()
+    {
+        using var api = new SalusApi();
+        var c = await SignedIn(api, "ana@example.com");
+        (await c.PostAsJsonAsync("/api/me/profile", Quiz, Json)).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest, (await c.PostAsJsonAsync("/api/me/checkins", new { level = 9, context = new[] { 99 } })).StatusCode);
+        (await c.GetAsync("/api/me/forecast")).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
     public async Task Personal_endpoints_require_sign_in()
     {
         using var api = new SalusApi();

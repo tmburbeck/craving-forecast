@@ -34,11 +34,11 @@ public class App : Application
     protected override Window CreateWindow(IActivationState? activationState)
     {
         var window = new Window(FirstPage());
-        // Back after a while, there may be a small question to ask.
+        // Back after a while, there may be a new day or a small question to ask.
         window.Resumed += async (_, _) =>
         {
             var store = _services.GetRequiredService<ForecastStore>();
-            if (store.Synced) await store.RefreshAsksAsync();
+            if (store.Synced) await store.ReturnAsync();
         };
 #if WINDOWS
         // Phone-shaped window for previewing on a PC.
@@ -80,6 +80,8 @@ public class App : Application
             case "today-sleep": return Home().Also(page => page.ShowSleep());
             case "insights": return Home().Also(page => page.ShowInsights());
             case "week-1" or "week-2" or "week-3" or "week-4" or "week-5" or "week-6" or "week-7": return new StoryPage(_services.GetRequiredService<ForecastStore>(), ForecastStore.ExampleWeek(), screen[^1] - '1');
+            case "today-offers": return Home(new AsksDto(true, null, Glp: ExampleGlp with { AskComfort = false })).Also(page => page.ShowLower(end: true));
+            case "insights-lower": return Home().Also(page => page.ShowInsights(end: true));
             case "glp-off" or "glp-on" or "glp-care":
                 _services.GetRequiredService<ForecastStore>().ShowExample(new AsksDto(true, null, Glp: screen == "glp-off" ? null : ExampleGlp));
                 return _services.GetRequiredService<GlpPage>().Also(page => page.ToCare = screen == "glp-care");

@@ -143,6 +143,16 @@ public class EngineTests
     }
 
     [Fact]
+    public void Nobody_is_woken_by_a_nudge()
+    {
+        var p = Profile();
+        DangerZone Zone(int hour) => new(hour, hour, Trigger.Gap, 0.7, [hour]);
+        // Awake 7 AM to 11 PM: these would arrive at 2:30 AM, 6:30 AM, 7:30 AM and 11:30 PM.
+        var f = Build(p, Start) with { Zones = [Zone(3), Zone(7), Zone(8), Zone(0)] };
+        Assert.Equal([8], NudgePlanner.Plan(p, f).Select(n => n.Zone.StartHour));
+    }
+
+    [Fact]
     public void Day_one_always_has_at_least_one_zone()
     {
         var quiet = new OnboardingProfile(7, 23, WorkSchedule.Remote, MealTime.Lunch, GrazeDriver.None, SkippedMeal.None,

@@ -51,12 +51,12 @@ public static class NudgePlanner
         };
     }
 
-    /// <summary>One nudge per zone, 30 minutes before it starts, in the user's time zone.</summary>
+    /// <summary>One nudge per zone, 30 minutes before it starts, in the user's time zone. None while they're usually asleep.</summary>
     /// <param name="quietHunger">For someone whose hunger may not speak up (see <see cref="GlpMode"/>). The words don't say why.</param>
     public static IReadOnlyList<Nudge> Plan(OnboardingProfile p, Forecast f, bool quietHunger = false)
     {
         var tz = p.TimeZone;
-        return f.Zones.Select(z =>
+        return f.Zones.Where(z => p.IsAwake((z.StartHour + 23) % 24)).Select(z =>
         {
             var local = f.Date.ToDateTime(new TimeOnly(z.StartHour % 24, 0));
             if (z.StartHour >= 24) local = local.AddDays(1);

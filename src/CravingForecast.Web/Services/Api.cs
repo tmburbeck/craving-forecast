@@ -54,7 +54,11 @@ public sealed class Api(HttpClient http)
         return res.IsSuccessStatusCode ? null : await ProblemAsync(res) ?? "Couldn't change the password.";
     }
 
-    public async Task SignOutAsync() => await http.PostAsync("api/auth/logout", null);
+    public async Task SignOutAsync()
+    {
+        var res = await http.PostAsync("api/auth/logout", null);
+        if (res.StatusCode != HttpStatusCode.Unauthorized) res.EnsureSuccessStatusCode(); // 401: already signed out
+    }
 
     /// <summary>Sends a contact-form message. Returns null when it's sent, or what went wrong.</summary>
     public async Task<string?> SendContactAsync(string email, string message, string? website)
