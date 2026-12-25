@@ -27,6 +27,8 @@ for node in re.findall(r"<node [^>]*>", sys.stdin.read()):
 fail() { shot failed; echo "$1" >&2; adb logcat -d -t 400 >&2; exit 1; }
 
 adb shell cmd connectivity airplane-mode enable # so this check can never touch the live server
+# Around midday, so the example night is over whenever this runs. (Etc/GMT+5 is five hours behind.)
+adb shell cmd alarm set-timezone "Etc/GMT$(printf %+d $((10#$(date -u +%H) - 12)))"
 adb install -r "$apk"
 main=$(adb shell cmd package resolve-activity --brief "$id" | tail -1 | tr -d '\r')
 
