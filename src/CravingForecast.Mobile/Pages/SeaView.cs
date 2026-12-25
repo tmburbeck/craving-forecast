@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using CravingForecast.Core;
 using CravingForecast.Core.Presentation;
 using CravingForecast.Mobile.Services;
 
@@ -12,10 +13,12 @@ internal sealed class SeaView : AbsoluteLayout
 {
     private const double Below = 40; // the waves reach past the bottom edge, so lifting never shows a gap
 
-    private static readonly (double Left, Plant Plant)[] Reeds =
+    private static readonly (double Left, Plant Plant)[] GardenReeds = Grown(SalusLook.Garden), DuneReeds = Grown(SalusLook.Ocean);
+
+    private static (double Left, Plant Plant)[] Grown(SalusLook look) =>
     [
-        (.07, Plant.Draw(.1, PlantKind.Grass, 120, 1)), (.16, Plant.Draw(.25, PlantKind.Grass, 84, 2)),
-        (.84, Plant.Draw(.4, PlantKind.Grass, 96, 1)), (.93, Plant.Draw(.55, PlantKind.Flower, 66, 2))
+        (.07, Plant.Draw(.1, PlantKind.Grass, 120, 1, look: look)), (.16, Plant.Draw(.25, PlantKind.Grass, 84, 2, look: look)),
+        (.84, Plant.Draw(.4, PlantKind.Grass, 96, 1, look: look)), (.93, Plant.Draw(.55, PlantKind.Flower, 66, 2, look: look))
     ];
 
     private readonly Stopwatch _clock = new();
@@ -113,7 +116,7 @@ internal sealed class SeaView : AbsoluteLayout
         public void Draw(ICanvas canvas, RectF area)
         {
             canvas.StrokeLineCap = LineCap.Round;
-            foreach (var (left, plant) in Reeds) LandscapeDrawing.DrawPlant(canvas, Theme.LightAt(12), plant, (float)left * area.Width, area.Height, 1, true);
+            foreach (var (left, plant) in Theme.Look == SalusLook.Ocean ? DuneReeds : GardenReeds) LandscapeDrawing.DrawPlant(canvas, Theme.LightAt(12), plant, (float)left * area.Width, area.Height, 1, true);
         }
     }
 

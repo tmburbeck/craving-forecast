@@ -79,6 +79,7 @@ public sealed class HomePage : ContentPage
     {
         base.OnAppearing();
         Light();
+        Dispatcher.Dispatch(App.Instance.Dress); // a look picked on the web can arrive while something else is open on top
         // Coming straight from the quiz, only the forecast is known; run the morning sync for nudges and prompts.
         try { await (_store.Synced ? _store.ReturnAsync() : _store.LoadAsync()); }
         catch { /* keep showing the forecast from onboarding; pull to refresh retries */ }
@@ -110,6 +111,14 @@ public sealed class HomePage : ContentPage
 
     /// <summary>Opens the Insights tab.</summary>
     public void ShowInsights() => Select(true);
+
+    public bool ShowingInsights => _showingInsights;
+
+    public void ShowLooks()
+    {
+        Select(true);
+        _insights.ShowLooks();
+    }
 
     private void Select(bool insights)
     {

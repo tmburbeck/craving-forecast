@@ -16,6 +16,7 @@ public sealed class InsightsView : ContentView
     private readonly ContentView _noticing = new(); // drawn again when the forecast changes, so the rest holds still
     private readonly ScrollView _scroll;
     private readonly HelpingView _helping;
+    private readonly YoursView _yours;
     private ForecastDto? _drawn;
 
     public InsightsView(ForecastStore store, AuthService auth, NudgeScheduler nudges)
@@ -24,7 +25,8 @@ public sealed class InsightsView : ContentView
         _auth = auth;
         _nudges = nudges;
         _helping = new HelpingView(store);
-        var page = UI.Stack(20, _noticing, new WeeklyView(store), _helping, new YoursView(), new PhoneSettingsView(store, nudges), new NotificationChoicesView(store), new KeptAnswersView(store), new GlpSettingView(store), UI.Stack(0,
+        _yours = new YoursView(store);
+        var page = UI.Stack(20, _noticing, new WeeklyView(store), _helping, _yours, new PhoneSettingsView(store, nudges), new NotificationChoicesView(store), new KeptAnswersView(store), new GlpSettingView(store), UI.Stack(0,
             UI.WebLink("Help & FAQ", "help", color: Theme.Link),
             UI.WebLink("Find support", "support", color: Theme.Link),
             UI.Plain(AccountText.Link, async () => await Navigation.PushModalAsync(App.Instance.Create<YourAccountPage>()), Theme.Link).Also(b => b.HorizontalOptions = LayoutOptions.Center),
@@ -36,6 +38,22 @@ public sealed class InsightsView : ContentView
         store.Changed += () => MainThread.BeginInvokeOnMainThread(Render);
         Render();
     }
+
+    /// <summary>
+    /// Back to choosing a look, on a screen that was just drawn again in the new one. The weekly card above can arrive a moment later and
+    /// push it down, so this looks again a few times, unless someone has started scrolling.
+    /// </summary>
+    public void ShowLooks() => Loaded += async (_, _) =>
+    {
+        var left = 0.0;
+        foreach (var wait in new[] { 50, 250, 700, 1000 })
+        {
+            await Task.Delay(wait);
+            if (Math.Abs(_scroll.ScrollY - left) > 1) return;
+            await _scroll.ScrollToAsync(_yours.Looks, ScrollToPosition.Center, false);
+            left = _scroll.ScrollY;
+        }
+    };
 
 #if DEBUG
     /// <summary>For the simulator's pictures.</summary>

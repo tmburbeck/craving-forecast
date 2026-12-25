@@ -7,101 +7,139 @@ using ShapePath = Microsoft.Maui.Controls.Shapes.Path;
 namespace CravingForecast.Mobile.Pages;
 
 /// <summary>
-/// The Salus colors, with the same names and values as the web app's wwwroot/css/theme.css. Change them together.
-/// Screens and artwork only use these names, so another theme would be another set of values.
+/// The Salus colors, garden first and ocean second, with the same names and values as the web app's wwwroot/css/theme.css and ocean.css.
+/// Change them together. Screens and artwork only use these names. Used only where screens are built and drawn, which is one thread.
 /// </summary>
 public static class Theme
 {
     // Paper
-    public static readonly Color Page = Color.FromArgb("#EFE9DB");
-    public static readonly Color Card = Color.FromArgb("#FBF8F0");
-    public static readonly Color Sage = Color.FromArgb("#C9C99B");
-    public static readonly Color Chip = Color.FromArgb("#DCD8BF");
-    public static readonly Color Soft = Color.FromArgb("#E2E0C8");
-    public static readonly Color Border = Color.FromArgb("#D6CFB9");
-    public static readonly Color Outline = Color.FromArgb("#858167");
+    public static Color Page => Of("#EFE9DB", "#E9ECE7");
+    public static Color Card => Of("#FBF8F0", "#FAFAF5");
+    public static Color Sage => Of("#C9C99B", "#BDD0CC");
+    public static Color Chip => Of("#DCD8BF", "#D0DCD9");
+    public static Color Soft => Of("#E2E0C8", "#DCE5E2");
+    public static Color Border => Of("#D6CFB9", "#C6D2CF");
+    public static Color Outline => Of("#858167", "#6A7F83");
 
     // Words
-    public static readonly Color Ink = Color.FromArgb("#26291F");
-    public static readonly Color Body = Color.FromArgb("#4B4C38");
-    public static readonly Color Muted = Color.FromArgb("#5C5B45");
-    public static readonly Color Link = Color.FromArgb("#3F4F2E");
-    public static readonly Color OnDark = Color.FromArgb("#EFE9DB");
-    public static readonly Color OnDarkMuted = Color.FromArgb("#D3D3BC");
+    public static Color Ink => Of("#26291F", "#18272F");
+    public static Color Body => Of("#4B4C38", "#3A4C54");
+    public static Color Muted => Of("#5C5B45", "#4C5F66");
+    public static Color Link => Of("#3F4F2E", "#1B4C5E");
+    public static Color OnDark => Of("#EFE9DB", "#EDF1EC");
+    public static Color OnDarkMuted => Of("#D3D3BC", "#C3D3D5");
 
     // Things to press
-    public static readonly Color Leaf = Color.FromArgb("#4A5D34");
-    public static readonly Color OnLeaf = Color.FromArgb("#FFFFFF");
-    public static readonly Color NightLeaf = Color.FromArgb("#2F3B29");
-    public static readonly Color NightLeafRaised = Color.FromArgb("#3E4C36");
-    public static readonly Color Disabled = Color.FromArgb("#A19F86");
+    public static Color Leaf => Of("#4A5D34", "#1F5468");
+    public static Color OnLeaf => Of("#FFFFFF", "#FFFFFF");
+    public static Color NightLeaf => Of("#2F3B29", "#14303D");
+    public static Color NightLeafRaised => Of("#3E4C36", "#1F4656");
+    public static Color Disabled => Of("#A19F86", "#9AAAAC");
 
     // Calm, some pull, craving window
-    public static readonly Color Calm = Color.FromArgb("#A9B47A");
-    public static readonly Color Watch = Color.FromArgb("#C8A05A");
-    public static readonly Color Danger = Color.FromArgb("#7E4356");
-    public static readonly Color WatchText = Color.FromArgb("#6F5216");
-    public static readonly Color DangerText = Color.FromArgb("#7E4356");
+    public static Color Calm => Of("#A9B47A", "#8DB8B0");
+    public static Color Watch => Of("#C8A05A", "#CFAB6B");
+    public static Color Danger => Of("#7E4356", "#3F4274");
+    public static Color WatchText => Of("#6F5216", "#684E18");
+    public static Color DangerText => Of("#7E4356", "#3F4274");
 
     // The craving flower, from bud to full bloom: its middle, its color and its tip
-    public static readonly (Color Deep, Color Main, Color Tip) Bud = Petal("#7D8A4C", "#A3AE6C", "#C3C98F");
-    public static readonly (Color Deep, Color Main, Color Tip) Half = Petal("#B98F45", "#CFAA68", "#E2C58C");
-    public static readonly (Color Deep, Color Main, Color Tip) Late = Petal("#644422", "#8E6839", "#BB965C");
-    public static readonly (Color Deep, Color Main, Color Tip) Full = Petal("#542A3B", "#7E4356", "#A3687B");
-    public static readonly Color FlowerHeart = Color.FromArgb("#8A6A2C");
-    public static readonly Color Pollen = Color.FromArgb("#E8C777");
+    public static (Color Deep, Color Main, Color Tip) Bud => (Of("#7D8A4C", "#5E9186"), Of("#A3AE6C", "#8DBAAE"), Of("#C3C98F", "#BCD8CD"));
+    public static (Color Deep, Color Main, Color Tip) Half => (Of("#B98F45", "#B2955A"), Of("#CFAA68", "#D3BA86"), Of("#E2C58C", "#E8D8B0"));
+    public static (Color Deep, Color Main, Color Tip) Late => (Of("#644422", "#3C5C73"), Of("#8E6839", "#5D7F96"), Of("#BB965C", "#96B1C2"));
+    public static (Color Deep, Color Main, Color Tip) Full => (Of("#542A3B", "#272950"), Of("#7E4356", "#3F4274"), Of("#A3687B", "#7A7DAF"));
+    public static Color FlowerHeart => Of("#8A6A2C", "#8A6A2C");
+    public static Color Pollen => Of("#E8C777", "#EAD08A");
 
     // The breathing wave
-    public static readonly Color WaveSky = Color.FromArgb("#E0E1D3");
-    public static readonly Color WaveGlow = Color.FromArgb("#EBD3A0");
-    public static readonly Color Wave1 = Color.FromArgb("#B7C0AA");
-    public static readonly Color Wave2 = Color.FromArgb("#7B8C74");
-    public static readonly Color Wave3 = Color.FromArgb("#2F4038");
-    public static readonly Color WaveDeep = Color.FromArgb("#101A16");
-    public static readonly Color WaveLine = Color.FromArgb("#FBF8F0");
+    public static Color WaveSky => Of("#E0E1D3", "#D6E3E4");
+    public static Color WaveGlow => Of("#EBD3A0", "#F0DEB4");
+    public static Color Wave1 => Of("#B7C0AA", "#A3C5C6");
+    public static Color Wave2 => Of("#7B8C74", "#558D97");
+    public static Color Wave3 => Of("#2F4038", "#1C4C5E");
+    public static Color WaveDeep => Of("#101A16", "#0A1F2B");
+    public static Color WaveLine => Of("#FBF8F0", "#FAFAF5");
 
     // The sleep dot. A word always sits beside it, and none of these is red.
     public static Color Sleep(SleepQuality sleep) => sleep switch
     {
-        SleepQuality.Good => Color.FromArgb("#7F9A4A"),
-        SleepQuality.Ok => Color.FromArgb("#D6A743"),
-        _ => Color.FromArgb("#A5652C")
+        SleepQuality.Good => Of("#7F9A4A", "#4F9A8E"),
+        SleepQuality.Ok => Of("#D6A743", "#D6A743"),
+        _ => Of("#A5652C", "#A5652C")
     };
 
     // Plants and soil
-    public static readonly Color Stem = Color.FromArgb("#3F4F2E");
-    public static readonly Color Leaf1 = Color.FromArgb("#56693A");
-    public static readonly Color Leaf2 = Color.FromArgb("#8C9A58");
-    public static readonly Color Leaf3 = Color.FromArgb("#6E8048");
-    public static readonly Color BloomHeart = Color.FromArgb("#E2BE6A");
-    public static readonly Color Sunlit = Color.FromArgb("#F4EBC8");
-    public static readonly Color Shade = Color.FromArgb("#1E2413");
-    public static readonly Color Root = Color.FromArgb("#B89A78");
-    public static readonly Color SoilLine = Color.FromArgb("#D8C3A0");
-    public static readonly Color SoilShade = Color.FromArgb("#1D130C");
+    public static Color Stem => Of("#3F4F2E", "#2C5A58");
+    public static Color Leaf1 => Of("#56693A", "#3C7873");
+    public static Color Leaf2 => Of("#8C9A58", "#84AC9C");
+    public static Color Leaf3 => Of("#6E8048", "#5A918B");
+    public static Color BloomHeart => Of("#E2BE6A", "#E6CF95");
+    public static Color Sunlit => Of("#F4EBC8", "#F4ECD2");
+    public static Color Shade => Of("#1E2413", "#0D2230");
 
     // Vesta: her plinth, and the flame while she writes
-    public static readonly Color Stone = Color.FromArgb("#C4B796");
-    public static readonly Color StoneLight = Color.FromArgb("#D9CFB2");
-    public static readonly Color StoneShade = Color.FromArgb("#A3966F");
-    public static readonly Color Flame = Color.FromArgb("#D08F3C");
-    public static readonly Color FlameHeart = Color.FromArgb("#F1DDA6");
+    public static Color Stone => Of("#C4B796", "#C9C1AB");
+    public static Color StoneLight => Of("#D9CFB2", "#DDD7C5");
+    public static Color StoneShade => Of("#A3966F", "#A29A85");
+    public static Color Flame => Of("#D08F3C", "#D08F3C");
+    public static Color FlameHeart => Of("#F1DDA6", "#F1DDA6");
 
-    // The light changes with the hour being looked at
-    private static readonly Light Dawn = new("#EBDCC6", "#26291F", "#CFC3A8", "#8F9E6C", "#B8923F", "#5A4231", "#D08F3C", "#66783F", "#9BA65C", "#F4EBC8", "#8A4B5C");
-    private static readonly Light Day = new("#DDE2D6", "#26291F", "#B9C2A8", "#7F9160", "#C8A05A", "#4F3828", "#DDA63A", "#4E612F", "#A3AC62", "#F4EBC8", "#8A4B5C");
-    private static readonly Light Dusk = new("#DDBB90", "#26291F", "#B8977A", "#5F7048", "#7A4653", "#423025", "#B0602C", "#3E5028", "#86934F", "#F4EBC8", "#8A4B5C");
-    private static readonly Light Night = new("#1F2729", "#EFE9DB", "#2C3A3A", "#34452F", "#75697E", "#2A231E", "#EFE3BF", "#4E6140", "#6B7C4C", "#A8A7B0", "#CDBFCB");
+    // The light changes with the hour being looked at: dawn, day, dusk and night.
+    private static readonly Light[] Garden =
+    [
+        new("#EBDCC6", "#26291F", "#CFC3A8", "#8F9E6C", "#B8923F", "#5A4231", "#D08F3C", "#66783F", "#9BA65C", "#F4EBC8", "#8A4B5C"),
+        new("#DDE2D6", "#26291F", "#B9C2A8", "#7F9160", "#C8A05A", "#4F3828", "#DDA63A", "#4E612F", "#A3AC62", "#F4EBC8", "#8A4B5C"),
+        new("#DDBB90", "#26291F", "#B8977A", "#5F7048", "#7A4653", "#423025", "#B0602C", "#3E5028", "#86934F", "#F4EBC8", "#8A4B5C"),
+        new("#1F2729", "#EFE9DB", "#2C3A3A", "#34452F", "#75697E", "#2A231E", "#EFE3BF", "#4E6140", "#6B7C4C", "#A8A7B0", "#CDBFCB")
+    ];
+    private static readonly Light[] Ocean =
+    [
+        new("#E8DFCC", "#18272F", "#A9C0BF", "#2B6675", "#7DB0AC", "#DCC7A0", "#DB9A3E", "#4C6A55", "#93995F", "#F1F5EC", "#46598C")
+        {
+            Rock = Color.FromArgb("#7F9599"), OnSoil = Color.FromArgb("#18272F"), Edge = Color.FromArgb("#FBFAF3"), Foam = Color.FromArgb("#FBFAF3"),
+            Root = Color.FromArgb("#8C7448"), SoilLine = Color.FromArgb("#A58D5F"), SoilShade = Color.FromArgb("#6B5530")
+        },
+        new("#D5E3E5", "#18272F", "#9FC0C6", "#1E6074", "#6FAFB0", "#E0CDA8", "#E2AE49", "#45684F", "#98A064", "#F4F8F2", "#46598C")
+        {
+            Rock = Color.FromArgb("#718E95"), OnSoil = Color.FromArgb("#18272F"), Edge = Color.FromArgb("#FBFAF3"), Foam = Color.FromArgb("#FBFAF3"),
+            Root = Color.FromArgb("#8C7448"), SoilLine = Color.FromArgb("#A58D5F"), SoilShade = Color.FromArgb("#6B5530")
+        },
+        new("#D3BE9F", "#18272F", "#8E9AA6", "#28475F", "#6B84A0", "#C4AB82", "#C27430", "#3B5448", "#7C8150", "#EFE9DA", "#46598C")
+        {
+            Rock = Color.FromArgb("#5C6C7C"), OnSoil = Color.FromArgb("#18272F"), Edge = Color.FromArgb("#FBFAF3"), Foam = Color.FromArgb("#FBFAF3"),
+            Root = Color.FromArgb("#8C7448"), SoilLine = Color.FromArgb("#A58D5F"), SoilShade = Color.FromArgb("#6B5530")
+        },
+        new("#14222E", "#EDF1EC", "#1F3848", "#15394B", "#41708A", "#38424C", "#F0E9D0", "#4F7468", "#7B8B70", "#B4C8D2", "#8C9BCB")
+        {
+            Rock = Color.FromArgb("#0E1A24"), OnSoil = Color.FromArgb("#EDF1EC"), Edge = Color.FromArgb("#D5E0E2"), Foam = Color.FromArgb("#D5E0E2"),
+            Root = Color.FromArgb("#9FABB0"), SoilLine = Color.FromArgb("#8D9AA3"), SoilShade = Color.FromArgb("#0D161E")
+        }
+    ];
 
-    private static (Color, Color, Color) Petal(string deep, string main, string tip) => (Color.FromArgb(deep), Color.FromArgb(main), Color.FromArgb(tip));
+    public static Light LightAt(double hour) => (Look == SalusLook.Ocean ? Ocean : Garden)[(int)DayLandscape.LightAt(hour)];
 
-    public static Light LightAt(double hour) => DayLandscape.LightAt(hour) switch
+    /// <summary>The look being drawn. <see cref="App"/> changes it and then draws its screens again, since what's already drawn keeps its colors.</summary>
+    public static SalusLook Look { get; private set; }
+
+    public static void Wear(SalusLook look) => Look = look;
+
+    /// <summary>Draws something in a look that may not be the one being worn, for the pictures someone picks between.</summary>
+    public static void Draw(SalusLook look, Action draw)
     {
-        DayLight.Dawn => Dawn,
-        DayLight.Day => Day,
-        DayLight.Dusk => Dusk,
-        _ => Night
-    };
+        var worn = Look;
+        Look = look;
+        try { draw(); }
+        finally { Look = worn; }
+    }
+
+    private static readonly Dictionary<string, Color> Known = [];
+
+    private static Color Of(string garden, string ocean)
+    {
+        var name = Look == SalusLook.Ocean ? ocean : garden;
+        if (!Known.TryGetValue(name, out var color)) Known[name] = color = Color.FromArgb(name);
+        return color;
+    }
 }
 
 /// <summary>The colors of the land at one time of day.</summary>
@@ -110,6 +148,19 @@ public sealed record Light(Color Sky, Color SkyInk, Color FarHill, Color HillLow
     public Light(string sky, string skyInk, string farHill, string hillLow, string hillHigh, string soil, string sun, string plant1, string plant2, string contour, string bloom)
         : this(Color.FromArgb(sky), Color.FromArgb(skyInk), Color.FromArgb(farHill), Color.FromArgb(hillLow), Color.FromArgb(hillHigh),
             Color.FromArgb(soil), Color.FromArgb(sun), Color.FromArgb(plant1), Color.FromArgb(plant2), Color.FromArgb(contour), Color.FromArgb(bloom)) { }
+
+    // The garden's soil is dark at any hour. The ocean's sand is pale by day, so its words are dark then.
+    public Color OnSoil { get; init; } = Color.FromArgb("#EFE9DB");
+    public Color Root { get; init; } = Color.FromArgb("#B89A78");
+    public Color SoilLine { get; init; } = Color.FromArgb("#D8C3A0");
+    public Color SoilShade { get; init; } = Color.FromArgb("#1D130C");
+
+    /// <summary>Where the ground meets the picture: grass in the garden, foam by the sea.</summary>
+    public Color Edge { get; init; } = Plant1;
+
+    // Only the ocean has these.
+    public Color Foam { get; init; } = Color.FromArgb("#FBF8F0");
+    public Color Rock { get; init; } = FarHill;
 }
 
 public enum Weight { Regular, SemiBold, Bold }

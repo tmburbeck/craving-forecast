@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using CravingForecast.Core;
 using CravingForecast.Mobile.Pages;
 using CravingForecast.Mobile.Services;
 using Plugin.LocalNotification;
@@ -99,5 +100,12 @@ public static class Session
     {
         get => DateOnly.TryParse(Preferences.Get("lastSync", ""), out var d) ? d : null;
         set => Preferences.Set("lastSync", value?.ToString("yyyy-MM-dd") ?? "");
+    }
+
+    /// <summary>The look last worn, so the right one is there before the account has answered. Back to the garden on sign-out.</summary>
+    public static SalusLook Look
+    {
+        get => Enum.TryParse<SalusLook>(Preferences.Get("look", ""), out var look) ? look : SalusLook.Garden;
+        set => Preferences.Set("look", value.ToString());
     }
 }

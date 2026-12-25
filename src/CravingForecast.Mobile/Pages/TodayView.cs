@@ -18,6 +18,7 @@ public sealed class TodayView : ContentView
     private string? _notice;
     private double? _look; // the hour someone moved to; null follows the clock
     private Action? _drawSky;
+    private readonly List<Action<Color>> _onSoil = []; // colors the words that sit straight on the soil, which can be dark or pale
     private ForecastDto? _drawn;
     private VerticalStackLayout? _soil;
     private string? _open; // the one line that is open
@@ -100,9 +101,12 @@ public sealed class TodayView : ContentView
         if (asks?.Vesta is { } vesta) soil.Add(VestaArt.Card(vesta, VestaPage.Talked(vesta.Time), () => VestaPage.Open(this, vesta.Time)));
         soil.Add(Explore(f, asks));
 
-        var support = UI.WebLink("Eating feels harder lately? Find support", "support", 15, Theme.OnLeaf);
+        var support = UI.WebLink("Eating feels harder lately? Find support", "support", 15);
         support.HorizontalOptions = LayoutOptions.Start;
-        soil.Add(UI.Stack(0, support, UI.Text("General patterns, not medical advice.", 14, Weight.Regular, Theme.OnDark).Also(l => l.Margin = new Thickness(8, 0))));
+        var advice = UI.Text("General patterns, not medical advice.", 14).Also(l => l.Margin = new Thickness(8, 0));
+        soil.Add(UI.Stack(0, support, advice));
+        _onSoil.Clear();
+        _onSoil.Add(ink => support.TextColor = advice.TextColor = ink);
     }
 
     /// <summary>The headline, the hills and a slider for looking through the day, with the soil's cards below. Moving it changes these in place, so the slider stays under the finger.</summary>
@@ -141,10 +145,12 @@ public sealed class TodayView : ContentView
         }
         _sleepWhy = why;
 
+        List<Label> names = [];
         var hours = new AbsoluteLayout { HeightRequest = 20, Margin = new Thickness(24, 0, 24, 8), VerticalOptions = LayoutOptions.End, InputTransparent = true };
         foreach (var (text, along) in new[] { ("Morning", 0), ("Midday", curve.Along(12)), ("Evening", curve.Along(18)), ("Night", 1) })
         {
-            var label = UI.Text(text, 14, Weight.SemiBold, Theme.OnDark);
+            var label = UI.Text(text, 14, Weight.SemiBold);
+            names.Add(label);
             AutomationProperties.SetIsInAccessibleTree(label, false);
             AbsoluteLayout.SetLayoutFlags(label, AbsoluteLayoutFlags.PositionProportional);
             AbsoluteLayout.SetLayoutBounds(label, new Rect(along, 0, AbsoluteLayout.AutoSize, AbsoluteLayout.AutoSize));
@@ -165,7 +171,6 @@ public sealed class TodayView : ContentView
         var slider = new Slider
         {
             Maximum = curve.LastHour - .25, Minimum = DayCurve.FirstHour,
-            MinimumTrackColor = Theme.SoilLine, MaximumTrackColor = Theme.SoilLine, ThumbColor = Theme.Sunlit,
             Margin = new Thickness(20, 0, 20, 8)
         };
         slider.ValueChanged += (_, e) => { if (!moving) Look(Math.Round(e.NewValue * 4) / 4); };
@@ -180,6 +185,10 @@ public sealed class TodayView : ContentView
             SetLight(Theme.LightAt(hour));
             day.TextColor = sleptWord.TextColor = headline.TextColor = detail.TextColor = Light!.SkyInk;
             page.BackgroundColor = Light.Soil;
+            slider.MinimumTrackColor = slider.MaximumTrackColor = Light.SoilLine;
+            slider.ThumbColor = Light.OnSoil;
+            foreach (var name in names) name.TextColor = Light.OnSoil;
+            foreach (var paint in _onSoil) paint(Light.OnSoil);
             now.IsVisible = _look is not null;
             sleptDot.Stroke = new SolidColorBrush(Light.SkyInk);
             slept.IsVisible = _look is null;
@@ -297,7 +306,7 @@ public sealed class TodayView : ContentView
         var card = UI.Card(words, outline: false, padding: 22);
         card.Margin = new Thickness(24, 58, 24, 0);
         card.VerticalOptions = LayoutOptions.Start;
-        card.Shadow = new Shadow { Brush = new SolidColorBrush(Theme.SoilShade), Opacity = .32f, Radius = 34, Offset = new Point(0, 14) };
+        card.Shadow = new Shadow { Brush = new SolidColorBrush(Theme.Shade), Opacity = .32f, Radius = 34, Offset = new Point(0, 14) };
         return card;
     }
 
