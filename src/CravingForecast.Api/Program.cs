@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.Configure<JsonOptions>(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.Configure<JsonOptions>(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false))); // a number could name an answer that doesn't exist
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ForecastService>();
 

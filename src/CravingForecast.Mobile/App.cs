@@ -34,11 +34,11 @@ public class App : Application
     protected override Window CreateWindow(IActivationState? activationState)
     {
         var window = new Window(FirstPage());
-        // Back after a while, there may be a small question to ask.
+        // Back after a while, there may be a new day or a small question to ask.
         window.Resumed += async (_, _) =>
         {
             var store = _services.GetRequiredService<ForecastStore>();
-            if (store.Synced) await store.RefreshAsksAsync();
+            if (store.Synced) await store.ReturnAsync();
         };
 #if WINDOWS
         // Phone-shaped window for previewing on a PC.

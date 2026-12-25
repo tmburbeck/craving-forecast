@@ -58,7 +58,7 @@
             if (me.HasProfile) { Nav.NavigateTo("today"); return; }
             _ready = true;
         }
-        catch (Exception) { Nav.NavigateTo("signin"); }
+        catch (Exception) { Nav.NavigateTo("today"); } // it says what's wrong, offers to try again, and leads back here
     }
 
     private bool IsSelected(QuizQuestion q, QuizOption o) =>

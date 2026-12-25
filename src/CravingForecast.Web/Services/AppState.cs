@@ -14,6 +14,10 @@ public sealed class AppState(Api api)
     public AsksDto? Asks { get; private set; }
 
     private long? _askedAt;
+    private DateOnly? _loadedOn;
+
+    /// <summary>The day has changed on this device since the forecast was fetched.</summary>
+    public bool IsStale => _loadedOn is { } day && day != DateOnly.FromDateTime(DateTime.Now);
 
     public bool KeepsAnswers => Asks?.KeepAnswers == true;
 
@@ -31,7 +35,7 @@ public sealed class AppState(Api api)
     public bool IsToday => Forecast is { } f && f.Date == DateOnly.FromDateTime(DateTime.Now);
 
     /// <summary>The web app has no health data, so it asks once a day unless sleep is already recorded.</summary>
-    public bool NeedsSleepTap => IsToday && Forecast!.Sleep is null;
+    public bool NeedsSleepTap => IsToday && Forecast!.Sleep is null && DateTime.Now.Hour >= SleepText.AskFrom;
 
     /// <summary>Who is signed in; null when nobody is.</summary>
     public async Task<MeResponse?> RefreshMeAsync() => Me = await api.GetMeAsync();
@@ -39,6 +43,7 @@ public sealed class AppState(Api api)
     public async Task LoadAsync()
     {
         Forecast = await api.GetForecastAsync();
+        _loadedOn = DateOnly.FromDateTime(DateTime.Now);
         await RefreshAsksAsync();
         Changed?.Invoke();
     }

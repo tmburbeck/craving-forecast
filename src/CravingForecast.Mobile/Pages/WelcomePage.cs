@@ -139,7 +139,7 @@ public sealed class WelcomePage : ContentPage
             return UI.Card(g, outline: false, radius: 22, padding: new Thickness(16, 14));
         }
         var stack = UI.Stack(10,
-            Row(Icons.Moon, "Sleep saved only as good, okay or poor"),
+            Row(Icons.Moon, "Sleep saved in a word or two, never hours"),
             Row(Icons.Calendar, "Calendar details stay on your phone"),
             Row(Icons.Check, "Nothing to catch up on if you miss a day"));
         stack.VerticalOptions = LayoutOptions.Center;

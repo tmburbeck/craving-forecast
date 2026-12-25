@@ -144,7 +144,8 @@ public static class ForecastEngine
             }
 
         // Only check-ins before the end of this date can inform it.
-        var endOfDay = new DateTimeOffset(date.AddDays(1).ToDateTime(TimeOnly.MinValue), tz.GetUtcOffset(date.ToDateTime(TimeOnly.MinValue)));
+        var midnight = date.AddDays(1).ToDateTime(TimeOnly.MinValue);
+        var endOfDay = new DateTimeOffset(midnight, tz.GetUtcOffset(midnight));
         var usable = checkIns.Where(c => c.At < endOfDay).ToList();
 
         var hours = new List<HourForecast>(24);

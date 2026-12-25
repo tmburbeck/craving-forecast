@@ -26,6 +26,15 @@ public class PresentationTests
     }
 
     [Fact]
+    public void A_nudge_is_promised_only_where_notifications_are_on()
+    {
+        var f = Forecast(Slump) with { NextNudge = new NudgeDto(DateTimeOffset.Now, "", "", [], Slump) };
+        var morning = Day.ToDateTime(new TimeOnly(9, 30));
+        Assert.DoesNotContain("nudge", OutlookBuilder.For(f, morning).Detail);
+        Assert.Contains("A nudge is set for", OutlookBuilder.For(f, morning, nudgesOn: true).Detail);
+    }
+
+    [Fact]
     public void Inside_a_zone_the_headline_names_it_and_the_detail_says_when_it_ends()
     {
         var o = OutlookBuilder.For(Forecast(Slump), Day.ToDateTime(new TimeOnly(15, 10)));
@@ -58,6 +67,11 @@ public class PresentationTests
         Assert.True(OutlookBuilder.Covers(late, 23));
         Assert.True(OutlookBuilder.Covers(late, 0));
         Assert.False(OutlookBuilder.Covers(late, 12));
+
+        // The engine's own way of saying it, on the 24+ scale.
+        var engine = new ZoneDto(23, 24, "11 PM–1 AM", Trigger.Late, 0.8);
+        Assert.Equal([0, 23], Enumerable.Range(0, 24).Where(h => OutlookBuilder.Covers(engine, h)));
+        Assert.Equal("Your late-evening window", OutlookBuilder.For(Forecast(engine), Day.ToDateTime(new TimeOnly(0, 30))).Headline);
     }
 
     [Theory]
