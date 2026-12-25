@@ -59,6 +59,23 @@ internal sealed class ChoicesView : ContentView
         return view;
     }
 
+    /// <summary>The same clouds, small enough to sit side by side.</summary>
+    public static ChoicesView SmallClouds(IReadOnlyList<string> options, Action<int> onPick)
+    {
+        var view = new ChoicesView(onPick);
+        var sky = UI.Wrap(options.Select((text, i) =>
+        {
+            var cloud = view.Choice(text, i, new CloudDrawing(i % 2 == 1, small: true), Theme.Ink, 16, CloudDrawing.AroundSmall);
+            cloud.HeightRequest = CloudDrawing.TallSmall + CloudDrawing.AroundSmall.VerticalThickness;
+            cloud.WidthRequest = Math.Min(330, text.Length * 8.8 + 44 + CloudDrawing.AroundSmall.HorizontalThickness);
+            if (cloud.WidthRequest == 330) cloud.Children.OfType<Button>().Single().LineBreakMode = LineBreakMode.TailTruncation;
+            return (View)cloud;
+        }));
+        sky.JustifyContent = Microsoft.Maui.Layouts.FlexJustify.Center;
+        view.Content = sky;
+        return view;
+    }
+
     private static GraphicsView Art(IDrawable drawing)
     {
         var art = new GraphicsView { Drawable = drawing, BackgroundColor = Colors.Transparent, InputTransparent = true };
@@ -211,21 +228,22 @@ internal sealed class LeafDrawing(Color color, Color veins, bool mirrored) : IDr
     }
 }
 
-internal sealed class CloudDrawing(bool mirrored) : IDrawable
+internal sealed class CloudDrawing(bool mirrored, bool small = false) : IDrawable
 {
-    public const float Tall = 62;
+    public const float Tall = 62, TallSmall = 46;
 
     /// <summary>Room around the cloud's body for its puffs and shadow.</summary>
-    public static readonly Thickness Around = new(10, 20, 10, 18);
+    public static readonly Thickness Around = new(10, 20, 10, 18), AroundSmall = new(6, 11, 6, 10);
 
     public void Draw(ICanvas canvas, RectF area)
     {
-        var body = new RectF(10, 20, area.Width - 20, Tall);
+        var (tall, around, puff) = small ? (TallSmall, AroundSmall, .6f) : (Tall, Around, 1);
+        var body = new RectF((float)around.Left, (float)around.Top, area.Width - (float)around.HorizontalThickness, tall);
         void Shape()
         {
-            canvas.FillEllipse(body.X + body.Width * (mirrored ? .52f : .2f), 1, 64, 52);
-            canvas.FillEllipse(body.X + body.Width * (mirrored ? .34f : .43f), 8, 46, 38);
-            canvas.FillRoundedRectangle(body, Tall / 2);
+            canvas.FillEllipse(body.X + body.Width * (mirrored ? .52f : .2f), body.Y - 19 * puff + (small ? 1 : 0), 64 * puff, 52 * puff);
+            canvas.FillEllipse(body.X + body.Width * (mirrored ? .34f : .43f), body.Y - 12 * puff + (small ? 1 : 0), 46 * puff, 38 * puff);
+            canvas.FillRoundedRectangle(body, tall / 2);
         }
         canvas.FillColor = Theme.Card;
         canvas.SaveState();
@@ -236,7 +254,7 @@ internal sealed class CloudDrawing(bool mirrored) : IDrawable
         Shape(); // again without the shadow, which would show between the puffs
         canvas.SetFillPaint(new LinearGradientPaint([new PaintGradientStop(0, Theme.Shade.WithAlpha(0)), new PaintGradientStop(.7f, Theme.Shade.WithAlpha(0)), new PaintGradientStop(1, Theme.Shade.WithAlpha(.13f))],
             new Point(0, 0), new Point(0, 1)), body);
-        canvas.FillRoundedRectangle(body, Tall / 2);
+        canvas.FillRoundedRectangle(body, tall / 2);
     }
 }
 

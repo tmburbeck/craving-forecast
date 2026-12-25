@@ -261,14 +261,17 @@
   let layout = null;
   /** Tells the app when someone returns to it. Each new layout replaces the last, so only one is ever told. */
   function onReturn(target) { layout = target; }
-  // The app reads the time zone once, as it starts. After a flight it starts again, except in the middle of a check-in.
+  // The app reads the time zone once, as it starts. After a flight it starts again, except in the middle of a check-in or a chat.
   const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
   const startedIn = zone();
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
-    if (layout && zone() !== startedIn && !location.pathname.startsWith('/checkin')) location.reload();
+    if (layout && zone() !== startedIn && !/^\/(checkin|vesta)/.test(location.pathname)) location.reload();
     else layout?.invokeMethodAsync('OnReturn').catch(() => { });
   });
 
-  window.salusGarden = { turnPage, blowAway, onReturn };
+  /** Shows the newest line of a chat. */
+  const toEnd = el => { if (el) el.scrollTop = el.scrollHeight; };
+
+  window.salusGarden = { turnPage, blowAway, onReturn, toEnd, still: () => still.matches };
 })();

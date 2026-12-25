@@ -67,7 +67,7 @@ cd src/CravingForecast.Api && dotnet run           # API and web app at http://l
 
 Open http://localhost:5077 for the web app, or `CravingForecast.Api.http` in Rider, Visual Studio or VS Code (REST Client extension) to call the API directly.
 
-To run the browser walk-through against it (from `tests/e2e`, with Node 22): `npm ci`, `npx playwright install chromium`, then `node walkthrough.mjs http://localhost:5077 shots`. It skips the password-reset step unless the server writes its emails to a folder: start the server with `Email__PickupDirectory` set to that folder, and the walk-through with `MAIL_DIR` set to the same one.
+To run the browser walk-through against it (from `tests/e2e`, with Node 22): `npm ci`, `npx playwright install chromium`, then `node walkthrough.mjs http://localhost:5077 shots`. It skips the password-reset step unless the server writes its emails to a folder: start the server with `Email__PickupDirectory` set to that folder, and the walk-through with `MAIL_DIR` set to the same one. It skips Vesta unless `VESTA_EMAIL` is set to an address that the server has in `Premium__Testers`.
 
 ### Mobile
 
@@ -100,6 +100,7 @@ Everything runs on free plans:
 | `Proxy__Key` | A long random string, so sign-in limits count each visitor separately |
 | `Email__BrevoApiKey`, `Email__Sender` | A Brevo API key and a sender address verified there, or empty |
 | `Contact__ForwardTo` | The inbox for contact-form messages, or empty |
+| `Premium__Testers` | Emails of accounts that try Premium features early, separated by commas, or empty |
 
 **3. Web app.** In the GitHub repository, under Settings → Secrets and variables → Actions, add these and re-run CI on `main`:
 
@@ -146,6 +147,8 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 | POST | `/api/me/checkout` | The evening checkout: the `parts` of the day when cravings showed up, or `passed`, with its `date` |
 | GET | `/api/me/week` | The weekly look back: a few slides about the last full week, or none when it holds too few answers |
 | PUT | `/api/me/week/experiment` | Takes on the last slide's idea for a week (`try`), or lets it go. The next story says what changed |
+| GET | `/api/me/vesta` | Premium only: the chat with Vesta that fits the time of day, with every line and reply |
+| POST | `/api/me/vesta/typed` | Premium only: Vesta's answer to a typed food or anything else. The text isn't kept |
 | GET | `/api/me/nudges?days=7` | Upcoming nudges for the phone to schedule |
 | GET | `/api/push/public-key` | VAPID public key for Web Push |
 | POST | `/api/me/push/subscriptions` | Save this browser's push subscription |
@@ -162,6 +165,7 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 - **A day follows the person, not the calendar.** Someone who wakes at noon or later counts as up at night: their windows past midnight, checkout and sleep question move with them, and patterns get names that fit any hour (`NightNames`).
 - **Health data stays coarse.** The phone sends only `Poor / Ok / Good` and `Low / Normal / High`, never raw sleep or step counts. Calendar event details never leave the device; only a back-to-back yes/no is sent. Apple Health, the calendar and notifications are each off until someone turns them on, and the phone's own permission prompt comes only after that tap.
 - **Sleep shows as a dot and a word**, never hours: Rested, A bit short or Short. Time asleep from a phone is sorted by the 2015 consensus of US sleep researchers: 7 hours or more, between 6 and 7, and 6 or fewer.
+- **Vesta** is a warm companion for accounts with Premium; the server refuses everyone else, and the apps show them nothing. Her chats are written ahead of time in `Api/VestaChats.cs` and filled in from what the person already told Salus; no AI service is involved. `Api/VestaFoods.cs` answers what people type. An account has Premium when its saved state says so or its email is in `Premium__Testers`.
 - **Daily tips** are a fixed list in `Core/DailyTips.cs`, each written from the source it links to. The rules for adding one are at the top of that file, and `DailyTipTests` checks the ones a test can.
 - **Health Connect (Android)** is stubbed. Android users get the morning sleep tap instead. See `HealthConnectSignals.cs` for wiring it up.
 - **Accounts** use ASP.NET Core Identity: passwords of 10+ characters, lockout after 5 failed attempts, and 10 sign-in requests a minute per address. Token keys are kept in the database, so a restart doesn't sign anyone out.

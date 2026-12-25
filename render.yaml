@@ -25,3 +25,6 @@ services:
         sync: false
       - key: Contact__ForwardTo
         sync: false
+      # Emails of accounts that try Premium features early, separated by commas. Empty means none.
+      - key: Premium__Testers
+        sync: false

@@ -1,0 +1,32 @@
+@inject IJSRuntime JS
+
+@* Vesta's place on Today. The server only sends Hello to people who have her, so nobody else ever gets this card. *@
+<section class="card vesta-card @Landscape.Light(VestaText.Light(Vesta.Time))" aria-labelledby="vesta-title">
+    <div class="stack" style="--gap:8px">
+        <h2 class="title" id="vesta-title">@VestaText.Name</h2>
+        <p class="vesta-hello">@(_talked ? VestaText.Again : Vesta.Hello)</p>
+        <a class="btn pill" href="vesta">@VestaText.Open</a>
+    </div>
+    <img src="art/vesta.webp" alt="@VestaText.Portrait" width="420" height="539">
+</section>
+
+@code {
+    [Parameter, EditorRequired] public VestaDto Vesta { get; set; } = default!;
+
+    private const string TalkedKey = "salus.vestaTalked";
+    private bool _talked;
+
+    /// <summary>Which chat of which day was finished, on this device only, so her opening line isn't asked twice.</summary>
+    private static string Which(VestaTime time) => $"{DateTime.Now:yyyy-MM-dd} {time}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        try { _talked = await JS.InvokeAsync<string?>("localStorage.getItem", TalkedKey) == Which(Vesta.Time); }
+        catch (JSException) { }
+    }
+
+    public static async Task RememberAsync(IJSRuntime js, VestaTime time)
+    {
+        try { await js.InvokeVoidAsync("localStorage.setItem", TalkedKey, Which(time)); } catch (JSException) { }
+    }
+}

@@ -50,6 +50,10 @@ public sealed class ApiClient(HttpClient http, JsonSerializerOptions json)
     public Task<AsksDto?> SaveFollowUpAsync(Guid loop, FollowUpAnswer answer) => SendAsync<AsksDto>(HttpMethod.Post, $"api/me/loops/{loop}/follow-up", new FollowUpRequest(answer));
     public Task<AsksDto?> SaveFullnessAsync(FullnessRequest answer) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/fullness", answer);
 
+    // Vesta, for people with Premium. The server refuses anyone else.
+    public Task<VestaChatDto?> GetVestaAsync() => http.GetFromJsonAsync<VestaChatDto>("api/me/vesta", json);
+    public Task<VestaChatDto?> TellVestaAsync(VestaTypedRequest typed) => SendAsync<VestaChatDto>(HttpMethod.Post, "api/me/vesta/typed", typed);
+
     // GLP-1 mode
     public Task<AsksDto?> SetGlpAsync(GlpStage stage) => SendAsync<AsksDto>(HttpMethod.Put, "api/me/glp", new GlpStageRequest(stage));
     public Task<AsksDto?> TurnOffGlpAsync() => SendAsync<AsksDto>(HttpMethod.Delete, "api/me/glp");

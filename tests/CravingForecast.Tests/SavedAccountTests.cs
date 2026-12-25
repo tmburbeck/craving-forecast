@@ -89,6 +89,19 @@ public class SavedAccountTests
         Assert.NotNull(state.HoursChangedAt);
     }
 
+    /// <summary>An account with Premium, as its first version saved it. Every account saved before it is a free one.</summary>
+    [Fact]
+    public void The_first_Premium_accounts_load()
+    {
+        const string saved = """
+            {"id":"22222222-2222-2222-2222-222222222222","profile":{"wakeHour":7,"bedHour":23,"schedule":"Office","largestMeal":"Dinner","graze":"Boredom","skip":"None","triggers":["Slump"],"cravingType":"Sweet","nudgeStyle":"Mix","startDate":"2026-12-01","timeZoneId":"UTC"}__PREMIUM__}
+            """;
+        PremiumAccess? Load(string premium) => JsonSerializer.Deserialize<UserState>(saved.Replace("__PREMIUM__", premium), new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } })!.Premium;
+        Assert.Null(Load(""));
+        Assert.Equal(new PremiumAccess("tester"), Load(""","premium":{"source":"tester","until":null}"""));
+        Assert.Equal(new PremiumAccess("apple", new(2027, 1, 24, 15, 0, 0, TimeSpan.Zero)), Load(""","premium":{"source":"apple","until":"2027-01-24T15:00:00+00:00"}"""));
+    }
+
     [Fact]
     public async Task An_account_saved_by_the_previous_version_loads_with_everything_intact()
     {

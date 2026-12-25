@@ -16,6 +16,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.Configure<JsonOptions>(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false))); // a number could name an answer that doesn't exist
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<Premium>();
 builder.Services.AddSingleton<ForecastService>();
 
 // ---------- Database: accounts, forecast state and token keys ----------
@@ -330,7 +331,7 @@ me.MapPut("/notifications", async (NotificationsRequest r, ClaimsPrincipal user,
         var now = u.Notifications;
         u.Notifications = new(r.HeadsUps ?? now.HeadsUps, r.Checkout ?? now.Checkout,
             r.Paused is { } pause ? pause ? svc.Now + NotificationChoices.Pause : null : now.PausedUntil);
-        return svc.Asks(u);
+        return svc.Asks(u, user);
     });
     return dto is null ? Results.NotFound() : Results.Ok(dto);
 });
@@ -362,12 +363,12 @@ me.MapPost("/checkins", async (CheckInRequest r, ClaimsPrincipal user, IUserStor
 
 // ---------- Answers kept only with permission: hunger, fullness, the choice after the wave, and its follow-up ----------
 me.MapGet("/asks", async (ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
-    await store.GetAsync(UserId(user)) is { } u ? Results.Ok(svc.Asks(u)) : Results.NotFound());
+    await store.GetAsync(UserId(user)) is { } u ? Results.Ok(svc.Asks(u, user)) : Results.NotFound());
 
 // Saying no, now or later, erases what was kept.
 me.MapPut("/keep-answers", async (KeepAnswersRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
 {
-    var dto = await store.UpdateAsync(UserId(user), u => { u.SetConsent(r.Keep, svc.Now); return svc.Asks(u); });
+    var dto = await store.UpdateAsync(UserId(user), u => { u.SetConsent(r.Keep, svc.Now); return svc.Asks(u, user); });
     return dto is null ? Results.NotFound() : Results.Ok(dto);
 });
 
@@ -409,7 +410,7 @@ static async Task<IResult> RecordAsync(ClaimsPrincipal user, IUserStore store, F
     {
         if (u.Consent?.Now is not true) refused = true;
         else record(u);
-        return svc.Asks(u);
+        return svc.Asks(u, user);
     });
     return dto is null ? Results.NotFound()
         : refused ? Results.Conflict(new { message = "This account hasn't agreed to keep these answers." })
@@ -423,14 +424,14 @@ me.MapPut("/glp", async (GlpStageRequest r, ClaimsPrincipal user, IUserStore sto
     var dto = await store.UpdateAsync(UserId(user), u =>
     {
         u.Glp = u.Glp?.MoveTo(r.Stage, svc.Now, u.RuleStats) ?? GlpMode.Start(r.Stage, svc.Now, u.RuleStats);
-        return svc.Asks(u);
+        return svc.Asks(u, user);
     });
     return dto is null ? Results.NotFound() : Results.Ok(dto);
 });
 
 me.MapDelete("/glp", async (ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
 {
-    var dto = await store.UpdateAsync(UserId(user), u => { u.Glp = null; u.MealsSent.Clear(); return svc.Asks(u); });
+    var dto = await store.UpdateAsync(UserId(user), u => { u.Glp = null; u.MealsSent.Clear(); return svc.Asks(u, user); });
     return dto is null ? Results.NotFound() : Results.Ok(dto);
 });
 
@@ -455,7 +456,7 @@ static async Task<IResult> ChangeGlpAsync(ClaimsPrincipal user, IUserStore store
     {
         if (u.Glp is { } g) u.Glp = change(g);
         else off = true;
-        return svc.Asks(u);
+        return svc.Asks(u, user);
     });
     return dto is null ? Results.NotFound()
         : off ? Results.Conflict(new { message = "The GLP-1 mode is off." })
@@ -513,6 +514,18 @@ me.MapPut("/week/experiment", async (TryRequest r, ClaimsPrincipal user, IUserSt
     var dto = await store.UpdateAsync(UserId(user), u => { svc.Try(u, r.Try); return svc.Week(u); });
     return dto is null ? Results.NotFound() : Results.Ok(dto);
 });
+
+// ---------- Vesta, for people with Premium. Nothing said to her is stored ----------
+me.MapGet("/vesta", async (ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
+    await store.GetAsync(UserId(user)) is not { } u ? Results.NotFound()
+    : svc.HasPremium(u, user) ? Results.Ok(VestaChats.For(svc.VestaNow(u)))
+    : Results.StatusCode(StatusCodes.Status403Forbidden));
+
+me.MapPost("/vesta/typed", async (VestaTypedRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
+    await store.GetAsync(UserId(user)) is not { } u ? Results.NotFound()
+    : !svc.HasPremium(u, user) ? Results.StatusCode(StatusCodes.Status403Forbidden)
+    : !Enum.IsDefined(r.Time) || string.IsNullOrWhiteSpace(r.Text) || r.Text.Length > VestaReply.Longest ? Invalid("text", "Type a few words.")
+    : Results.Ok(VestaFoods.Answer(r.Text, svc.VestaNow(u, r.Time))));
 
 // ---------- Nudges for the device to schedule as local notifications ----------
 me.MapGet("/nudges", async (int? days, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>

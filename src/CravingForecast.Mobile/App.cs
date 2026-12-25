@@ -79,6 +79,10 @@ public class App : Application
             case "today-lower": return Home(new AsksDto(true, null, Glp: ExampleGlp with { AskComfort = false })).Also(page => page.ShowLower());
             case "today-sleep": return Home().Also(page => page.ShowSleep());
             case "insights": return Home().Also(page => page.ShowInsights());
+            case "today-vesta": return Home(new AsksDto(true, null, Vesta: new(VestaTime.Dinner, ForecastStore.ExampleChat.Hello))).Also(page => page.ShowLower());
+            case "vesta":
+                _services.GetRequiredService<ForecastStore>().ShowExample();
+                return new VestaPage(_services.GetRequiredService<ForecastStore>(), VestaTime.Dinner);
             case "week-1" or "week-2" or "week-3" or "week-4" or "week-5" or "week-6" or "week-7": return new StoryPage(_services.GetRequiredService<ForecastStore>(), ForecastStore.ExampleWeek(), screen[^1] - '1');
             case "today-offers": return Home(new AsksDto(true, null, Glp: ExampleGlp with { AskComfort = false })).Also(page => page.ShowLower(end: true));
             case "insights-lower": return Home().Also(page => page.ShowInsights(end: true));

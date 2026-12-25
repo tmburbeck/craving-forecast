@@ -94,6 +94,7 @@ public sealed class TodayView : ContentView
             soil.Add(new GlpAskView(_store, due, reply => { _notice = reply; Render(); }));
 
         soil.Add(NextWindow(f));
+        if (asks?.Vesta is { } vesta) soil.Add(VestaArt.Card(vesta, VestaPage.Talked(vesta.Time), () => VestaPage.Open(this, vesta.Time)));
         if (Preferences.Get(TipSkippedKey, "") != Today) soil.Add(TipCard());
         if (asks?.Glp is { } mode) soil.Add(Medicine(mode));
         if (_store.NeedsSleepTap && DateTime.Now.Hour >= SleepText.AskFromOn(f)) soil.Add(SleepPrompt());

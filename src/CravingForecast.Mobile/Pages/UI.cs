@@ -80,6 +80,13 @@ public static class Theme
     public static readonly Color SoilLine = Color.FromArgb("#D8C3A0");
     public static readonly Color SoilShade = Color.FromArgb("#1D130C");
 
+    // Vesta: her plinth, and the flame while she writes
+    public static readonly Color Stone = Color.FromArgb("#C4B796");
+    public static readonly Color StoneLight = Color.FromArgb("#D9CFB2");
+    public static readonly Color StoneShade = Color.FromArgb("#A3966F");
+    public static readonly Color Flame = Color.FromArgb("#D08F3C");
+    public static readonly Color FlameHeart = Color.FromArgb("#F1DDA6");
+
     // The light changes with the hour being looked at
     private static readonly Light Dawn = new("#EBDCC6", "#26291F", "#CFC3A8", "#8F9E6C", "#B8923F", "#5A4231", "#D08F3C", "#66783F", "#9BA65C", "#F4EBC8", "#8A4B5C");
     private static readonly Light Day = new("#DDE2D6", "#26291F", "#B9C2A8", "#7F9160", "#C8A05A", "#4F3828", "#DDA63A", "#4E612F", "#A3AC62", "#F4EBC8", "#8A4B5C");

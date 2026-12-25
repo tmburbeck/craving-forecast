@@ -51,13 +51,14 @@ const settled = async p => {
   await p.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running'), null, { timeout: 15000 });
 };
 
+let expecting403 = false;
 function watch(page) {
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => {
     // The app asks "is anyone signed in?" before sign-up; the browser logs that expected 401.
     // The delete step tries a wrong password first on purpose; the browser logs that expected 400.
     const expected400 = m.text().includes('400') && (m.location()?.url ?? '').includes('/api/me/delete');
-    if (m.type() === 'error' && !m.text().includes('401') && !expected400) errors.push(m.text());
+    if (m.type() === 'error' && !m.text().includes('401') && !expected400 && !(expecting403 && m.text().includes('403'))) errors.push(m.text());
   });
 }
 
@@ -947,6 +948,94 @@ try {
     await page.getByLabel('Password').fill(password);
     await page.getByRole('button', { name: 'Sign in' }).click();
     await page.waitForURL('**/today');
+  });
+
+  await step('a free account never meets Vesta', async () => {
+    await page.goto(`${base}/today`);
+    await page.getByRole('heading', { name: 'Something good to know' }).waitFor();
+    if (await page.getByText('Vesta').count()) throw new Error('Today mentions her');
+    const asks = await (await ctx.request.get(`${base}/api/me/asks`)).json();
+    if (asks.vesta) throw new Error('the server sent her opening line');
+    const refused = await ctx.request.get(`${base}/api/me/vesta`);
+    if (refused.status() !== 403) throw new Error(`her chat answered ${refused.status()}`);
+    expecting403 = true; // the browser logs it
+    await page.goto(`${base}/vesta`);
+    await page.waitForURL('**/today');
+    expecting403 = false;
+  });
+
+  // An account the server's Premium:Testers setting names. Unset: this part is skipped.
+  const vestaEmail = process.env.VESTA_EMAIL;
+  if (!vestaEmail) console.log('skip  Vesta (set VESTA_EMAIL to an account named in Premium__Testers)');
+  else await step('someone with Premium talks with Vesta, by tapping and by typing a food', async () => {
+    const hers = await browser.newContext({ viewport: sizes.phone, ...context });
+    const post = (url, data) => hers.request.post(`${base}/api/${url}`, { data });
+    const account = { email: vestaEmail, password: 'correct horse battery' };
+    await post('auth/register', account); // a second run finds it there
+    if (!(await post('auth/login?useCookies=true', account)).ok()) throw new Error('her account could not sign in');
+    await post('me/profile', { wakeHour: 7, bedHour: 23, schedule: 'Office', largestMeal: 'Dinner', graze: 'Boredom', skip: 'None', triggers: ['Slump', 'Tv'], cravingType: 'Sweet', nudgeStyle: 'Mix', timeZoneId: zone });
+    const chat = await (await hers.request.get(`${base}/api/me/vesta`)).json();
+    // The way to a reply that opens the box to type in. Which chat it is depends on the hour.
+    const wayTo = (id, way = []) => {
+      for (const r of chat.steps[id].replies) {
+        if (!r.next) return [...way, r.text];
+        const found = wayTo(r.next, [...way, r.text]);
+        if (found) return found;
+      }
+    };
+
+    const talk = await hers.newPage();
+    watch(talk);
+    await talk.goto(`${base}/today`);
+    const card = talk.getByRole('region', { name: 'Vesta' });
+    await card.getByText(chat.steps[chat.start].line).waitFor();
+    await settled(talk);
+    await card.scrollIntoViewIfNeeded();
+    await talk.screenshot({ path: `${out}/vesta-today-phone.png` });
+    await talk.setViewportSize(sizes.desktop);
+    await card.scrollIntoViewIfNeeded();
+    await settled(talk);
+    await talk.screenshot({ path: `${out}/vesta-today-desktop.png` });
+    await talk.setViewportSize(sizes.phone);
+    await card.getByRole('link', { name: 'Talk with Vesta' }).click();
+    await talk.waitForURL('**/vesta');
+
+    const log = talk.getByRole('log'), replies = talk.getByRole('group', { name: 'Your reply' });
+    await replies.waitFor();
+    await settled(talk);
+    await talk.screenshot({ path: `${out}/vesta-phone.png` });
+    // Taps stay on the device.
+    const sent = [];
+    talk.on('request', r => { if (r.method() !== 'GET' && r.url().includes('/api/')) sent.push(r.url()); });
+    for (const text of wayTo(chat.start)) await replies.getByRole('button', { name: text, exact: true }).click();
+    if (sent.length) throw new Error(`a tap was sent: ${sent}`);
+
+    const box = talk.getByLabel('What sounds good?');
+    await box.waitFor();
+    await talk.screenshot({ path: `${out}/vesta-type-phone.png` });
+    await box.fill('tomato soup');
+    await box.press('Enter');
+    await log.getByText(/^Vesta: .*tomato soup/i).waitFor();
+    await talk.getByRole('link', { name: 'Back to my day' }).waitFor();
+    await settled(talk);
+    await talk.screenshot({ path: `${out}/vesta-food-phone.png` });
+
+    // Something heavy gets people to talk to, not a line about food.
+    await talk.getByRole('button', { name: 'Undo reply' }).click();
+    await replies.getByRole('button', { name: 'Something else' }).click();
+    await box.fill("I can't do this anymore");
+    await talk.getByRole('button', { name: 'Tell Vesta' }).click();
+    await log.getByText('call or text 988').waitFor();
+    await log.getByRole('link', { name: 'Find support' }).waitFor();
+    await settled(talk);
+    await talk.screenshot({ path: `${out}/vesta-care-phone.png` });
+    await talk.setViewportSize(sizes.desktop);
+    await talk.screenshot({ path: `${out}/vesta-desktop.png` });
+
+    await talk.getByRole('link', { name: 'Back to my day' }).click();
+    await talk.waitForURL('**/today');
+    await card.getByText("The fire's still going").waitFor();
+    await hers.close();
   });
 
   await step('delete my account: needs the password, then erases it for good', async () => {
