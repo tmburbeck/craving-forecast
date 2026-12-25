@@ -24,6 +24,13 @@ public static class MauiProgram
             fonts.AddFont("InstrumentSans-Bold.ttf", "InstrumentSansBold");
         });
 
+        // Holding the app icon offers "Check in". Unpackaged Windows builds have no such menu.
+#if !WINDOWS
+        builder.ConfigureEssentials(essentials => essentials
+            .AddAppAction("check-in", "Check in", icon: "check_in")
+            .OnAppAction(_ => MainThread.BeginInvokeOnMainThread(() => App.Instance.OpenCheckIn())));
+#endif
+
         // Text fields sit in a rounded box of their own, so drop the outline or underline each platform adds.
 #if IOS
         Microsoft.Maui.Handlers.EntryHandler.Mapper.AppendToMapping("NoOutline", (handler, _) => handler.PlatformView.BorderStyle = UIKit.UITextBorderStyle.None);

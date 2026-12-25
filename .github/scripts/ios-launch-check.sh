@@ -51,4 +51,9 @@ for screen in slide-2 slide-3 sign-up sign-in quiz today today-night today-quest
   sleep 16 # a busy Mac can still be showing the launch screen after 8
   xcrun simctl io "$phone" screenshot "$shots/iphone-$screen.png"
 done
+# What the app icon's "Check in" opens. Holding an icon can't be scripted, so this starts at the step after the tap.
+SIMCTL_CHILD_SALUS_API_URL=http://localhost:9/ SIMCTL_CHILD_SALUS_SCREEN=icon-check-in \
+  xcrun simctl launch --terminate-running-process "$phone" "$id"
+sleep 16
+xcrun simctl io "$phone" screenshot "$shots/iphone-icon-check-in.png"
 xcrun simctl shutdown "$phone"

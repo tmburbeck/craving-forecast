@@ -71,6 +71,7 @@ public sealed class HomePage : ContentPage
         Content = screen;
 
         _today.LightChanged += Light;
+        Loaded += async (_, _) => await App.Instance.ShowCheckInAsync(this);
         Select(false);
     }
 
