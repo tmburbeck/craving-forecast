@@ -1,5 +1,6 @@
 using CravingForecast.Core;
 using CravingForecast.Core.Contracts;
+using CravingForecast.Core.Presentation;
 using CravingForecast.Mobile.Pages;
 using CravingForecast.Mobile.Services;
 
@@ -118,7 +119,10 @@ public class App : Application
                 var chat = new VestaPage(_services.GetRequiredService<ForecastStore>(), VestaTime.Dinner);
                 return screen switch { "vesta-type" => chat.Tapping(1), "vesta-end" => chat.Tapping(0), _ => chat };
             case "week-1" or "week-2" or "week-3" or "week-4" or "week-5" or "week-6" or "week-7": return new StoryPage(_services.GetRequiredService<ForecastStore>(), ForecastStore.ExampleWeek(), screen[^1] - '1');
-            case "today-offers": return Home(new AsksDto(true, null, Glp: ExampleGlp with { AskComfort = false })).Also(page => page.ShowLower(end: true));
+            case "today-offers": return Home().Also(page => page.ShowLower());
+            case "today-tip": return Home().Also(page => { page.ShowOpen(TodayText.Tip); page.ShowLower(); });
+            case "today-ideas": return Home().Also(page => { page.ShowOpen(null); page.ShowLower(); });
+            case "today-feel": return Home().Also(page => { page.ShowOpen(TodayText.Fullness); page.ShowLower(end: true); });
             case "insights-lower": return Home().Also(page => page.ShowInsights(end: true));
             case "glp-off" or "glp-on" or "glp-care":
                 _services.GetRequiredService<ForecastStore>().ShowExample(new AsksDto(true, null, Glp: screen == "glp-off" ? null : ExampleGlp));

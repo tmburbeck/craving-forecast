@@ -166,30 +166,37 @@ try {
     if (/\d ?h\b|hours/i.test(await page.locator('.sky').innerText())) throw new Error('Today shows hours of sleep');
   });
 
-  await step("the day's tip links to its source, and \"Not today\" hides it until tomorrow", async () => {
-    const tip = page.getByRole('region', { name: 'Something good to know' });
+  /** The line on Today that opens in place. */
+  const fold = name => page.getByRole('main').locator('details.fold').filter({ has: page.getByRole('heading', { name, exact: true }) });
+  const unfold = async name => { await fold(name).locator('summary').click(); return fold(name); };
+
+  await step('below the hills, Today is a few short lines until someone opens one', async () => {
+    await page.reload();
+    await fold('Something good to know').waitFor();
+    await settled(page);
+    const words = (await page.locator('.soil').innerText()).split(/\s+/).length;
+    if (words > 70) throw new Error(`${words} words before anything is opened`);
+    if (await page.locator('details.fold[open]').count()) throw new Error('something is already open');
+    await page.screenshot({ path: `${out}/today-long-phone.png`, fullPage: true });
+  });
+
+  await step("the day's tip opens and links to its source, and opening another line closes it", async () => {
+    const tip = await unfold('Something good to know');
     const source = tip.getByRole('link');
     if (!(await source.getAttribute('href')).startsWith('https://')) throw new Error('the tip has no source');
     if (/\d/.test(await tip.locator('.tip-text').innerText())) throw new Error('the tip shows a number');
-    await tip.scrollIntoViewIfNeeded();
     await settled(page);
     await page.screenshot({ path: `${out}/tip-phone.png` });
-    await tip.getByRole('button', { name: 'Not today' }).click();
-    await page.reload();
-    await page.getByRole('heading', { level: 1 }).waitFor();
-    await settled(page);
-    if (await tip.count()) throw new Error('the tip came back the same day');
-    await page.evaluate(() => localStorage.removeItem('salus.tipSkippedOn')); // so later screenshots show it
+    await unfold('Taking a GLP-1 medicine?');
+    if (await page.locator('details.fold[open]').count() !== 1) throw new Error('two lines are open at once');
+    await unfold('Taking a GLP-1 medicine?');
   });
 
   await step('hunger and fullness in words, any time, sends nothing before a yes', async () => {
     const sent = [];
     const record = r => { if (r.url().endsWith('/api/me/fullness')) sent.push(r.url()); };
     page.on('request', record);
-    await page.getByRole('button', { name: 'Take a moment' }).click();
-    const card = page.getByRole('region', { name: 'How does your body feel right now?' });
-    await card.waitFor();
-    if (!await page.evaluate(() => document.activeElement?.id === 'full-title')) throw new Error('focus did not follow the question');
+    const card = await unfold('Hungry, full or in between?');
     const words = await card.locator('.scale button').allInnerTexts();
     if (words.join() !== 'Very hungry,A little hungry,Neutral,Comfortably full,Too full') throw new Error(`the scale says ${words}`);
     const looks = await card.locator('.scale button').evaluateAll(all => all.map(e => { const s = getComputedStyle(e); return [e.offsetWidth, e.offsetHeight, s.backgroundColor, s.color].join(' '); }));
@@ -200,6 +207,7 @@ try {
     await card.getByRole('button', { name: 'Very hungry' }).click();
     const reply = page.getByText('Then eat. Have whatever sounds good.');
     await reply.waitFor();
+    if (!await page.evaluate(() => document.activeElement?.className === 'fold-reply')) throw new Error('focus did not follow the reply');
     const box = await reply.boundingBox();
     if (box.y < 0 || box.y > sizes.phone.height) throw new Error('the reply is off the screen');
     if (sent.length) throw new Error('an answer was sent without permission');
@@ -615,7 +623,7 @@ try {
     page.on('request', record);
     await page.goto(`${base}/today`);
     await page.getByRole('heading', { name: 'Taking a GLP-1 medicine?' }).waitFor();
-    await page.getByRole('link', { name: 'See how' }).click();
+    await (await unfold('Taking a GLP-1 medicine?')).getByRole('link', { name: 'See how' }).click();
     await page.waitForURL('**/glp-1');
     await title('When hunger goes quiet');
     await page.getByRole('heading', { name: 'When to call someone' }).waitFor();
@@ -678,6 +686,7 @@ try {
     await answer('Turn off and erase').click();
     await title('When hunger goes quiet');
     await page.goto(`${base}/today`);
+    await unfold('Taking a GLP-1 medicine?');
     await answer('No thanks').click();
     await page.reload();
     await page.getByRole('heading', { level: 1 }).waitFor();
@@ -708,7 +717,7 @@ try {
   });
 
   await step('notifications are offered, and the worker shows a pushed nudge', async () => {
-    await page.getByRole('button', { name: 'Turn on notifications' }).waitFor();
+    await (await unfold('Heads-ups before cravings')).getByRole('button', { name: 'Turn on notifications' }).waitFor();
     // Deliver a push straight to the service worker, the way a push service would, and check it's shown.
     const cdp = await ctx.newCDPSession(page);
     const registered = new Promise(resolve => cdp.on('ServiceWorker.workerRegistrationUpdated', e => {

@@ -7,8 +7,6 @@ namespace CravingForecast.Mobile.Pages;
 /// <summary>What the phone can do for someone: said on Today as an offer, and in Insights as a setting.</summary>
 internal static class PhoneText
 {
-    public const string NotifyTitle = "Get a heads-up before each craving window";
-    public const string NotifyBody = "Salus sends a heads-up 30 minutes before each craving window with an idea that fits, and one note in the evening for a short checkout.";
     public const string NotifyOn = "Turn on notifications";
     public const string NotifyDone = "Notifications are on.";
     public const string NotifyBlocked = "Notifications are off for Salus in this phone's settings. You can turn them on there.";

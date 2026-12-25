@@ -95,6 +95,23 @@ leaf-border .leaf { animation: unfurl .5s cubic-bezier(.2, .9, .3, 1.35) both; }
 .scale .pill { position: relative; min-height: 48px; border-radius: 24px; text-align: left; font-size: 16px; }
 .scale .pill::before { content: ""; position: absolute; left: -24px; top: 50%; width: 18px; height: 12px; margin-top: -8px; border-radius: 0 100% 0 100%; background: var(--leaf-1); }
 
+/* ---------- One line that opens (Fold.razor) ---------- */
+.fold summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; cursor: pointer; list-style: none; border-radius: 12px; }
+.fold summary::-webkit-details-marker { display: none; }
+.fold h3 { font-size: 17px; line-height: 1.3; font-weight: 600; }
+.fold summary svg { flex: none; fill: none; stroke: var(--link); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .25s; }
+.fold[open] summary svg { transform: rotate(180deg); }
+.fold-body { padding: 2px 0 20px; }
+.fold[open] .fold-body { animation: rise .35s cubic-bezier(.2, .8, .3, 1) both; }
+.fold-reply { font-weight: 600; outline: none; } .fold-reply:empty { display: none; }
+.card.explore { padding-bottom: 8px; }
+/* With nothing to ask and no Vesta, the lines take the middle on their own. */
+.today .columns:not(:has(> .col:first-child *)) { display: block; max-width: 600px; } .today .col:not(:has(*)) { display: none; }
+.explore .caps { padding-bottom: 6px; font-size: 15px; color: var(--muted); }
+.explore .pill { background: var(--card); }
+.explore .fold + .fold { border-top: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); }
+@media (prefers-reduced-motion: reduce) { .fold summary svg { transition: none; } .fold[open] .fold-body { animation: none; } }
+
 .tip-text { font-family: var(--font-heading); font-size: 22px; line-height: 1.25; text-wrap: pretty; }
 
 /* ---------- Insights ---------- */

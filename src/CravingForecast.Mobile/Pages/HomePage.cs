@@ -102,6 +102,7 @@ public sealed class HomePage : ContentPage
     public void Look(double hour) => _today.Look(hour);
 
 #if DEBUG
+    public void ShowOpen(string? title) => _today.ShowOpen(title);
     public void ShowLower(bool end = false) => _today.ShowLower(end);
     public void ShowInsights(bool end, bool helping = false) { Select(true); if (end) _insights.ShowEnd(); if (helping) _insights.ShowHelping(); }
     public void ShowSleep() => _today.ShowSleep();
