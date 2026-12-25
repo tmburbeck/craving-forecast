@@ -56,7 +56,11 @@ echo "${said:-No answer from Health Connect.}"
 [ -n "$asked" ] || fail "Health Connect never asked."
 [[ $said == *"Allowed True"*"Sleep Ok, steps High."* ]] || fail "Salus didn't read the example night."
 
-# Its privacy link has to open our policy.
-adb shell am start -W -a android.intent.action.VIEW_PERMISSION_USAGE -c android.intent.category.HEALTH_PERMISSIONS -p "$id" 2>&1 | tee /tmp/privacy.txt
-sleep 5
+# The privacy link on Health Connect's screen has to open our policy. Only Android itself may use it, hence root.
+adb root
+adb wait-for-device
+adb logcat -c
+adb shell am start -W -a android.intent.action.VIEW_PERMISSION_USAGE -c android.intent.category.HEALTH_PERMISSIONS -p "$id"
+sleep 8
 shot health-privacy
+adb logcat -d | grep -q 'START.*act=android.intent.action.VIEW dat=https://salus' || fail "The privacy policy didn't open."
