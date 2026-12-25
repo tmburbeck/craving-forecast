@@ -73,6 +73,11 @@ public class App : Application
                 _services.GetRequiredService<ForecastStore>().ShowExample();
                 return _services.GetRequiredService<HomePage>().Also(page => page.Look(screen == "today" ? 13.5 : 21));
             case "today-question": return Home(new AsksDto(true, new FollowUpDto(Guid.Empty, LoopChoice.Ate)));
+            case "today-helped":
+                _services.GetRequiredService<ForecastStore>().ShowExample(wentWell: new FollowUpDto(Guid.Empty, LoopChoice.Waited, ["A walk around the block"]));
+                return _services.GetRequiredService<HomePage>();
+            case "insights-helping":
+                return Home(new AsksDto(true, null, Helping: new(["A walk around the block", "A little time"], ["Taking my time"]))).Also(page => page.ShowInsights(end: false, helping: true));
             case "today-checkout": return Home(new AsksDto(true, null, Checkout: new CheckoutDto(DateOnly.FromDateTime(DateTime.Now), [DayPart.Morning, DayPart.Afternoon, DayPart.Evening, DayPart.LateEvening])));
             case "today-fullness": return Home(checkoutBody: true);
             case "today-comfort": return Home(new AsksDto(true, null, Glp: ExampleGlp));

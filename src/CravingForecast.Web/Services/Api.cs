@@ -115,6 +115,7 @@ public sealed class Api(HttpClient http)
     public Task<AsksDto> SaveHungerAsync(PhysicalHunger answer) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/hunger", new HungerRequest(answer));
     public Task<AsksDto> SaveLoopAsync(LoopRequest r) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/loops", r);
     public Task<AsksDto> SaveFollowUpAsync(Guid loop, FollowUpAnswer answer) => SendAsync<AsksDto>(HttpMethod.Post, $"api/me/loops/{loop}/follow-up", new FollowUpRequest(answer));
+    public Task<AsksDto> SaveHelpedAsync(Guid loop, HelpedRequest r) => SendAsync<AsksDto>(HttpMethod.Post, $"api/me/loops/{loop}/helped", r);
 
     public Task<AsksDto> SaveFullnessAsync(FullnessRequest r) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/fullness", r);
 

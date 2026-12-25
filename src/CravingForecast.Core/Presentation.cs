@@ -288,15 +288,15 @@ public sealed class DayCurve
 public static class LoopText
 {
     public const string AskTitle = "Can Salus remember your answers?";
-    public const string AskBody = "Whether you're hungry, how hungry or full you feel, how you're feeling, what you choose after the wave, and how it felt later. Checking in works the same either way.";
+    public const string AskBody = "Whether you're hungry, how hungry or full you feel, how you're feeling, what you choose after the wave, how it felt later, and what helped. Checking in works the same either way.";
     public const string AskSmall = "They're never sold or used for ads, and you can stop and erase them any time in Insights.";
 
     public const string AskAgain = "You said yes before, and the list has grown since. The newest part is how hungry or full you feel. Saying no also erases what Salus kept.";
 
     // Insights says what Salus keeps: with a yes to a shorter list, with a yes, and with a no.
     public const string KeptBefore = "Salus still has your earlier answers. The list has grown since, most recently with how hungry or full you feel, so it isn't keeping anything new until you decide.";
-    public const string KeptOn = "Salus remembers whether you were hungry, how hungry or full you felt, how you were feeling, what you chose after the wave, and how it felt later.";
-    public const string KeptOff = "Salus isn't keeping your hunger or fullness answers, how you're feeling, what you choose after the wave, or how it felt later. Stressed and bored are still saved as tags if you pick them.";
+    public const string KeptOn = "Salus remembers whether you were hungry, how hungry or full you felt, how you were feeling, what you chose after the wave, how it felt later, and what helped.";
+    public const string KeptOff = "Salus isn't keeping your hunger or fullness answers, how you're feeling, what you choose after the wave, how it felt later, or what helped. Stressed and bored are still saved as tags if you pick them.";
 
     public static readonly IReadOnlyDictionary<LoopChoice, string> Choices = new Dictionary<LoopChoice, string>
     {
@@ -327,6 +327,39 @@ public static class LoopText
         FollowUpAnswer.Stronger => "Noticed. Thanks. If you're hungry, eat.",
         _ => "Noticed. Thanks."
     };
+}
+
+/// <summary>What's been helping, in the person's own answers.</summary>
+public static class HelpText
+{
+    public const string Title = "What's been helping";
+    public const string Cravings = "When a craving came";
+    public const string Eating = "When you ate";
+    public const string Small = "From your own answers over the last three months. If you're hungry, eat.";
+    public const string Optional = "Optional. Salus remembers it for your list in Insights.";
+
+    public static string Question(LoopChoice choice) => choice == LoopChoice.Ate ? "What made it feel good?" : "What helped?";
+
+    public static string Of(Help help) => help switch
+    {
+        Help.WhatIWanted => "Having what I really wanted",
+        Help.NoRush => "Taking my time",
+        Help.Company => "Good company",
+        Help.InTime => "Eating before I was very hungry",
+        Help.Time => "A little time",
+        Help.Moving => "Moving or fresh air",
+        Help.Talking => "Talking to someone",
+        Help.Hobby => "Music, a book or a hobby",
+        Help.Rest => "A rest",
+        _ => "Eating something"
+    };
+
+    /// <summary>A reminder after the wave of what someone said before. Null when they haven't said anything that fits.</summary>
+    public static string? Before(LoopChoice choice, HelpingDto? helping) => choice == LoopChoice.Ate
+        ? helping?.Eating is [var good, ..] ? $"This has felt good before: {Lower(good)}." : null
+        : helping?.Cravings is [var helped, ..] ? $"This has helped before: {Lower(helped)}. If you're hungry, eat." : null;
+
+    private static string Lower(string text) => text.Length > 1 && char.IsUpper(text[0]) && !char.IsUpper(text[1]) ? char.ToLowerInvariant(text[0]) + text[1..] : text;
 }
 
 public static class CueText

@@ -13,8 +13,12 @@ public enum FollowUpAnswer { Better, Same, NotAsGood, NotSure, Stronger, Weaker,
 
 public sealed record HungerAnswer(DateTimeOffset At, PhysicalHunger Answer);
 
-/// <summary>One craving someone rode the wave with. Level is the pull at the start, if they gave one.</summary>
-public sealed record CravingLoop(Guid Id, DateTimeOffset At, LoopChoice Choice, int? Level = null, FollowUpAnswer? After = null, DateTimeOffset? AfterAt = null);
+/// <summary>
+/// One craving someone rode the wave with. Level is the pull at the start, if they gave one.
+/// Helped or HelpedOwn is what they said helped, one of Salus's answers or a go-to of theirs, if they were asked and answered.
+/// </summary>
+public sealed record CravingLoop(Guid Id, DateTimeOffset At, LoopChoice Choice, int? Level = null, FollowUpAnswer? After = null, DateTimeOffset? AfterAt = null,
+    Help? Helped = null, string? HelpedOwn = null);
 
 /// <summary>
 /// Whether someone lets Salus keep their hunger, fullness, mood, choices, and follow-ups, and since when.

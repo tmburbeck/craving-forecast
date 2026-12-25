@@ -1,0 +1,20 @@
+@inject AppState State
+
+@* What someone said helped, given back to them. It's only here once there's something to show. The page redraws it when that changes. *@
+@if (State.Asks?.Helping is { } helping)
+{
+    <section class="card sage stack" style="--gap:14px" aria-labelledby="helping-title">
+        <h2 class="title" id="helping-title">@HelpText.Title</h2>
+        @foreach (var (title, items) in new[] { (HelpText.Cravings, helping.Cravings), (HelpText.Eating, helping.Eating) })
+        {
+            if (items.Count == 0) continue;
+            <div class="stack" style="--gap:6px">
+                <h3 style="font-weight:600;font-size:1rem">@title</h3>
+                <ul class="ideas body">
+                    @foreach (var item in items) { <li>@item</li> }
+                </ul>
+            </div>
+        }
+        <p class="small">@HelpText.Small</p>
+    </section>
+}

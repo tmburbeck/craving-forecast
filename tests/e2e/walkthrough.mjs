@@ -404,6 +404,41 @@ try {
     }
   });
 
+  await step("what's been helping: one optional tap after a craving eases, then a list in Insights and a reminder", async () => {
+    const loopId = '22222222-2222-2222-2222-222222222222', own = 'A walk around the block';
+    const state = { keepAnswers: true, followUp: { loopId, choice: 'Waited', own: [own] } };
+    const json = r => r.fulfill({ json: state });
+    let sent;
+    await page.route('**/api/me/asks', json);
+    await page.route(`**/api/me/loops/${loopId}/follow-up`, r => { state.followUp = null; return json(r); });
+    await page.route(`**/api/me/loops/${loopId}/helped`, r => {
+      sent = r.request().postDataJSON();
+      state.helping = { cravings: [own, 'A little time'], eating: ['Taking my time'] };
+      return json(r);
+    });
+    await page.goto(`${base}/today`);
+    await answer('Weaker').click();
+    await page.getByRole('heading', { name: 'What helped?' }).waitFor();
+    await settled(page);
+    await page.getByRole('heading', { name: 'What helped?' }).scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${out}/helped-phone.png` });
+    await answer(own).click();
+    await page.getByRole('heading', { name: 'What helped?' }).waitFor({ state: 'detached' });
+    if (sent.own !== own) throw new Error(`sent ${JSON.stringify(sent)}`);
+    await page.getByRole('link', { name: 'Insights' }).first().click();
+    const list = page.getByRole('region', { name: "What's been helping" });
+    await list.getByText(own).waitFor();
+    await settled(page);
+    await list.evaluate(el => el.scrollIntoView({ block: 'center' }));
+    await page.screenshot({ path: `${out}/helping-phone.png` });
+    await page.goto(`${base}/checkin/wave`);
+    for (const next of ["When you're ready", "When you're ready", 'Not this time']) await answer(next).click();
+    await page.getByText("This has helped before: a walk around the block. If you're hungry, eat.").waitFor();
+    await settled(page);
+    await page.screenshot({ path: `${out}/helped-before-phone.png` });
+    for (const route of ['asks', `loops/${loopId}/follow-up`, `loops/${loopId}/helped`]) await page.unroute(`**/api/me/${route}`);
+  });
+
   await step('a check-in with no wave after it promises no question', async () => {
     await page.goto(`${base}/checkin/wave`);
     for (const next of ["When you're ready", "When you're ready", 'Wait a little']) await answer(next).click();

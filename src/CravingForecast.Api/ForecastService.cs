@@ -50,8 +50,9 @@ public sealed class ForecastService(TimeProvider clock)
             : null;
         var evenings = UpcomingCheckouts(u);
         if (u.Consent?.Now is not true) return new(u.Consent?.Now, null, Again: u.Consent is { Now: null }, Glp: glp, Checkout: checkout, Evenings: evenings, Notifications: u.Notifications);
-        var followUp = FollowUps.Due(u.Loops, Now) is { } loop ? new FollowUpDto(loop.Id, loop.Choice) : null;
-        return new(true, followUp, Glp: glp, Checkout: checkout, Evenings: evenings, Notifications: u.Notifications);
+        var followUp = FollowUps.Due(u.Loops, Now) is { } loop ? new FollowUpDto(loop.Id, loop.Choice, Helping.OwnFor(loop.Choice, u.Profile.GoTos)) : null;
+        return new(true, followUp, Glp: glp, Checkout: checkout, Evenings: evenings, Notifications: u.Notifications,
+            Helping: Helping.For(u.Loops, u.Profile.GoTos, u.Profile.TimeZone, Now));
     }
 
     private WeekAnswers Answers(UserState u) => new(u.CheckIns, u.Contexts.Values, u.Hunger, u.Loops, u.Fullness, u.Experiments, QuietHunger(u));

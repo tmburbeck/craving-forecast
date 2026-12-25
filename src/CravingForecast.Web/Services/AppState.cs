@@ -110,11 +110,15 @@ public sealed class AppState(Api api)
     /// <summary>Keeps the hunger answer if that's allowed. It runs on its own, since nobody hungry should wait for a server.</summary>
     public void NoteHunger(PhysicalHunger answer) => _ = QuietlyAsync(() => api.SaveHungerAsync(answer));
 
+    /// <summary>What someone said helped before, for the end of the check-in that fits it.</summary>
+    public string? HelpedBefore { get; set; }
+
     public void NoteChoice(LoopChoice choice)
     {
         var level = WaveLevel;
         WaveLevel = null;
         ChoiceKept = false;
+        HelpedBefore = HelpText.Before(choice, Asks?.Helping);
         _ = QuietlyAsync(() => api.SaveLoopAsync(new LoopRequest(choice, level)), () => ChoiceKept = true);
     }
 
@@ -122,6 +126,19 @@ public sealed class AppState(Api api)
     {
         Asks = await api.SaveFollowUpAsync(ask.LoopId, answer);
         Notice = LoopText.Thanks(answer);
+        WentWell = Helping.Asks(answer) ? ask : null;
+        Changed?.Invoke();
+    }
+
+    /// <summary>The craving whose follow-up just went well, so Today can ask what helped. Asked once: leaving Today lets it go.</summary>
+    public FollowUpDto? WentWell { get; set; }
+
+    /// <param name="what">Null skips the question.</param>
+    public async Task HelpedAsync(FollowUpDto ask, HelpedRequest? what)
+    {
+        if (what is not null) Asks = await api.SaveHelpedAsync(ask.LoopId, what);
+        WentWell = null;
+        if (what is null) Notice = null;
         Changed?.Invoke();
     }
 
@@ -201,6 +218,8 @@ public sealed class AppState(Api api)
         Asks = null;
         _askedAt = null;
         WaveLevel = null;
+        HelpedBefore = null;
+        WentWell = null;
         ChoiceKept = false;
         ComfortGiven = null;
         Notice = null;

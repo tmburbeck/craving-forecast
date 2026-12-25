@@ -15,6 +15,7 @@ public sealed class InsightsView : ContentView
     private readonly NudgeScheduler _nudges;
     private readonly ContentView _noticing = new(); // drawn again when the forecast changes, so the rest holds still
     private readonly ScrollView _scroll;
+    private readonly HelpingView _helping;
     private ForecastDto? _drawn;
 
     public InsightsView(ForecastStore store, AuthService auth, NudgeScheduler nudges)
@@ -22,7 +23,8 @@ public sealed class InsightsView : ContentView
         _store = store;
         _auth = auth;
         _nudges = nudges;
-        var page = UI.Stack(20, _noticing, new WeeklyView(store), new YoursView(), new PhoneSettingsView(store, nudges), new NotificationChoicesView(store), new KeptAnswersView(store), new GlpSettingView(store), UI.Stack(0,
+        _helping = new HelpingView(store);
+        var page = UI.Stack(20, _noticing, new WeeklyView(store), _helping, new YoursView(), new PhoneSettingsView(store, nudges), new NotificationChoicesView(store), new KeptAnswersView(store), new GlpSettingView(store), UI.Stack(0,
             UI.WebLink("Help & FAQ", "help", color: Theme.Link),
             UI.WebLink("Find support", "support", color: Theme.Link),
             Quiet("Sign out", SignOut, 16),
@@ -37,6 +39,7 @@ public sealed class InsightsView : ContentView
 #if DEBUG
     /// <summary>For the simulator's pictures.</summary>
     public void ShowEnd() => Loaded += async (_, _) => { await Task.Delay(1500); await _scroll.ScrollToAsync(0, _scroll.ContentSize.Height, false); };
+    public void ShowHelping() => Loaded += async (_, _) => { await Task.Delay(1500); await _scroll.ScrollToAsync(_helping, ScrollToPosition.Center, false); };
 #endif
 
     private static Button Quiet(string text, Action onTap, double size) =>
