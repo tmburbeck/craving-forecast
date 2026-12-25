@@ -32,6 +32,8 @@
   --full: #7E4356; --full-deep: #542A3B; --full-tip: #A3687B; --flower-heart: #8A6A2C; --pollen: #E8C777;
   /* The breathing wave */
   --wave-sky: #E0E1D3; --wave-glow: #EBD3A0; --wave-1: #B7C0AA; --wave-2: #7B8C74; --wave-3: #2F4038; --wave-deep: #101A16; --wave-line: #FBF8F0;
+  /* Vesta: her plinth, and the flame while she writes */
+  --stone: #C4B796; --stone-light: #D9CFB2; --stone-foot: #B5A880; --stone-shade: #A3966F; --flame: #D08F3C; --flame-heart: #F1DDA6;
   --root: #B89A78; --soil-line: #D8C3A0; --soil-shade: #1D130C;
   --grain: url("../art/grain.svg"); --pebbles: url("../art/soil.svg"); --sprig: url("../art/sprig.svg"); --veins: url("../art/veins.svg");
 }

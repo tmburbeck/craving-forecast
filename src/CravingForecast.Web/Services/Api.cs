@@ -119,6 +119,17 @@ public sealed class Api(HttpClient http)
 
     public Task<AsksDto> SaveFullnessAsync(FullnessRequest r) => SendAsync<AsksDto>(HttpMethod.Post, "api/me/fullness", r);
 
+    // ---------- Vesta ----------
+
+    /// <returns>Null for someone who doesn't have her.</returns>
+    public async Task<VestaChatDto?> GetVestaAsync()
+    {
+        var res = await http.GetAsync("api/me/vesta");
+        return res.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.NotFound ? null : await ReadAsync<VestaChatDto>(res);
+    }
+
+    public Task<VestaChatDto> TellVestaAsync(VestaTypedRequest r) => SendAsync<VestaChatDto>(HttpMethod.Post, "api/me/vesta/typed", r);
+
     // ---------- GLP-1 mode ----------
 
     public Task<AsksDto> SetGlpAsync(GlpStage stage) => SendAsync<AsksDto>(HttpMethod.Put, "api/me/glp", new GlpStageRequest(stage));

@@ -1,10 +1,12 @@
+using System.Security.Claims;
 using CravingForecast.Core;
 using CravingForecast.Core.Contracts;
+using CravingForecast.Core.Presentation;
 
 namespace CravingForecast.Api;
 
 /// <summary>Glue between stored user state, the clock and the pure Core engine.</summary>
-public sealed class ForecastService(TimeProvider clock)
+public sealed class ForecastService(TimeProvider clock, Premium premium)
 {
     public DateTimeOffset Now => clock.GetUtcNow();
 
@@ -38,7 +40,26 @@ public sealed class ForecastService(TimeProvider clock)
             .Select(day => Checkout.SendAt(u.Profile, day))
             .Where(at => at > Now && u.Notifications.SendsCheckout(at)).Take(7)];
 
-    public AsksDto Asks(UserState u)
+    public AsksDto Asks(UserState u, ClaimsPrincipal user) =>
+        premium.Has(u, user) && VestaNow(u) is var at ? Asks(u) with { Vesta = new(at.Time, VestaChats.For(at).Hello) } : Asks(u);
+
+    public bool HasPremium(UserState u, ClaimsPrincipal user) => premium.Has(u, user);
+
+    /// <summary>What Vesta can draw on. Feelings and hunger signs are only here if someone let Salus keep them.</summary>
+    /// <param name="during">The chat someone is already in, when the hour may have moved past it.</param>
+    public VestaMoment VestaNow(UserState u, VestaTime? during = null)
+    {
+        var (now, today) = (LocalNow(u.Profile).DateTime, Today(u.Profile));
+        var monday = WeeklyStory.Week(today).From.AddDays(7);
+        return new(during ?? VestaChats.TimeAt(now.Hour), today, now.Hour, VestaChats.IsCold(now, u.Profile.TimeZone), QuietHunger(u),
+            ForecastFor(u, today).Zones,
+            u.ContextFor(today)?.Sleep,
+            u.CheckIns.Where(c => c.Source == CheckInSource.User && c.Level >= 5 && DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(c.At, u.Profile.TimeZone).DateTime) == today).MaxBy(c => c.At),
+            [.. (u.Profile.GoTos?.Foods ?? []).Where(VestaFoods.CanOffer)],
+            QuietHunger(u) ? null : u.Experiments.FirstOrDefault(e => e.Week == monday) is { } trying ? WeeklyText.Of(trying.Focus).Title : null);
+    }
+
+    private AsksDto Asks(UserState u)
     {
         // The GLP-1 mode has its own permission: it exists only once someone turns it on.
         var glp = u.Glp is { } g

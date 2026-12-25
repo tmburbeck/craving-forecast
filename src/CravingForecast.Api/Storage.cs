@@ -50,6 +50,9 @@ public sealed class UserState
     /// <summary>Send times (UTC, round-trip format) of meal reminders already pushed.</summary>
     public HashSet<string> MealsSent { get; set; } = [];
 
+    /// <summary>Null for a free account. Ask <see cref="Api.Premium"/>, which also knows the testers.</summary>
+    public PremiumAccess? Premium { get; set; }
+
     public NotificationChoices Notifications { get; set; } = new();
 
     /// <summary>When someone last changed the hours they sleep (see <see cref="Moved.Fitting"/>).</summary>

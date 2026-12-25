@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 // Shared by the API and the mobile app.
 using CravingForecast.Core;
 
@@ -63,8 +64,34 @@ public sealed record FollowUpDto(Guid LoopId, LoopChoice Choice, IReadOnlyList<s
 /// Notifications: which ones they want, on every device.
 /// Helping: what they said has helped, or null when there's nothing to show.
 /// Evenings: when to remind someone of the checkout over the next days, for a phone that schedules its own notifications.
+/// Vesta: her opening line, only for someone with Premium.
 /// </summary>
-public sealed record AsksDto(bool? KeepAnswers, FollowUpDto? FollowUp, bool Again = false, GlpDto? Glp = null, CheckoutDto? Checkout = null, IReadOnlyList<DateTimeOffset>? Evenings = null, NotificationChoices? Notifications = null, HelpingDto? Helping = null);
+public sealed record AsksDto(bool? KeepAnswers, FollowUpDto? FollowUp, bool Again = false, GlpDto? Glp = null, CheckoutDto? Checkout = null, IReadOnlyList<DateTimeOffset>? Evenings = null, NotificationChoices? Notifications = null, HelpingDto? Helping = null, VestaDto? Vesta = null);
+
+// ---------- Vesta, the companion for people with Premium ----------
+public enum VestaTime { Morning, Afternoon, Dinner, AfterDinner }
+
+public sealed record VestaDto(VestaTime Time, string Hello);
+
+/// <summary>A whole chat. Taps stay on the device: each reply names the step it leads to.</summary>
+public sealed record VestaChatDto(VestaTime Time, string Start, IReadOnlyDictionary<string, VestaSaid> Steps)
+{
+    [JsonIgnore]
+    public string Hello => Steps[Start].Line;
+}
+
+/// <param name="Replies">Empty when the chat ends here.</param>
+/// <param name="Help">Something typed deserves more than a chat, so the way to people who can help stands out.</param>
+public sealed record VestaSaid(string Line, IReadOnlyList<VestaReply> Replies, bool Help = false);
+
+/// <param name="Next">The step it leads to, or empty when it opens a box to type a food in.</param>
+public sealed record VestaReply(string Text, string Next)
+{
+    /// <summary>The longest thing the box takes.</summary>
+    public const int Longest = 80;
+}
+
+public sealed record VestaTypedRequest(VestaTime Time, string? Text);
 
 /// <summary>The day to look back on, and the parts of it to choose from.</summary>
 public sealed record CheckoutDto(DateOnly Date, IReadOnlyList<DayPart> Parts);
