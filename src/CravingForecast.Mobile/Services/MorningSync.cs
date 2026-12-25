@@ -9,6 +9,8 @@ namespace CravingForecast.Mobile.Services;
 public sealed class MorningSync(ApiClient api, IHealthSignals health, ICalendarSignals calendar, NudgeScheduler nudges)
 {
     public bool HealthAvailable => health.IsAvailable;
+    public Task<bool> AskHealthAsync() => health.AskAsync();
+    public void OpenHealthSettings() => health.OpenSettings();
 
     public async Task<ForecastDto?> RunAsync(bool force = false)
     {

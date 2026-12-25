@@ -33,6 +33,20 @@ public class SignalTests
     }
 
     [Fact]
+    public void Time_awake_in_the_night_is_not_sleep()
+    {
+        var (start, end) = At(-1, 7);
+        double Hours(params (DateTimeOffset, DateTimeOffset)[] awake) => SignalClassifier.HoursAsleep(SignalClassifier.Asleep(start, end, awake).ToList());
+
+        Assert.Equal(8, Hours(), 3);
+        Assert.Equal(7, Hours(At(2, 3)), 3);
+        Assert.Equal(6.5, Hours(At(-1, -0.5), At(6, 7)), 3);          // lying awake at both ends
+        Assert.Equal(6, Hours(At(3, 4), At(2, 3.5), At(3.5, 4)), 3);  // out of order and overlapping
+        Assert.Equal(7.5, Hours(At(-3, -0.5), At(9, 10)), 3);         // partly or wholly outside the night
+        Assert.Equal(0, Hours(At(-2, 8)), 3);
+    }
+
+    [Fact]
     public void Three_meetings_with_short_gaps_count_as_back_to_back()
     {
         Assert.True(SignalClassifier.IsBackToBack([At(9, 10), At(10.1, 11), At(11.25, 12)]));

@@ -11,6 +11,10 @@
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
   <uses-permission android:name="android.permission.VIBRATE" />
 
+  <!-- Health Connect: last night's sleep and yesterday's steps, on Android 14 and later. Google Play asks why in its health apps form. -->
+  <uses-permission android:name="android.permission.health.READ_SLEEP" />
+  <uses-permission android:name="android.permission.health.READ_STEPS" />
+
   <!-- Calendar: back-to-back meeting detection -->
   <uses-permission android:name="android.permission.READ_CALENDAR" />
 </manifest>
