@@ -58,7 +58,7 @@ public sealed class HealthConnectSignals : IHealthSignals
         // Health Connect adds these up itself, so steps that a phone and a watch both counted aren't counted twice.
         var request = new AggregateRecordsRequest.Builder(Between(DateTime.Today.AddDays(-1), DateTime.Today)).AddAggregationType(StepsRecord.StepsCountTotal).Build();
         var total = await CallAsync<AggregateRecordsResponse>((store, answer) => store.Aggregate(request, Phone.MainExecutor!, answer));
-        return total.Get(StepsRecord.StepsCountTotal) is Java.Lang.Long steps ? SignalClassifier.Activity(steps.LongValue()) : null;
+        return total.Get(StepsRecord.StepsCountTotal) is Java.Lang.Number steps ? SignalClassifier.Activity(steps.LongValue()) : null;
     }
 
     [SupportedOSPlatform("android34.0")]

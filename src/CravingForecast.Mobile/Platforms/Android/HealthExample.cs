@@ -26,6 +26,7 @@ public sealed class HealthExample : ContentPage
                 await Task.Delay(1500);
                 var allowed = await health.AskAsync();
                 var before = await health.GetLastNightSleepAsync();
+                await Permissions.RequestAsync<Writing>(); // Health Connect adds up steps only from apps that were let in on its own screen
                 if (health.IsAvailable) await SaveAsync();
                 // Seven and a half hours in bed with 45 minutes awake is a bit short, and 12,000 steps is an active day.
                 said.Text = $"Allowed {allowed}. Before: {before?.ToString() ?? "nothing"}. Sleep {await health.GetLastNightSleepAsync()}, steps {await health.GetYesterdayActivityAsync()}.";
@@ -46,6 +47,12 @@ public sealed class HealthExample : ContentPage
 
         SleepSessionRecord.Stage Stage(double from, double to, SleepStageType type) =>
             new(HealthConnectSignals.Instant(bed.AddHours(from)), HealthConnectSignals.Instant(bed.AddHours(to)), type);
+    }
+
+    private sealed class Writing : Permissions.BasePlatformPermission
+    {
+        public override (string androidPermission, bool isRuntime)[] RequiredPermissions =>
+            [("android.permission.health.WRITE_SLEEP", true), ("android.permission.health.WRITE_STEPS", true)];
     }
 }
 #endif

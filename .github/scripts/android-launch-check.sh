@@ -37,9 +37,9 @@ sleep 25
 shot welcome
 adb shell pidof "$id" > /dev/null || fail "The app closed after opening."
 
-# Health Connect asks people itself, on its own screen. This turns everything on there, then reads the example night back.
+# Health Connect asks people itself, on its own screen. This turns everything on there, first to read as Salus does and then
+# to save the example night, which only debug builds can.
 adb shell am force-stop "$id"
-for write in WRITE_SLEEP WRITE_STEPS; do adb shell pm grant "$id" "android.permission.health.$write"; done # only to save the example
 adb shell am start -W -n "$main" -e SALUS_SCREEN health
 asked=
 for _ in $(seq 40); do
@@ -48,7 +48,7 @@ for _ in $(seq 40); do
   if grep -q 'text="Allowed' <<< "$now"; then break; fi
   if grep -q 'text="Failed' <<< "$now"; then fail "$(grep -o 'text="Failed[^"]*' <<< "$now")"; fi
   tap 'Get started' && continue # Health Connect's own welcome, the first time
-  if tap 'Allow all'; then sleep 1; shot health-asks; asked=1; tap 'Allow' || true; fi
+  if tap 'Allow all'; then sleep 1; [ -n "$asked" ] || shot health-asks; asked=1; tap 'Allow' || true; fi
 done
 shot health
 said=$(screen | grep -o 'text="Allowed[^"]*' || true)
