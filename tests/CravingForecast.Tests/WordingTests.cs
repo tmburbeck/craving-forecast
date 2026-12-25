@@ -16,11 +16,13 @@ public class WordingTests
     private static OnboardingProfile Profile(CravingType type, NudgeStyle style) => new(7, 23, WorkSchedule.Office, MealTime.Dinner,
         GrazeDriver.Boredom, SkippedMeal.None, [Trigger.Slump], type, style, Day, "UTC");
 
+    private static readonly OnboardingProfile Night = Profile(CravingType.Both, NudgeStyle.Mix) with { WakeHour = 16, BedHour = 8, Schedule = WorkSchedule.Night };
+
     private static IEnumerable<OnboardingProfile> EveryProfile() =>
         from type in Enum.GetValues<CravingType>() from style in Enum.GetValues<NudgeStyle>() select Profile(type, style);
 
     private static IEnumerable<string> EveryTip() =>
-        (from p in EveryProfile() from t in Enum.GetValues<Trigger>() from tip in NudgePlanner.TipsFor(p, t) select tip).Distinct();
+        (from p in EveryProfile() from t in Enum.GetValues<Trigger>() from dark in new[] { false, true } from tip in NudgePlanner.TipsFor(p, t, dark: dark) select tip).Distinct();
 
     private static IEnumerable<Nudge> EveryNudge() =>
         from p in EveryProfile()
@@ -147,7 +149,11 @@ public class WordingTests
             GlpText.Question, GlpText.Change, GlpText.QuietHint, GlpText.ReturningHint, GlpText.WorthACall, MealReminders.Title, MealReminders.Body,
             .. Enum.GetValues<GlpStage>().SelectMany(g => GlpText.Ideas(g).Append(GlpText.Label(g)).Append(GlpText.Lead(g)).Append(GlpText.Forecast(g))),
             .. Enum.GetValues<Comfort>().SelectMany(c => new[] { GlpText.Answer(c), GlpText.Reply(c) ?? "" }),
-            .. OnboardingQuiz.Questions.SelectMany(q => q.Options.Select(o => o.Label).Append(q.Text))
+            .. OnboardingQuiz.Questions.SelectMany(q => q.Options.Select(o => o.Label).Append(q.Text).Append(AnswersText.Short(q.Key))),
+            AnswersText.Title, AnswersText.Lead, AnswersText.Offer, AnswersText.Saved, AnswersText.SameHour, AnswersText.NewZone("Europe/Paris"),
+            GoToText.Title, GoToText.Lead, GoToText.Offer, GoToText.Foods, GoToText.FoodsExample, GoToText.Activities, GoToText.ActivitiesExample, GoToText.Privacy, GoToText.Full,
+            ChoicesText.Title, ChoicesText.HeadsUps, ChoicesText.Checkout, ChoicesText.Pause, ChoicesText.Resume,
+            .. ArchetypeCatalog.All.SelectMany(a => { var n = NightNames.For(Night, a); return n.Windows(Night).Select(w => NightNames.For(Night, w).Name).Append(n.Name).Append(n.Description); })
         ];
         foreach (var text in texts) AssertCalm(text);
     }
@@ -162,7 +168,7 @@ public class WordingTests
             .. Directory.EnumerateFiles(web, "*.razor", SearchOption.AllDirectories),
             .. Directory.EnumerateFiles(Path.Combine(web, "Services"), "*.cs"),
             // The phone app's other screens join this list as they get the new wording.
-            .. new[] { "SplashPage.cs", "WelcomePage.cs", "AccountPage.cs", "OnboardingPage.cs", "HomePage.cs", "TodayView.cs", "LandscapeView.cs", "CheckInPage.cs", "ChoicesView.cs", "FlowerView.cs", "SeaView.cs", "InsightsView.cs", "DeleteAccountPage.cs", "GlpPage.cs", "PhoneSettingsView.cs" }.Select(f => Path.Combine(RepoRoot(), "src", "CravingForecast.Mobile", "Pages", f)),
+            .. new[] { "SplashPage.cs", "WelcomePage.cs", "AccountPage.cs", "OnboardingPage.cs", "HomePage.cs", "TodayView.cs", "LandscapeView.cs", "CheckInPage.cs", "ChoicesView.cs", "FlowerView.cs", "SeaView.cs", "InsightsView.cs", "DeleteAccountPage.cs", "GlpPage.cs", "PhoneSettingsView.cs", "QuizAnswersPage.cs", "GoTosPage.cs" }.Select(f => Path.Combine(RepoRoot(), "src", "CravingForecast.Mobile", "Pages", f)),
             Path.Combine(web, "wwwroot", "index.html"),
             Path.Combine(web, "wwwroot", "manifest.webmanifest"),
             Path.Combine(RepoRoot(), "src", "CravingForecast.Api", "Program.cs"),

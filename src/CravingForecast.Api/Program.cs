@@ -4,6 +4,7 @@ using System.Threading.RateLimiting;
 using CravingForecast.Api;
 using CravingForecast.Core;
 using CravingForecast.Core.Contracts;
+using CravingForecast.Core.Presentation;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http.Json;
 using System.Text;
@@ -253,12 +254,9 @@ me.MapGet("", async (ClaimsPrincipal user, IUserStore store) =>
 // ---------- Onboarding (Layer 1) ----------
 me.MapPost("/profile", async (OnboardingRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
 {
-    if (r.WakeHour is < 0 or > 23 || r.BedHour is < 0 or > 23)
-        return Results.ValidationProblem(new Dictionary<string, string[]> { ["hours"] = ["Wake and bed hours must be 0–23."] });
-
     var tzId = string.IsNullOrWhiteSpace(r.TimeZoneId) ? "America/Chicago" : r.TimeZoneId;
-    if (!TimeZoneInfo.TryFindSystemTimeZoneById(tzId, out var tz))
-        return Results.ValidationProblem(new Dictionary<string, string[]> { ["timeZoneId"] = [$"Unknown time zone '{tzId}'."] });
+    if (Problem(r, tzId) is { } problem) return problem;
+    var tz = TimeZoneInfo.FindSystemTimeZoneById(tzId);
 
     var id = UserId(user);
     if (await store.GetAsync(id) is not null)
@@ -271,6 +269,70 @@ me.MapPost("/profile", async (OnboardingRequest r, ClaimsPrincipal user, IUserSt
     var state = new UserState { Id = id, Profile = profile };
     await store.CreateAsync(state);
     return Results.Created("/api/me", new OnboardingResponse(id, svc.Dto(state, start)));
+});
+
+static IResult? Problem(OnboardingRequest r, string tzId) =>
+    r.WakeHour is < 0 or > 23 || r.BedHour is < 0 or > 23 ? Invalid("hours", "Wake and bed hours must be 0–23.")
+    : r.WakeHour == r.BedHour ? Invalid("hours", AnswersText.SameHour)
+    : !TimeZoneInfo.TryFindSystemTimeZoneById(tzId, out _) ? Invalid("timeZoneId", $"Unknown time zone '{tzId}'.")
+    : null;
+
+// ---------- Changing what the quiz and the go-tos say, any time ----------
+me.MapGet("/profile", async (ClaimsPrincipal user, IUserStore store) =>
+    await store.GetAsync(UserId(user)) is { } u ? Results.Ok(ForecastService.AboutMe(u)) : Results.NotFound());
+
+me.MapPut("/profile", async (OnboardingRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
+{
+    if (!string.IsNullOrWhiteSpace(r.TimeZoneId) && Problem(r, r.TimeZoneId) is { } wrong) return wrong;
+    if (Problem(r, "UTC") is { } problem) return problem;
+    var dto = await store.UpdateAsync(UserId(user), u =>
+    {
+        u.ChangeProfile(u.Profile with
+        {
+            WakeHour = r.WakeHour, BedHour = r.BedHour, Schedule = r.Schedule, LargestMeal = r.LargestMeal, Graze = r.Graze, Skip = r.Skip,
+            Triggers = r.Triggers ?? [], CravingType = r.CravingType, NudgeStyle = r.NudgeStyle,
+            TimeZoneId = string.IsNullOrWhiteSpace(r.TimeZoneId) ? u.Profile.TimeZoneId : r.TimeZoneId
+        }, svc.Now);
+        return svc.Dto(u, svc.Today(u.Profile));
+    });
+    return dto is null ? Results.NotFound() : Results.Ok(dto);
+});
+
+// The apps send this when the device is in another time zone than the account, such as after a flight.
+me.MapPut("/time-zone", async (TimeZoneRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
+{
+    if (string.IsNullOrWhiteSpace(r.TimeZoneId) || !TimeZoneInfo.TryFindSystemTimeZoneById(r.TimeZoneId, out _)) return Invalid("timeZoneId", "Unknown time zone.");
+    var dto = await store.UpdateAsync(UserId(user), u =>
+    {
+        u.ChangeProfile(u.Profile with { TimeZoneId = r.TimeZoneId }, svc.Now);
+        return svc.Dto(u, svc.Today(u.Profile));
+    });
+    return dto is null ? Results.NotFound() : Results.Ok(dto);
+});
+
+me.MapPut("/go-tos", async (GoTosRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
+{
+    var (foods, activities) = (GoTos.Tidy(r.Foods ?? []), GoTos.Tidy(r.Activities ?? []));
+    if (foods.Count > GoTos.Most || activities.Count > GoTos.Most) return Invalid("list", $"Keep each list to {GoTos.Most} or fewer.");
+    if (foods.Concat(activities).Any(t => t.Length > GoTos.Longest)) return Invalid("text", $"Keep each one to {GoTos.Longest} letters or fewer.");
+    var dto = await store.UpdateAsync(UserId(user), u =>
+    {
+        u.Profile = u.Profile with { GoTos = foods.Count + activities.Count == 0 ? null : new GoTos(foods, activities) };
+        return svc.Dto(u, svc.Today(u.Profile));
+    });
+    return dto is null ? Results.NotFound() : Results.Ok(dto);
+});
+
+me.MapPut("/notifications", async (NotificationsRequest r, ClaimsPrincipal user, IUserStore store, ForecastService svc) =>
+{
+    var dto = await store.UpdateAsync(UserId(user), u =>
+    {
+        var now = u.Notifications;
+        u.Notifications = new(r.HeadsUps ?? now.HeadsUps, r.Checkout ?? now.Checkout,
+            r.Paused is { } pause ? pause ? svc.Now + NotificationChoices.Pause : null : now.PausedUntil);
+        return svc.Asks(u);
+    });
+    return dto is null ? Results.NotFound() : Results.Ok(dto);
 });
 
 // ---------- Forecast ----------

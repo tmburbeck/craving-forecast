@@ -22,14 +22,7 @@
             @if (_step == 0) { <p class="body">Nine quick taps give Salus a starting pattern, so your forecast works from today.</p> }
             <h1 class="heading">@q.Text</h1>
             @if (q.Multi) { <span class="small muted" style="font-weight:600">Pick all that apply</span> }
-            <div class="stack" style="--gap:10px" role="group" aria-label="@q.Text">
-                @foreach (var o in q.Options)
-                {
-                    <button class="option" aria-pressed="@(IsSelected(q, o) ? "true" : "false")" @onclick="() => Pick(q, o)" disabled="@_busy">
-                        <span>@o.Label</span><span class="dot"></span>
-                    </button>
-                }
-            </div>
+            <QuizOptions @key="q.Key" Question="q" Answers="_answers" Triggers="_triggers" Disabled="_busy" OnPick="o => Pick(q, o)" />
         </div>
 
         @if (_error is not null) { <p class="error" role="alert">@_error</p> }
@@ -61,9 +54,6 @@
         catch (Exception) { Nav.NavigateTo("today"); } // it says what's wrong, offers to try again, and leads back here
     }
 
-    private bool IsSelected(QuizQuestion q, QuizOption o) =>
-        q.Multi ? _triggers.Contains((Trigger)o.Value) : _answers.TryGetValue(q.Key, out var v) && v.Equals(o.Value);
-
     private bool Answered(QuizQuestion q) => q.Multi ? _triggers.Count > 0 : _answers.ContainsKey(q.Key);
 
     private void Pick(QuizQuestion q, QuizOption o)
@@ -75,6 +65,7 @@
             return;
         }
         _answers[q.Key] = o.Value;
+        if (q.Key == "wake" && _answers.TryGetValue("bed", out var bed) && bed.Equals(o.Value)) _answers.Remove("bed"); // the same hour can't be both
         if (_step < Questions.Count - 1) _step++;
     }
 

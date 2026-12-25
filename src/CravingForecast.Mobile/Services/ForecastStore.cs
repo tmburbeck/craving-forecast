@@ -50,10 +50,51 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
 
     public async Task LoadAsync(bool force = false)
     {
-        Forecast = await sync.RunAsync(force) ?? await api.GetForecastAsync();
+        Forecast = await FollowPhoneAsync(await sync.RunAsync(force) ?? await api.GetForecastAsync());
         NeedsSleepTap = Forecast?.Sleep is null && SleepTapToday is null;
         Synced = true;
         await RefreshAsksAsync();
+        Changed?.Invoke();
+    }
+
+    /// <summary>Something Salus did by itself, for Today to say once.</summary>
+    public string? Notice { get; set; }
+
+    /// <summary>Whether the next heads-up will show on this phone, so nobody is told to expect one that can't arrive.</summary>
+    public bool SendsNextNudge => PhoneChoices.Notifications == true && nudges.Allowed
+        && Forecast?.NextNudge is { } next && Asks?.Notifications?.SendsHeadsUp(next.SendAt) != false;
+
+    /// <summary>After a flight, the account moves to the time zone this phone is in.</summary>
+    private async Task<ForecastDto?> FollowPhoneAsync(ForecastDto? forecast)
+    {
+        if (forecast is null || TimeZones.MoveTo(forecast.TimeZoneId, TimeZoneInfo.Local) is not { } here) return forecast;
+        try
+        {
+            var moved = await api.SetTimeZoneAsync(here);
+            if (TimeZones.ClockDiffers(forecast.TimeZoneId!, TimeZoneInfo.Local, DateTimeOffset.Now)) Notice = AnswersText.NewZone(here);
+            await nudges.RescheduleAsync(await api.GetNudgesAsync());
+            return moved ?? forecast;
+        }
+        catch (Exception) { return forecast; } // the next load tries again
+    }
+
+    public async Task SaveAnswersAsync(OnboardingRequest answers)
+    {
+        await ApplyAsync(() => api.ChangeProfileAsync(answers));
+        Notice = AnswersText.Saved;
+        _askedAt = null; // new hours can move the evening checkout
+        await RefreshAsksAsync();
+        Changed?.Invoke();
+    }
+
+    public Task SaveGoTosAsync(IEnumerable<string> foods, IEnumerable<string> activities) =>
+        ApplyAsync(() => api.SaveGoTosAsync(new GoTosRequest([.. foods], [.. activities])));
+
+    public async Task ChooseNotificationsAsync(NotificationsRequest change)
+    {
+        Asks = await api.ChooseNotificationsAsync(change);
+        try { await nudges.RescheduleAsync(await api.GetNudgesAsync()); }
+        catch (Exception) { /* the choice is saved; this phone catches up on the next load */ }
         Changed?.Invoke();
     }
 
@@ -69,7 +110,7 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
         if (!on) nudges.Stop();
         else if (allowed)
         {
-            try { await nudges.RescheduleAsync(await api.GetNudgesAsync(2)); }
+            try { await nudges.RescheduleAsync(await api.GetNudgesAsync()); }
             catch (Exception) { /* the choice is saved; they're scheduled on the next load */ }
             await RemindAsync();
         }
@@ -120,7 +161,12 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
     /// <summary>Someone came back to the app. It may have been left open overnight, and a new day needs its own forecast.</summary>
     public async Task ReturnAsync()
     {
-        try { await (Forecast is { } f && f.Date != DateOnly.FromDateTime(DateTime.Now) ? LoadAsync() : RefreshAsksAsync()); }
+        TimeZoneInfo.ClearCachedData(); // the phone may have landed somewhere else
+        try
+        {
+            var stale = Forecast is { } f && (f.Date != DateOnly.FromDateTime(DateTime.Now) || TimeZones.MoveTo(f.TimeZoneId, TimeZoneInfo.Local) is not null);
+            await (stale ? LoadAsync() : RefreshAsksAsync());
+        }
         catch (Exception) { /* what's on screen still works, and pulling down tries again */ }
     }
 
@@ -250,6 +296,7 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
         Synced = false;
         Asks = null;
         ComfortGiven = null;
+        Notice = null;
         _askedAt = null;
         ChoiceKept = false;
         Changed?.Invoke();
@@ -287,7 +334,7 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
         };
         NeedsSleepTap = true;
         CheckoutBody = checkoutBody;
-        Asks = asks ?? new AsksDto(true, null);
+        Asks = (asks ?? new AsksDto(true, null)) with { Notifications = new() };
         Synced = true;
     }
 #endif

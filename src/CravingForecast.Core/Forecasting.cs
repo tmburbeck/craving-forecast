@@ -83,7 +83,7 @@ public static class PersonalEstimator
         var ctx = new Dictionary<Trigger, double>();
         foreach (var c in checkIns)
         {
-            var h = TimeZoneInfo.ConvertTime(c.At, tz).Hour;
+            var h = c.HourIn(tz);
             var d = Math.Min((h - hour + 24) % 24, (hour - h + 24) % 24);
             var wt = (d == 0 ? 1 : d == 1 ? 0.5 : 0) * c.Weight;
             if (wt == 0) continue;

@@ -72,6 +72,10 @@ public sealed record GlpMode(
         History.LastOrDefault(h => KeptAcross(h.Stage) == 0)?.Ratings is not { } before ? ratings
             : ratings.ToDictionary(r => r.Key, r => before.TryGetValue(r.Key, out var b) ? new RuleStats(r.Value.Accurate - b.Accurate, r.Value.Missed - b.Missed) : r.Value);
 
+    /// <summary>Drops these rules from the tallies set aside, for when the tallies themselves start over.</summary>
+    public GlpMode Forget(IReadOnlySet<string> rules) =>
+        this with { History = [.. History.Select(h => h with { Ratings = h.Ratings?.Where(r => !rules.Contains(r.Key)).ToDictionary() })] };
+
     private static double KeptAcross(GlpStage stage) => stage switch
     {
         GlpStage.Starting or GlpStage.Restarting => 0,

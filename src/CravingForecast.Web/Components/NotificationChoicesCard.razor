@@ -1,0 +1,44 @@
+@implements IDisposable
+@inject AppState State
+@inject NavigationManager Nav
+
+@* Which notifications come, and a day off from them. The same on every device, unlike the on and off switch above it. *@
+@if (State.Asks?.Notifications is { } choices)
+{
+    var paused = choices.PausedAt(DateTimeOffset.Now);
+    <section class="stack" style="--gap:10px" aria-labelledby="choices-title">
+        <h2 class="caps" id="choices-title">@ChoicesText.Title</h2>
+        <div class="card compact stack" style="--gap:10px">
+            <p role="status">@ChoicesText.Describe(choices, DateTimeOffset.Now, State.Asks.Glp?.MealHours.Count > 0)</p>
+            <label class="check" @key="@($"h{_failed}")"><input type="checkbox" checked="@choices.HeadsUps" disabled="@_busy" @onchange="() => Choose(new(HeadsUps: !choices.HeadsUps))" /> @ChoicesText.HeadsUps</label>
+            <label class="check" @key="@($"c{_failed}")"><input type="checkbox" checked="@choices.Checkout" disabled="@_busy" @onchange="() => Choose(new(Checkout: !choices.Checkout))" /> @ChoicesText.Checkout</label>
+            @if (paused || choices.HeadsUps || choices.Checkout)
+            {
+                <div class="wrap"><button class="pill" disabled="@_busy" @onclick="() => Choose(new(Paused: !paused))">@(paused ? ChoicesText.Resume : ChoicesText.Pause)</button></div>
+            }
+            @if (_error) { <p class="error" role="alert">@Replies.Failed</p> }
+        </div>
+    </section>
+}
+
+@code {
+    private bool _busy, _error;
+    private int _failed; // draws the boxes again after a failure, so a tick that wasn't saved doesn't stay
+
+    protected override void OnInitialized() => State.Changed += OnChanged;
+
+    private async Task Choose(NotificationsRequest change)
+    {
+        if (_busy) return;
+        _busy = true;
+        _error = false;
+        try { await State.ChooseNotificationsAsync(change); }
+        catch (SignedOutException) { State.Reset(); Nav.NavigateTo("signin"); }
+        catch (Exception) { _error = true; _failed++; }
+        finally { _busy = false; }
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+
+    public void Dispose() => State.Changed -= OnChanged;
+}

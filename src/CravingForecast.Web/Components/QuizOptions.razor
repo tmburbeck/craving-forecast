@@ -1,0 +1,41 @@
+@* The answers to one quiz question, used by the quiz and by the page for changing an answer later. *@
+<div class="stack" style="--gap:10px" role="group" aria-label="@Question.Text">
+    @foreach (var o in Question.Options)
+    {
+        <button type="button" class="option" aria-pressed="@Pressed(o)" @onclick="() => OnPick.InvokeAsync(o)" disabled="@Disabled">
+            <span>@o.Label</span><span class="dot"></span>
+        </button>
+    }
+    @if (Question.Others is not null)
+    {
+        var others = OnboardingQuiz.OthersFor(Question, Answers);
+        var picked = others.Any(IsPicked);
+        <button type="button" class="option" aria-expanded="@(_open || picked ? "true" : "false")" @onclick="() => _open = !_open" disabled="@Disabled">
+            <span>@OnboardingQuiz.Another</span><span class="chev" aria-hidden="true"><Icon Name="back" Size="16" Stroke="2.2" /></span>
+        </button>
+        @if (_open || picked)
+        {
+            <div class="other-hours">
+                @foreach (var o in others)
+                {
+                    <button type="button" class="pill" aria-pressed="@Pressed(o)" @onclick="() => OnPick.InvokeAsync(o)" disabled="@Disabled">@o.Label</button>
+                }
+            </div>
+        }
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public QuizQuestion Question { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlyDictionary<string, object> Answers { get; set; } = default!;
+    [Parameter, EditorRequired] public IReadOnlySet<Trigger> Triggers { get; set; } = default!;
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<QuizOption> OnPick { get; set; }
+
+    private bool _open;
+
+    private bool IsPicked(QuizOption o) =>
+        Question.Multi ? Triggers.Contains((Trigger)o.Value) : Answers.TryGetValue(Question.Key, out var v) && v.Equals(o.Value);
+
+    private string Pressed(QuizOption o) => IsPicked(o) ? "true" : "false";
+}
