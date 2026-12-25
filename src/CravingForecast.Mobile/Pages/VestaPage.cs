@@ -158,6 +158,15 @@ public sealed class VestaPage : ContentPage
         await SayAsync();
     }
 
+#if DEBUG
+    /// <summary>Taps a reply once the example chat is open, for screenshots.</summary>
+    public VestaPage Tapping(int reply)
+    {
+        Dispatcher.DispatchDelayed(TimeSpan.FromSeconds(4), () => Pick(reply));
+        return this;
+    }
+#endif
+
     private void Type(string typed = "", string? problem = null)
     {
         var box = UI.Field(VestaText.Example, Keyboard.Text);
@@ -267,7 +276,7 @@ internal static class VestaArt
 
     public static View Scene(Light light)
     {
-        var land = new GraphicsView { Drawable = new VestaLand(light), BackgroundColor = light.Sky, InputTransparent = true };
+        var land = new GraphicsView { Drawable = new VestaLand(light), BackgroundColor = Colors.Transparent, InputTransparent = true };
         AutomationProperties.SetIsInAccessibleTree(land, false);
         return new Grid { HeightRequest = Height, Children = { land, Bust(92, new Thickness(178, 8, 0, 0), LayoutOptions.Center) } };
     }
@@ -283,7 +292,8 @@ internal static class VestaArt
         var words = UI.Stack(10, Ink(UI.Title(VestaText.Name)), Ink(hello), UI.Pill(VestaText.Open, false, open).Also(b => { b.HorizontalOptions = LayoutOptions.Start; b.BorderWidth = 0; b.Margin = new Thickness(0, 6, 0, 0); }));
         words.Padding = new Thickness(22, 22, 0, 22);
         var row = new Grid { MinimumHeightRequest = 196, ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(new GridLength(140)) } };
-        var hill = new Ellipse { Fill = new SolidColorBrush(light.HillLow), HeightRequest = 150, VerticalOptions = LayoutOptions.End, Margin = new Thickness(-60, 0, -90, -84), InputTransparent = true };
+        var hill = new GraphicsView { Drawable = new VestaHill(light), BackgroundColor = Colors.Transparent, HeightRequest = VestaHill.Height, VerticalOptions = LayoutOptions.End, InputTransparent = true };
+        AutomationProperties.SetIsInAccessibleTree(hill, false);
         Grid.SetColumnSpan(hill, 2);
         row.Add(hill);
         row.Add(words, 0);
@@ -314,6 +324,25 @@ internal static class VestaArt
     }
 }
 
+/// <summary>The low hill along the foot of her card, kept under her words so they stay on the sky.</summary>
+internal sealed class VestaHill(Light light) : IDrawable
+{
+    public const double Height = 72;
+
+    public void Draw(ICanvas canvas, RectF area)
+    {
+        var hill = new PathF();
+        hill.MoveTo(area.Left, area.Bottom);
+        hill.LineTo(area.Left, area.Top + 20);
+        hill.QuadTo(area.Center.X, area.Top - 16, area.Right, area.Top + 14);
+        hill.LineTo(area.Right, area.Bottom);
+        hill.Close();
+        canvas.Antialias = true;
+        canvas.FillColor = light.HillLow;
+        canvas.FillPath(hill);
+    }
+}
+
 /// <summary>The hills, plants and plinth behind her, on a 390-wide sheet whose hills run on past both sides.</summary>
 internal sealed class VestaLand(Light light) : IDrawable
 {
@@ -328,6 +357,8 @@ internal sealed class VestaLand(Light light) : IDrawable
         canvas.SaveState();
         canvas.ClipRectangle(area);
         canvas.Antialias = true;
+        canvas.FillColor = light.Sky;
+        canvas.FillRectangle(area);
         var across = area.Center.X - 195;
         var sheet = Matrix3x2.CreateTranslation(across, area.Y);
         void Fill(string path, Color color, Matrix3x2? place = null) { canvas.FillColor = color; canvas.FillPath(LandscapeDrawing.Shape(path, place ?? sheet)); }
