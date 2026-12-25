@@ -38,7 +38,7 @@ I built Salus with [Claude Code](https://claude.com/claude-code), Anthropic's AI
 | Layer | When it leads | What it does |
 |---|---|---|
 | **1. Archetypes** | Day 1 | A 9-question, ~60 second quiz scores six rule-based archetypes (Afternoon dip, Late-evening wind-down, After-work unwind, Hunger later in the day, Quiet time at home, Weekends). Each one adds craving windows based on the user's own wake time, bedtime and shift. |
-| **2. Daily context** | Days 2–7 | Passive signals adjust each day: sleep (HealthKit or a one-tap morning question), steps, back-to-back meetings from the calendar, plus Friday-evening and Sunday-afternoon rules. Poor sleep raises the forecast across the whole day. |
+| **2. Daily context** | Days 2–7 | Passive signals adjust each day: sleep (HealthKit, Health Connect or a one-tap morning question), steps, back-to-back meetings from the calendar, plus Friday-evening and Sunday-afternoon rules. Poor sleep raises the forecast across the whole day. |
 | **3. Bayesian personalization** | Day 7 onward | Each hour blends baseline and personal data: `risk = (1 − w) · baseline + w · personal`, where `w = ceiling(day) × n / (n + 2)`. The ceiling is 0% on day 1, 50% on day 7 and 100% on day 14. The `n / (n + 2)` term is confidence weighting: an hour only moves to personal data once it has enough check-ins. |
 
 **The evening checkout.** Once a day, the user taps the times of day when cravings showed up. A window in a picked part of the day counts as right, and one that ended in an unpicked part counts as missed. Every rule covering that window has a trust score, modeled as Beta(3 + accurate, 1 + 1.5 × missed). Misses count more because they carry more information. A rule whose trust drops below 40% is phased out. Answers also become weighted check-ins (×3 for a confirmed craving, ×2 for a miss), so the personal layer learns faster than it would from routine check-ins alone.
@@ -51,7 +51,7 @@ src/CravingForecast.Api      ASP.NET Core minimal API: email/password accounts, 
 src/CravingForecast.Web      Blazor WebAssembly web app for phone, iPad and desktop (installable to the home screen).
 cloudflare                   Serves the web app from Cloudflare Pages and passes /api on to the server (see Hosting).
 src/CravingForecast.Mobile   .NET MAUI app (iOS, Android, Windows): splash, welcome, quiz, Today/Insights tabs, check-ins,
-                             HealthKit, calendar, scheduled nudges.
+                             HealthKit, Health Connect, calendar, scheduled nudges.
 tests/CravingForecast.Tests  xUnit tests for the engine, presentation rules and API.
 tests/e2e                    Playwright walk-through of the web app; also takes the screenshots.
 ```
@@ -76,6 +76,7 @@ dotnet workload install maui
 dotnet build src/CravingForecast.Mobile -f net10.0-android    # emulator calls the API at 10.0.2.2:5077
 ```
 
+- **Android** pull requests that touch `Platforms/Android` also open the app in an emulator, where it asks for Health Connect and reads an example night.
 - **iOS** can only be built on a Mac with Xcode. Pull requests that touch the phone app or `Core` do it on GitHub's Macs: they build the app, open it in the iPhone simulator and keep screenshots on the `screenshots` branch. Installing it on a real iPhone also needs an Apple Developer account, to sign it.
 - **The app talks to the hosted API** by default. To use an API running on your own computer instead, set `SALUS_API_URL` before starting the app (PowerShell: `$env:SALUS_API_URL = "http://localhost:5077/"`). An Android emulator reaches your computer at `http://10.0.2.2:5077/`; a USB phone uses `http://localhost:5077/` after `adb reverse tcp:5077 tcp:5077`.
 
@@ -209,13 +210,13 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 - **They reach the web app as Web Push notifications.** The API keeps each device's subscription and, once a minute, pushes whatever is due (catching up on any missed in the last 20 minutes, each sent once). It uses the current standard (RFC 8291 `aes128gcm`, RFC 8292 VAPID), which Apple requires; on iPhone and iPad, notifications work once Salus is added to the Home Screen (iOS 16.4+). The VAPID keys are made on first use and stored in the database. On Render's free plan the server visits its own address every 10 minutes so it doesn't sleep through a nudge.
 - **In the MAUI app, nudges are local notifications** scheduled on the device from `/nudges`, so they fire when the app is closed and no APNs or FCM server is needed. The app reschedules after each sync, check-in or evening checkout. The checkout's times come with `/asks`, a week ahead. iOS allows 64 pending notifications per app, which is plenty for the week it schedules ahead.
 - **A day follows the person, not the calendar.** Someone who wakes at noon or later counts as up at night: their windows past midnight, checkout and sleep question move with them, and patterns get names that fit any hour (`NightNames`).
-- **Health data stays coarse.** The phone sends only `Poor / Ok / Good` and `Low / Normal / High`, never raw sleep or step counts. Calendar event details never leave the device; only a back-to-back yes/no is sent. Apple Health, the calendar and notifications are each off until someone turns them on, and the phone's own permission prompt comes only after that tap.
+- **Health data stays coarse.** The phone sends only `Poor / Ok / Good` and `Low / Normal / High`, never raw sleep or step counts. Calendar event details never leave the device; only a back-to-back yes/no is sent. Apple Health or Health Connect, the calendar and notifications are each off until someone turns them on, and the phone's own permission prompt comes only after that tap.
 - **Sleep shows as a dot and a word**, never hours: Rested, A bit short or Short. Time asleep from a phone is sorted by the 2015 consensus of US sleep researchers: 7 hours or more, between 6 and 7, and 6 or fewer.
 - **Vesta** is a warm companion for accounts with Premium; the server refuses everyone else, and the apps show them nothing. Her chats are written ahead of time in `Api/VestaChats.cs` and filled in from what the person already told Salus; no AI service is involved. `Api/VestaFoods.cs` answers what people type. An account has Premium when its saved state says so or its email is in `Premium__Testers`.
 - **Looks.** Salus is drawn as a garden, or as an ocean for accounts with Premium (`/api/me/look`; the server refuses everyone else). `theme.css` and `ocean.css` give the same names different colors and textures, and `Core/Looks.cs` holds the shapes only the ocean has: swells for hills, and a boat that sits on the hour being looked at. The account keeps the choice and each browser remembers it, so the right look is there before the app has loaded. The phone app wears the same look: `Theme` in `Pages/UI.cs` holds both sets of colors, and the main screen is drawn again when the look changes.
 - **Today says little until asked.** Below the hills there's one small question at most, then single lines that open in place, one at a time (`Fold.razor` on the web, `Fold` in `TodayView.cs` on the phone). Something new for Today is another line, not another card.
 - **Daily tips** are a fixed list in `Core/DailyTips.cs`, each written from the source it links to. The rules for adding one are at the top of that file, and `DailyTipTests` checks the ones a test can.
-- **Health Connect (Android)** is stubbed. Android users get the morning sleep tap instead. See `HealthConnectSignals.cs` for wiring it up.
+- **Health Connect (Android)** needs Android 14 or later, where it is part of the phone (`HealthConnectSignals.cs`). Older phones keep the morning sleep tap. Before a release on Google Play, its health apps form has to say why Salus reads sleep and steps.
 - **Accounts** use ASP.NET Core Identity: passwords of 10+ characters, lockout after 5 failed attempts, and 10 sign-in requests a minute per address. Token keys are kept in the database, so a restart doesn't sign anyone out.
 - **Password reset** (`/api/auth/forgot`, `/api/auth/reset`) emails a link that works once, for an hour, and also clears a lockout. The answer never reveals whether an account exists, and the link always uses `App:BaseUrl`, never the request's Host header. Email goes through Brevo when `Email:BrevoApiKey` and `Email:Sender` are set; with `Email:PickupDirectory` it's written to a folder instead (the walk-through reads it from there); with neither, nothing is sent.
 - **Deleting an account** (`/api/me/delete`) asks for the password again, then erases the account, its forecast state and its push subscriptions. Every `/api/me` request checks the account still exists, so tokens held by other devices stop working at once.
@@ -228,7 +229,7 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 - [x] Hosting with HTTPS (Cloudflare Pages, Render and Supabase, all free), deployed on every push to `main`
 - [x] Password reset by email, account deletion, Help & FAQ, privacy policy and contact form
 - [ ] Before any store release: the name "Salus" is crowded in health apps and trademarks, so the store listing would need a more distinctive name. The app ID is already `com.tmburbeck.salus`.
-- [ ] Health Connect implementation
+- [ ] Health Connect on a real Android phone with a watch or sleep app sending it data (so far: an emulator with an example night)
 - [ ] Weekday vs weekend personal patterns (personal estimates are currently by hour of day only)
 - [ ] Tune context factors per user the same way rule trust is tuned
 

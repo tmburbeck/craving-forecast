@@ -21,6 +21,18 @@ public static class SignalClassifier
         _ => ActivityLevel.Normal
     };
 
+    /// <summary>One night's sleep without the parts spent awake. Many phones and watches record only the night, with no awake parts.</summary>
+    public static IEnumerable<(DateTimeOffset Start, DateTimeOffset End)> Asleep(DateTimeOffset start, DateTimeOffset end, IEnumerable<(DateTimeOffset Start, DateTimeOffset End)> awake)
+    {
+        foreach (var (from, to) in awake.Where(a => a.End > a.Start).OrderBy(a => a.Start))
+        {
+            if (from >= end) break;
+            if (from > start) yield return (start, from);
+            if (to > start) start = to;
+        }
+        if (end > start) yield return (start, end);
+    }
+
     /// <summary>
     /// Total time asleep from possibly overlapping samples (a watch and a phone often both record).
     /// Overlaps are merged so the same hour isn't counted twice.

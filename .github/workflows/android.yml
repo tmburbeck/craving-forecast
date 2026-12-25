@@ -1,0 +1,73 @@
+name: Android
+
+# Opens the Android app in an emulator and reads an example night from Health Connect. The build itself is checked in ci.yml.
+# Like iphone.yml, it never runs on main, so that Render doesn't wait for it.
+on:
+  pull_request:
+    paths:
+      - src/CravingForecast.Mobile/Platforms/Android/**
+      - src/CravingForecast.Mobile/CravingForecast.Mobile.csproj
+      - .github/workflows/android.yml
+      - .github/scripts/android-launch-check.sh
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  emulator:
+    name: Android emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write        # push screenshots to the "screenshots" branch
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-java@v5
+        with:
+          distribution: microsoft
+          java-version: '17'
+      - name: Install MAUI Android workload
+        run: dotnet workload install maui-android
+      - name: Install Android SDK packages the app needs
+        run: >
+          dotnet build src/CravingForecast.Mobile -f net10.0-android -t:InstallAndroidDependencies
+          -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
+      # A debug build normally leaves its code outside the .apk, for Visual Studio to copy over.
+      - name: Build an app the emulator can install
+        run: >
+          dotnet build src/CravingForecast.Mobile -f net10.0-android -r android-x64 -p:MobileTarget=net10.0-android
+          -p:AndroidSdkDirectory="$ANDROID_HOME" -p:EmbedAssembliesIntoApk=true
+      - name: Let the emulator use hardware speed
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Open the app and read an example night
+        run: |
+          PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd" # or the two tools below look in different places
+          mkdir -p "$ANDROID_AVD_HOME"
+          image="system-images;android-35;google_apis;x86_64"
+          yes | sdkmanager --install emulator "$image" > /dev/null || true
+          echo no | avdmanager create avd -n salus -k "$image" -d pixel_7
+          emulator -avd salus -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          timeout 300 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done' || { cat emulator.log; exit 1; }
+          sleep 20 # the home screen is still settling
+          bash .github/scripts/android-launch-check.sh "$(ls src/CravingForecast.Mobile/bin/Debug/net10.0-android/android-x64/*-Signed.apk)" android-shots
+      - name: Publish the emulator screenshots
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: bash .github/scripts/publish-screenshots.sh android-shots android

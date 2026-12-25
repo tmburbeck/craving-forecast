@@ -114,8 +114,9 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
         Changed?.Invoke();
     }
 
-    /// <summary>False where there's no Apple Health to offer.</summary>
+    /// <summary>False where there's no Apple Health or Health Connect to offer.</summary>
     public bool HealthAvailable => sync.HealthAvailable;
+    public void OpenHealthSettings() => sync.OpenHealthSettings();
 
     /// <summary>Turns the heads-ups and the evening note on or off for this phone.</summary>
     /// <returns>False when the phone itself said no.</returns>
@@ -134,11 +135,14 @@ public sealed class ForecastStore(ApiClient api, MorningSync sync, NudgeSchedule
         return allowed;
     }
 
-    /// <summary>Lets Salus use Apple Health, or stops it. The phone asks when it's first read, and never says what was answered.</summary>
-    public async Task UseHealthAsync(bool on)
+    /// <summary>Lets Salus use Apple Health or Health Connect, or stops it.</summary>
+    /// <returns>False when the phone itself said no. Only Android tells.</returns>
+    public async Task<bool> UseHealthAsync(bool on)
     {
-        PhoneChoices.Health = on;
-        await ReadAgainAsync(on);
+        var allowed = !on || await sync.AskHealthAsync();
+        PhoneChoices.Health = on && allowed;
+        await ReadAgainAsync(on && allowed);
+        return allowed;
     }
 
     /// <returns>False when the phone itself said no.</returns>

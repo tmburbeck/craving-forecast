@@ -12,13 +12,17 @@ internal static class PhoneText
     public const string NotifyBlocked = "Notifications are off for Salus in this phone's settings. You can turn them on there.";
 
     public const string SignalsTitle = "Let your phone answer for you";
-    public const string HealthOffer = "Salus can take last night's sleep and yesterday's steps from Apple Health, and busy days from your calendar. Only a word for each is saved, never the hours, steps or events.";
+    /// <summary>What the phone calls the place where its health data is kept.</summary>
+    public static readonly string Health = OperatingSystem.IsAndroid() ? "Health Connect" : "Apple Health";
+    public static readonly string HealthOffer = $"Salus can take last night's sleep and yesterday's steps from {Health}, and busy days from your calendar. Only a word for each is saved, never the hours, steps or events.";
     public const string CalendarOffer = "Salus can notice busy days from your calendar. Only a yes or no is saved, never the events.";
 
-    public const string HealthOn = "Use Apple Health";
-    public const string HealthDone = "Thanks. If Apple Health has your sleep, Salus will use it.";
-    public const string HealthUsed = "Salus takes last night's sleep and yesterday's steps from Apple Health, and saves only a word for each. To change what it can see, open the Health app.";
-    public const string HealthUnused = "Salus isn't using Apple Health. It can take last night's sleep and yesterday's steps from there, and save only a word for each.";
+    public static readonly string HealthOn = $"Use {Health}";
+    public static readonly string HealthDone = $"Thanks. If {Health} has your sleep, Salus will use it.";
+    public static readonly string HealthUsed = $"Salus takes last night's sleep and yesterday's steps from {Health}, and saves only a word for each."
+        + (OperatingSystem.IsAndroid() ? "" : " To change what it can see, open the Health app.");
+    public static readonly string HealthBlocked = $"{Health} isn't sharing with Salus. You can change that in this phone's settings.";
+    public static readonly string HealthUnused = $"Salus isn't using {Health}. It can take last night's sleep and yesterday's steps from there, and save only a word for each.";
 
     public const string CalendarOn = "Use my calendar";
     public const string CalendarDone = "Thanks. Busy days now shape your forecast.";
@@ -27,12 +31,12 @@ internal static class PhoneText
     public const string CalendarUnused = "Salus isn't using your calendar. It can check for back-to-back meetings, and save only a yes or no.";
 }
 
-/// <summary>Notifications, Apple Health and the calendar, each with its own switch.</summary>
+/// <summary>Notifications, Apple Health or Health Connect, and the calendar, each with its own switch.</summary>
 internal sealed class PhoneSettingsView : ContentView
 {
     private readonly ForecastStore _store;
     private readonly NudgeScheduler _nudges;
-    private bool _allowed, _calendarBlocked, _busy, _error;
+    private bool _allowed, _healthBlocked, _calendarBlocked, _busy, _error;
 
     public PhoneSettingsView(ForecastStore store, NudgeScheduler nudges)
     {
@@ -64,8 +68,10 @@ internal sealed class PhoneSettingsView : ContentView
         if (_store.HealthAvailable)
         {
             var health = PhoneChoices.Health == true;
-            all.Add(Setting("Apple Health", health ? PhoneText.HealthUsed : PhoneText.HealthUnused, null,
-                UI.Pill(health ? "Stop using it" : PhoneText.HealthOn, false, () => Run(() => _store.UseHealthAsync(!health)))));
+            all.Add(Setting(PhoneText.Health, health ? PhoneText.HealthUsed : _healthBlocked ? PhoneText.HealthBlocked : PhoneText.HealthUnused,
+                // The iPhone doesn't let an app open the Health app at the right place.
+                OperatingSystem.IsAndroid() && (health || _healthBlocked) ? UI.Pill("Open settings", false, _store.OpenHealthSettings) : null,
+                UI.Pill(health ? "Stop using it" : PhoneText.HealthOn, false, () => Run(async () => _healthBlocked = !await _store.UseHealthAsync(!health)))));
         }
 
         var calendar = PhoneChoices.Calendar == true;

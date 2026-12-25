@@ -12,6 +12,10 @@ public class MainActivity : MauiAppCompatActivity
 {
     protected override void OnCreate(Bundle? savedInstanceState)
     {
+#if DEBUG
+        // android-launch-check.sh says which screen to open.
+        if (Intent?.GetStringExtra("SALUS_SCREEN") is { } screen) System.Environment.SetEnvironmentVariable("SALUS_SCREEN", screen);
+#endif
         base.OnCreate(savedInstanceState);
         CravingForecast.Mobile.Services.SystemBars.UseDarkText(true);
     }

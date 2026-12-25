@@ -358,7 +358,7 @@ public sealed class TodayView : ContentView
         return Offer(PhoneText.SignalsTitle, health ? PhoneText.HealthOffer : PhoneText.CalendarOffer, () =>
         {
             var answers = new List<View>();
-            if (health) answers.Add(UI.Pill(PhoneText.HealthOn, false, () => Use(async () => { await _store.UseHealthAsync(true); return true; }, PhoneText.HealthDone, "")));
+            if (health) answers.Add(UI.Pill(PhoneText.HealthOn, false, () => Use(() => _store.UseHealthAsync(true), PhoneText.HealthDone, PhoneText.HealthBlocked)));
             if (PhoneChoices.Calendar is null) answers.Add(UI.Pill(PhoneText.CalendarOn, false, () => Use(() => _store.UseCalendarAsync(true), PhoneText.CalendarDone, PhoneText.CalendarBlocked)));
             answers.Add(UI.Plain("No thanks", () => { PhoneChoices.Health ??= false; PhoneChoices.Calendar ??= false; Render(); }, Theme.Muted));
             return answers;

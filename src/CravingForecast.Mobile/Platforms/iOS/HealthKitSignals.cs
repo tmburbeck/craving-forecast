@@ -27,6 +27,11 @@ public sealed class HealthKitSignals : IHealthSignals
         return _asked;
     }
 
+    /// <summary>Apple never says what was answered, so a no looks the same as having no data.</summary>
+    public Task<bool> AskAsync() => AuthorizeAsync();
+
+    public void OpenSettings() => AppInfo.ShowSettingsUI();
+
     public async Task<SleepQuality?> GetLastNightSleepAsync()
     {
         if (!await AuthorizeAsync()) return null;

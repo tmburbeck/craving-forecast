@@ -7,6 +7,14 @@ namespace CravingForecast.Mobile.Services;
 public interface IHealthSignals
 {
     bool IsAvailable { get; }
+
+    /// <summary>Makes the phone ask, if it hasn't yet. Only for right after someone taps to use it. False when the phone said no.</summary>
+    Task<bool> AskAsync();
+
+    /// <summary>Where someone changes what Salus can read.</summary>
+    void OpenSettings();
+
+    /// <summary>These two read without ever asking.</summary>
     Task<SleepQuality?> GetLastNightSleepAsync();
     Task<ActivityLevel?> GetYesterdayActivityAsync();
 }
@@ -15,6 +23,8 @@ public interface IHealthSignals
 public sealed class NoHealthSignals : IHealthSignals
 {
     public bool IsAvailable => false;
+    public Task<bool> AskAsync() => Task.FromResult(false);
+    public void OpenSettings() { }
     public Task<SleepQuality?> GetLastNightSleepAsync() => Task.FromResult<SleepQuality?>(null);
     public Task<ActivityLevel?> GetYesterdayActivityAsync() => Task.FromResult<ActivityLevel?>(null);
 }

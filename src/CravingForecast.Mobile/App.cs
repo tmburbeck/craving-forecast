@@ -122,6 +122,9 @@ public class App : Application
         }
         switch (screen)
         {
+#if ANDROID
+            case "health": return new Health.HealthExample();
+#endif
             case "slide-2": return new WelcomePage(1);
             case "slide-3": return new WelcomePage(2);
             case "quiz": return _services.GetRequiredService<OnboardingPage>();
