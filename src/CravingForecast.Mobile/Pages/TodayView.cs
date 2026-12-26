@@ -15,6 +15,7 @@ public sealed class TodayView : ContentView
     private readonly ScrollView _scroll = new();
     private readonly HashSet<DayPart> _came = []; // times of day picked in the evening checkout, until it is sent
     private bool _busy;
+    private string? _asked; // the small question that has already grown in, so answering part of it doesn't start its vine again
     private string? _notice;
     private double? _look; // the hour someone moved to; null follows the clock
     private Action? _drawSky;
@@ -92,16 +93,17 @@ public sealed class TodayView : ContentView
         var asks = _store.Asks;
         if (asks?.Checkout is null) _came.Clear();
 
-        // One of these small questions at a time.
+        // One of these small questions at a time. A new one grows in with a vine.
         if (asks?.FollowUp is { } ask)
-            soil.Add(SmallQuestion(LoopText.Question(ask.Choice), [.. FollowUps.AnswersFor(ask.Choice), FollowUpAnswer.Passed],
+            Ask("follow-up", SmallQuestion(LoopText.Question(ask.Choice), [.. FollowUps.AnswersFor(ask.Choice), FollowUpAnswer.Passed],
                 LoopText.Answer, a => Run(() => _store.FollowUpAsync(ask, a), LoopText.Thanks(a))));
-        else if (_store.WentWell is { } well) soil.Add(WhatHelped(well));
-        else if (_store.CheckoutBody) soil.Add(Question(FullnessText.Question, FullnessText.Lead(MealMoment.EndOfDay), Fullness(MealMoment.EndOfDay)));
-        else if (asks?.Checkout is { } checkout) soil.Add(CheckoutAsk(checkout));
+        else if (_store.WentWell is { } well) Ask("helped", WhatHelped(well));
+        else if (_store.CheckoutBody) Ask("body", Question(FullnessText.Question, FullnessText.Lead(MealMoment.EndOfDay), Fullness(MealMoment.EndOfDay)));
+        else if (asks?.Checkout is { } checkout) Ask("checkout", CheckoutAsk(checkout));
         else if (asks?.Glp is { } due && (due.AskComfort || due.AskChange || _store.ComfortGiven is not null))
-            soil.Add(new GlpAskView(_store, due, reply => { _notice = reply; Render(); }));
-        else if (_store.NeedsSleepTap && DateTime.Now.Hour >= SleepText.AskFromOn(f)) soil.Add(SleepPrompt());
+            Ask("medicine", new GlpAskView(_store, due, reply => { _notice = reply; Render(); }));
+        else if (_store.NeedsSleepTap && DateTime.Now.Hour >= SleepText.AskFromOn(f)) Ask("sleep", SleepPrompt());
+        else _asked = null;
 
         if (asks?.Vesta is { } vesta) soil.Add(VestaArt.Card(vesta, VestaPage.Talked(vesta.Time), () => VestaPage.Open(this, vesta.Time)));
         soil.Add(Explore(f, asks));
@@ -112,6 +114,12 @@ public sealed class TodayView : ContentView
         soil.Add(UI.Stack(0, support, advice));
         _onSoil.Clear();
         _onSoil.Add(ink => support.TextColor = advice.TextColor = ink);
+
+        void Ask(string about, View card)
+        {
+            soil.Add(_asked == about ? card : new GrowIn(card));
+            _asked = about;
+        }
     }
 
     /// <summary>The headline, the hills and a slider for looking through the day, with the soil's cards below. Moving it changes these in place, so the slider stays under the finger.</summary>

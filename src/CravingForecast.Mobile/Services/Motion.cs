@@ -11,4 +11,14 @@ public static class Motion
 #else
         false;
 #endif
+
+    /// <summary>How far along a movement is. The simulator's pictures can hold it still partway, in debug builds.</summary>
+    public static double At(double share) => Held ?? share;
+    public static bool Holding => Held is not null;
+
+#if DEBUG
+    public static double? Held { get; set; }
+#else
+    private const double? Held = null;
+#endif
 }
