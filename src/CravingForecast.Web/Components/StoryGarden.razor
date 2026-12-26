@@ -1,0 +1,23 @@
+@using System.Globalization
+@inject AppState State
+
+@* The painted garden behind the weekly story. It stays as the slides change, so its hills rise and sink from one slide to the next.
+   StoryPicture draws the same picture for the ocean look, and for a browser that can't paint. *@
+@if (State.Look != SalusLook.Ocean)
+{
+    <salus-scene hour="@N(Art.Hour)" ridge="@string.Join(' ', Art.Ridge.Select(y => N(Up(y))))" far="@N(Up(Art.FarTop))" sun="@Sun" sunless="@(Art.Light is null)" plants="@(Art.Plants.Count > 0)" blur="1.2" zoom="2" aria-hidden="true"></salus-scene>
+}
+
+@code {
+    [Parameter, EditorRequired] public StoryArt Art { get; set; } = default!;
+
+    private string _sun = "200 200";
+
+    /// <summary>A slide without a sun leaves it where it was, out of sight.</summary>
+    private string Sun => _sun = Art.Light is var (x, y) ? $"{N(x)} {N(Up(y))}" : _sun;
+
+    /// <summary>Painted hills look right a little lower than drawn ones. StoryPicture lowers the path to match.</summary>
+    public const double Low = .8;
+    private static double Up(double y) => StoryArt.Height - StoryArt.Ground + (StoryArt.Ground - y) * Low;
+    private static string N(double n) => n.ToString("0.##", CultureInfo.InvariantCulture);
+}

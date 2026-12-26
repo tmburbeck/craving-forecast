@@ -258,7 +258,13 @@ public class WeeklyTests
     public void Every_slide_has_a_picture()
     {
         foreach (var scene in Enum.GetValues<StoryScene>())
-            Assert.NotEmpty(StoryArt.For(new(scene, "", [])).Shapes);
+        {
+            var art = StoryArt.For(new(scene, "", []));
+            Assert.NotEmpty(art.Shapes);
+            Assert.Equal(41, art.Ridge.Count); // js/painted.js takes exactly this many
+        }
+        var ridge = StoryArt.For(new(StoryScene.When, "", [], Hills: [.2, 1, .4, .2])).Ridge;
+        Assert.InRange(ridge.ToList().IndexOf(ridge.Min()), 14, 16); // the afternoon's hill stands tallest, over its own name
         Assert.Equal("June 1–7", TimeText.Days(Monday, Monday.AddDays(6)));
         Assert.Equal("June 29 – July 5", TimeText.Days(new(2026, 6, 29), new(2026, 7, 5)));
     }

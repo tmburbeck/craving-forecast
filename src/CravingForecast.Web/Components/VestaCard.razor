@@ -1,7 +1,9 @@
+@inject AppState State
 @inject IJSRuntime JS
 
 @* Vesta's place on Today. The server only sends Hello to people who have her, so nobody else ever gets this card. *@
 <section class="card vesta-card @Landscape.Light(VestaText.Light(Vesta.Time))" aria-labelledby="vesta-title">
+    @if (State.Look != SalusLook.Ocean) { <salus-scene plain aria-hidden="true"></salus-scene> }
     <div class="stack" style="--gap:8px">
         <h2 class="title" id="vesta-title">@VestaText.Name</h2>
         <p class="vesta-hello">@(_talked ? VestaText.Again : Vesta.Hello)</p>

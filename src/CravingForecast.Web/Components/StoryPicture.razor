@@ -1,18 +1,24 @@
 @using System.Globalization
+@inject AppState State
 
-@* Draws the picture behind a slide of the weekly story (see StoryArt). The words on the slide say the same thing. *@
+@* Draws the picture behind a slide of the weekly story (see StoryArt). The words on the slide say the same thing.
+   In the garden StoryGarden's painting takes its place, all but the names under the hills and the path. *@
 <svg class="story-art" viewBox="0 0 @StoryArt.Width @StoryArt.Height" aria-hidden="true">
     <defs>
         <linearGradient id="story-hill" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="@StoryArt.HillTop" y2="@StoryArt.Ground"><stop offset="0" style="stop-color:var(--hill-high)" /><stop offset="1" style="stop-color:var(--hill-low)" /></linearGradient>
+        <linearGradient id="story-way" x1="0" x2="0" y1="0" y2="1"><stop offset=".6" style="stop-color:var(--rail-high)" /><stop offset=".97" style="stop-color:var(--rail-high);stop-opacity:0" /></linearGradient>
     </defs>
-    @foreach (var s in Art.Shapes)
-    {
-        <path d="@s.Path" opacity="@N(s.Opacity)" style="@(s.Line > 0 ? $"fill:none;stroke:{Color(s.Paint)};stroke-width:{N(s.Line)};stroke-linecap:round" : $"fill:{Color(s.Paint)}")" />
-    }
-    @foreach (var p in Art.Plants)
-    {
-        <g transform="translate(@N(p.X) @N(p.Y)) scale(@N(p.Size))"><PlantArt Plant="p.Plant" /></g>
-    }
+    <g class="@(State.Look == SalusLook.Ocean ? null : "drawn")">
+        @foreach (var s in Art.Shapes)
+        {
+            <path d="@s.Path" opacity="@N(s.Opacity)" style="@(s.Line > 0 ? $"fill:none;stroke:{Color(s.Paint)};stroke-width:{N(s.Line)};stroke-linecap:round" : $"fill:{Color(s.Paint)}")" />
+        }
+        @foreach (var p in Art.Plants)
+        {
+            <g transform="translate(@N(p.X) @N(p.Y)) scale(@N(p.Size))"><PlantArt Plant="p.Plant" /></g>
+        }
+    </g>
+    @if (State.Look != SalusLook.Ocean && Art.Way is { } way) { <path class="way" d="@way" transform="translate(0 @N(StoryArt.Ground * (1 - StoryGarden.Low))) scale(1 @N(StoryGarden.Low))" /> }
     @* Razor keeps the text tag for itself, and these words are Salus's own. *@
     @foreach (var (x, text) in Art.Labels) { @((MarkupString)$"<text x='{N(x)}' y='{N(StoryArt.LabelTop + 15)}'>{text}</text>") }
 </svg>

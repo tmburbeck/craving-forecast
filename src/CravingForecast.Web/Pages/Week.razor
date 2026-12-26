@@ -19,6 +19,7 @@
                 <a class="btn icon-btn" href="insights" aria-label="Close"><Icon Name="close" Size="20" Stroke="2.2" /></a>
             </div>
 
+            <StoryGarden Art="_art!" />
             <div class="story-slide" @key="_at">
                 <StoryPicture Art="_art!" />
                 <div class="story-words">
@@ -47,7 +48,10 @@
                     }
                     @if (slide.Clouds is { } clouds)
                     {
-                        <ul class="story-clouds" aria-label="@slide.Title">@foreach (var c in clouds) { <li class="size-@c.Size">@c.Text</li> }</ul>
+                        <div>
+                            <ul class="story-clouds" aria-label="@slide.Title">@foreach (var c in clouds) { <li class="size-@c.Size">@c.Text</li> }</ul>
+                            <answer-art clouds aria-hidden="true"></answer-art>
+                        </div>
                     }
                 </div>
             </div>
