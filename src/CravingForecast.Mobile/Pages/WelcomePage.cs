@@ -1,3 +1,4 @@
+using CravingForecast.Core;
 using CravingForecast.Core.Presentation;
 using Microsoft.Maui.Controls.Shapes;
 
@@ -99,6 +100,12 @@ public sealed class WelcomePage : ContentPage
 
     private static View DayArt()
     {
+        if (Theme.Look != SalusLook.Ocean)
+        {
+            var garden = new Grid { Children = { new PaintedGarden(GardenSight.At(13.5, .42) with { Plants = 1 }, plants: true) { Skyline = 112, Bed = 0 } } };
+            SemanticProperties.SetDescription(garden, "Hills and olive trees in the light of early afternoon");
+            return garden;
+        }
         var land = new LandscapeView(DayLandscape.Example, 13.5);
         SemanticProperties.SetDescription(land, "A day drawn as hills, rising in the afternoon and again in the evening");
         return land;

@@ -48,6 +48,11 @@ public sealed class TodayView : ContentView
     /// <summary>The light on the land, so the page around this view can match it. Null when there's no forecast to draw.</summary>
     internal Light? Light { get; private set; }
 
+    /// <summary>The color at the very top of the sky.</summary>
+    internal Color? Top => Light is null ? null : _garden is null ? Light.Sky : Theme.PaintedSky(_garden.Sight.Light).Top;
+
+    private PaintedGarden? _garden; // instead of the drawn hills, except with the ocean look
+
     public event Action? LightChanged;
 
     /// <summary>Shows another hour of the day, or the present one for null.</summary>
@@ -132,8 +137,11 @@ public sealed class TodayView : ContentView
         words.Padding = new Thickness(24, 8, 24, 0);
         words.MinimumHeightRequest = 226;
 
-        var land = new LandscapeView(f, 0) { HeightRequest = -1 };
         var curve = new DayCurve(f);
+        var drawn = Theme.Look == SalusLook.Ocean ? new LandscapeView(f, 0) { HeightRequest = -1 } : null;
+        var rail = drawn is null ? new DayRail(f) : null;
+        _garden = rail is null ? null : new PaintedGarden(GardenSight.At(12, .5) with { Plants = 1 }, plants: true) { Skyline = 290, Fade = 150, Over = rail.Draw, TopChanged = _ => LightChanged?.Invoke() };
+        View land = _garden is null ? drawn! : _garden;
         View? why = null;
         if (sleep is { } answer)
         {
@@ -156,7 +164,9 @@ public sealed class TodayView : ContentView
             AbsoluteLayout.SetLayoutBounds(label, new Rect(along, 0, AbsoluteLayout.AutoSize, AbsoluteLayout.AutoSize));
             hours.Children.Add(label);
         }
-        var sky = new Grid { RowDefinitions = { new RowDefinition(GridLength.Auto), new RowDefinition(new GridLength(DayLandscape.Height - 72)) } };
+        var hills = new RowDefinition(rail is null ? new GridLength(DayLandscape.Height - 72) : HillsRow(_scroll.Height));
+        var sky = new Grid { RowDefinitions = { new RowDefinition(GridLength.Auto), hills } };
+        if (rail is not null) _scroll.SizeChanged += (_, _) => hills.Height = HillsRow(_scroll.Height);
         sky.Add(land, 0, 0);
         Grid.SetRowSpan(land, 2);
         sky.Add(words, 0, 0);
@@ -174,8 +184,28 @@ public sealed class TodayView : ContentView
             Margin = new Thickness(20, 0, 20, 8)
         };
         slider.ValueChanged += (_, e) => { if (!moving) Look(Math.Round(e.NewValue * 4) / 4); };
+        slider.DragStarted += (_, _) => _held = true;
+        slider.DragCompleted += (_, _) => _held = false;
 
-        var page = UI.Stack(0, sky, slider, soil);
+        var page = UI.Stack(0, sky, soil);
+        if (rail is null) page.Insert(1, slider);
+        else
+        {
+            // The bead on the rail is what someone sees and moves. The phone's own slider lies over it, all but clear, so it can also be read aloud and
+            // stepped through. At 0 it would stop taking touches. It rises and falls with the bead, to stay under the finger.
+            slider.Opacity = .02;
+            slider.HeightRequest = 44;
+            slider.Margin = new Thickness(10, 0, 10, DayRail.Foot - 22);
+            slider.VerticalOptions = LayoutOptions.End;
+            var tap = new TapGestureRecognizer(); // a tap on the hills goes to that time too
+            tap.Tapped += (_, e) => { if (e.GetPosition(sky) is { } at) Look(Math.Round(Math.Clamp(rail.Hour((at.X - DayRail.Side) / (sky.Width - 2 * DayRail.Side)), slider.Minimum, slider.Maximum) * 4) / 4); };
+            var touch = new BoxView { Color = Colors.Transparent };
+            AutomationProperties.SetIsInAccessibleTree(touch, false);
+            touch.GestureRecognizers.Add(tap);
+            sky.Insert(1, touch);
+            Grid.SetRow(touch, 1);
+            sky.Add(slider, 0, 1);
+        }
         _drawSky = () =>
         {
             var clock = DateTime.Now;
@@ -185,6 +215,12 @@ public sealed class TodayView : ContentView
             SetLight(Theme.LightAt(hour));
             day.TextColor = sleptWord.TextColor = headline.TextColor = detail.TextColor = Light!.SkyInk;
             page.BackgroundColor = Light.Soil;
+            if (_garden is not null)
+            {
+                _garden.Soil = Light.Soil;
+                slider.TranslationY = -rail!.Up(curve.Place(hour));
+                _garden.Show(GardenSight.At(hour, curve.Along(hour)) with { Plants = 1 }, _held);
+            }
             slider.MinimumTrackColor = slider.MaximumTrackColor = Light.SoilLine;
             slider.ThumbColor = Light.OnSoil;
             foreach (var name in names) name.TextColor = Light.OnSoil;
@@ -193,7 +229,7 @@ public sealed class TodayView : ContentView
             sleptDot.Stroke = new SolidColorBrush(Light.SkyInk);
             slept.IsVisible = _look is null;
             if (_look is not null && why is not null) why.IsVisible = false;
-            land.Look(hour);
+            drawn?.Look(hour);
             if (Math.Abs(slider.Value - curve.Place(hour)) >= .25) // closer than that is a finger already on it
             {
                 moving = true;
@@ -204,6 +240,11 @@ public sealed class TodayView : ContentView
         };
         return page;
     }
+
+    private bool _held; // a finger is on the slider
+
+    /// <summary>The painted hills reach down to just above the floating bar, so the first card peeks out over it.</summary>
+    private static GridLength HillsRow(double screen) => new(Math.Clamp(screen - HomePage.BarSpace - 50 - 226, 300, 470));
 
     private void SetLight(Light? light)
     {

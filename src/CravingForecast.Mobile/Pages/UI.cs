@@ -84,6 +84,33 @@ public static class Theme
     public static Color Flame => Of("#D08F3C", "#D08F3C");
     public static Color FlameHeart => Of("#F1DDA6", "#F1DDA6");
 
+    // The painted garden (PaintedGarden.cs), which only the garden look shows: the web app's --painted names
+    public static Color SunDisc { get; } = Color.FromArgb("#FFFBEB");
+    public static Color Moon { get; } = Color.FromArgb("#F2EBCC");
+    public static Color RailHigh { get; } = Color.FromArgb("#F0CE7C");
+    public static Color BeadLight { get; } = Color.FromArgb("#FFF6D8");
+    public static Color BeadEdge { get; } = Color.FromArgb("#C98F36");
+
+    // Five lights, from dawn to night: the top of the sky, its foot, and the sun. The hills' own light is in their pictures.
+    private static readonly (Color Top, Color Low, Color Sun)[] Painted =
+    [
+        (Color.FromArgb("#CCD4C4"), Color.FromArgb("#F5E0B3"), Color.FromArgb("#FFDB8F")),
+        (Color.FromArgb("#B8C9C4"), Color.FromArgb("#F0EDD9"), Color.FromArgb("#FFF2C2")),
+        (Color.FromArgb("#C9CFB8"), Color.FromArgb("#F7D994"), Color.FromArgb("#FFCC66")),
+        (Color.FromArgb("#2B3B40"), Color.FromArgb("#CC8F40"), Color.FromArgb("#FAA83D")),
+        (Color.FromArgb("#0B1216"), Color.FromArgb("#1F2E33"), Color.FromArgb("#997F4D"))
+    ];
+
+    /// <summary>The painted sky at a light from 0 to 4 (see <see cref="GardenSight"/>).</summary>
+    public static (Color Top, Color Low, Color Sun) PaintedSky(double light)
+    {
+        var i = Math.Clamp((int)light, 0, Painted.Length - 2);
+        var (a, b, t) = (Painted[i], Painted[i + 1], (float)(light - i));
+        return (Mix(a.Top, b.Top, t), Mix(a.Low, b.Low, t), Mix(a.Sun, b.Sun, t));
+    }
+
+    public static Color Mix(Color a, Color b, float much) => new(a.Red + (b.Red - a.Red) * much, a.Green + (b.Green - a.Green) * much, a.Blue + (b.Blue - a.Blue) * much);
+
     // The light changes with the hour being looked at: dawn, day, dusk and night.
     private static readonly Light[] Garden =
     [

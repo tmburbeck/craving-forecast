@@ -1,4 +1,5 @@
 using System.Numerics;
+using CravingForecast.Core;
 using CravingForecast.Core.Contracts;
 using CravingForecast.Core.Presentation;
 using CravingForecast.Mobile.Services;
@@ -11,7 +12,8 @@ public sealed class StoryPage : ContentPage
     private readonly ForecastStore _store;
     private StoryDto _story;
     private readonly StoryDrawing _drawing = new();
-    private readonly GraphicsView _picture;
+    private readonly GraphicsView? _picture;
+    private readonly PaintedGarden? _garden; // instead of the drawing, except with the ocean look
     private readonly AbsoluteLayout _labels = new() { InputTransparent = true, SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None) }; // measured from the screen's edges, like the picture
     private readonly ContentView _words = new();
     private readonly Grid _bars = new() { ColumnSpacing = 6, HeightRequest = 4, VerticalOptions = LayoutOptions.Center };
@@ -26,8 +28,11 @@ public sealed class StoryPage : ContentPage
     {
         _store = store;
         _story = story;
-        _picture = new GraphicsView { Drawable = _drawing, BackgroundColor = Colors.Transparent, InputTransparent = true };
-        AutomationProperties.SetIsInAccessibleTree(_picture, false); // the words say the same
+        _drawing.Art = StoryArt.For(story.Slides[Math.Clamp(at, 0, story.Slides.Count - 1)], Theme.Look);
+        View picture = Theme.Look == SalusLook.Ocean
+            ? _picture = new GraphicsView { Drawable = _drawing, BackgroundColor = Colors.Transparent, InputTransparent = true }
+            : _garden = new PaintedGarden(PaintedGarden.Of(_drawing.Art), soft: true, plants: true) { Sheet = true, Fade = 150 };
+        AutomationProperties.SetIsInAccessibleTree(picture, false); // the words say the same
         AutomationProperties.SetExcludedWithChildren(_labels, true);
         _labels.SizeChanged += (_, _) => PlaceLabels();
         _back = Move("Back", -1);
@@ -58,13 +63,14 @@ public sealed class StoryPage : ContentPage
             var below = (float)Math.Min(0, foot.Y + foot.Height - front.Height);
             if (Math.Abs(below - _drawing.Below) < .5) return;
             _drawing.Below = below;
-            _picture.Invalidate();
+            _picture?.Invalidate();
+            if (_garden is not null) { _garden.Lift = -below; _garden.Refresh(); }
             PlaceLabels();
         };
         // The quick way, as in other apps' stories: the left third goes back and the rest goes on.
         OnTap(front);
         OnTap(_words);
-        Content = new Grid { SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None), Children = { _picture, _labels, front } };
+        Content = new Grid { SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None), Children = { picture, _labels, front } };
         Show(Math.Clamp(at, 0, story.Slides.Count - 1));
     }
 
@@ -111,7 +117,12 @@ public sealed class StoryPage : ContentPage
         _at = at;
         var slide = _story.Slides[at];
         _drawing.Art = StoryArt.For(slide, Theme.Look);
-        _picture.Invalidate();
+        _picture?.Invalidate();
+        if (_garden is not null)
+        {
+            (_garden.Soil, _garden.Way) = (Light.Soil, _drawing.Art.Way is { } way ? PathBuilder.Build(way) : null);
+            _garden.Show(PaintedGarden.Of(_drawing.Art, _garden.Sight));
+        }
         var ink = Light.SkyInk;
         BackgroundColor = Light.Sky;
 

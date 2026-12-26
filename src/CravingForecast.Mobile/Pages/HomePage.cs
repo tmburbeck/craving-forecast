@@ -18,6 +18,7 @@ public sealed class HomePage : ContentPage
     private readonly Button _todayTab;
     private readonly Button _insightsTab;
     private bool _showingInsights;
+    private bool? _darkText;
 
     public HomePage(ForecastStore store, AuthService auth, NudgeScheduler nudges)
     {
@@ -90,6 +91,7 @@ public sealed class HomePage : ContentPage
         base.OnDisappearing();
         _store.ForgetComfort();
         SystemBars.UseDarkText(true);
+        _darkText = null;
     }
 
     protected override bool OnBackButtonPressed()
@@ -133,9 +135,11 @@ public sealed class HomePage : ContentPage
     private void Light()
     {
         var light = _showingInsights ? null : _today.Light;
-        _above.Color = light?.Sky ?? Theme.Page;
+        _above.Color = (_showingInsights ? null : _today.Top) ?? Theme.Page;
         _below.Color = light?.Soil ?? Theme.Page;
-        SystemBars.UseDarkText(_above.Color.GetLuminosity() > .5f);
+        var dark = _above.Color.GetLuminosity() > .5f;
+        if (dark != _darkText) SystemBars.UseDarkText(dark); // the sky changes color many times while the light moves
+        _darkText = dark;
     }
 
     private static Button Tab(string text, Action onTap)

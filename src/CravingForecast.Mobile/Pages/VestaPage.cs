@@ -1,5 +1,6 @@
 using System.Net;
 using System.Numerics;
+using CravingForecast.Core;
 using CravingForecast.Core.Contracts;
 using CravingForecast.Core.Presentation;
 using CravingForecast.Mobile.Services;
@@ -30,7 +31,7 @@ public sealed class VestaPage : ContentPage
         _store = store;
         _time = time;
         _light = Theme.LightAt(VestaText.Light(time));
-        _tray = Mix(_light.Soil, _light.SoilShade, .3f);
+        _tray = Theme.Mix(_light.Soil, _light.SoilShade, .3f);
         BackgroundColor = _tray;
 
         var name = UI.Heading(VestaText.Name, 24);
@@ -40,7 +41,7 @@ public sealed class VestaPage : ContentPage
         _undo.IsVisible = false;
         var top = new Grid
         {
-            ColumnSpacing = 10, Padding = new Thickness(12, 10), BackgroundColor = _light.Sky,
+            ColumnSpacing = 10, Padding = new Thickness(12, 10), BackgroundColor = VestaArt.Painted ? Theme.PaintedSky(GardenSight.LightAt(VestaText.Light(time))).Top : _light.Sky,
             ColumnDefinitions = { new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Auto) }
         };
         top.Add(UI.IconButton(Icons.Back, "Back to Today", Close), 0);
@@ -48,7 +49,7 @@ public sealed class VestaPage : ContentPage
         top.Add(_undo, 2);
 
         _scroll.BackgroundColor = _light.Soil;
-        _scroll.Content = UI.Stack(0, VestaArt.Scene(_light), _log);
+        _scroll.Content = VestaArt.Painted ? VestaArt.Garden(_light, VestaText.Light(time), _log) : UI.Stack(0, VestaArt.Scene(_light), _log);
 
         var small = UI.Text(VestaText.Privacy, 14, Weight.Regular, _light.OnSoil.WithAlpha(.85f));
         small.HorizontalTextAlignment = TextAlignment.Center;
@@ -218,8 +219,6 @@ public sealed class VestaPage : ContentPage
 
     // ---------- Pieces ----------
 
-    private static Color Mix(Color a, Color b, float much) => new(a.Red + (b.Red - a.Red) * much, a.Green + (b.Green - a.Green) * much, a.Blue + (b.Blue - a.Blue) * much);
-
     private static View Center(View view)
     {
         view.VerticalOptions = LayoutOptions.Center;
@@ -274,6 +273,25 @@ internal static class VestaArt
 {
     public const double Height = 192;
 
+    /// <summary>The ocean look's scene is drawn; the garden's is painted.</summary>
+    public static bool Painted => Theme.Look != SalusLook.Ocean;
+
+    /// <summary>Her corner of the painted garden, on a hill that goes on under the chat and fades into the soil.</summary>
+    public static View Garden(Light light, double hour, View log)
+    {
+        var small = DeviceDisplay.MainDisplayInfo is { Density: > 0 } screen && screen.Height / screen.Density <= 740;
+        double tall = small ? 232 : 284;
+        var sight = GardenSight.At(hour, .16) with { Ridge = [.. Enumerable.Range(0, 41).Select(i => 7 * Math.Sin(i / 5.0 - 1.5))] };
+        var land = new PaintedGarden(sight) { Deep = 560, Skyline = small ? 104 : 126, Ground = small ? 212 : 262, Fade = 340, Soil = light.Soil };
+        var statue = new Image
+        {
+            Source = sight.Night > 0 ? "vesta_garden_night.webp" : "vesta_garden.webp", Aspect = Aspect.AspectFit, HeightRequest = tall, WidthRequest = tall * 484 / 840,
+            HorizontalOptions = LayoutOptions.Center, Margin = new Thickness(tall * 484 / 840 + 8, 0, 0, 0)
+        };
+        SemanticProperties.SetDescription(statue, VestaText.Portrait);
+        return new Grid { Children = { land, UI.Stack(0, statue, log) } };
+    }
+
     public static View Scene(Light light)
     {
         var land = new GraphicsView { Drawable = new VestaLand(light), BackgroundColor = Colors.Transparent, InputTransparent = true };
@@ -292,7 +310,9 @@ internal static class VestaArt
         var words = UI.Stack(10, Ink(UI.Title(VestaText.Name)), Ink(hello), UI.Pill(VestaText.Open, false, open).Also(b => { b.HorizontalOptions = LayoutOptions.Start; b.BorderWidth = 0; b.Margin = new Thickness(0, 6, 0, 0); }));
         words.Padding = new Thickness(22, 22, 0, 22);
         var row = new Grid { MinimumHeightRequest = 196, ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(new GridLength(140)) } };
-        var hill = new GraphicsView { Drawable = new VestaHill(light), BackgroundColor = Colors.Transparent, HeightRequest = VestaHill.Height, VerticalOptions = LayoutOptions.End, InputTransparent = true };
+        View hill = Painted
+            ? new PaintedGarden(GardenSight.At(VestaText.Light(vesta.Time), .5) with { Sun = 0 }, soft: true) { Skyline = 104 }
+            : new GraphicsView { Drawable = new VestaHill(light), BackgroundColor = Colors.Transparent, HeightRequest = VestaHill.Height, VerticalOptions = LayoutOptions.End, InputTransparent = true };
         AutomationProperties.SetIsInAccessibleTree(hill, false);
         Grid.SetColumnSpan(hill, 2);
         row.Add(hill);

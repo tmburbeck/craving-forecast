@@ -6,9 +6,9 @@ using CravingForecast.Core.Presentation;
 namespace CravingForecast.Mobile.Pages;
 
 /// <summary>
-/// The day as hills, with the sun on the hour being looked at. The shapes come from <see cref="DayLandscape"/>, which the web app draws too.
-/// Plants follow the clock only, never what someone did. The land fills the bottom 300; anything above it is sky.
-/// With the ocean look the hills are swells, a boat sits on the hour, and the sun crosses the sky above them.
+/// The day in the ocean look: the hills are swells, a boat sits on the hour, and the sun crosses the sky above them. The shapes come from
+/// <see cref="DayLandscape"/> and <see cref="Shore"/>, which the web app draws too. Plants follow the clock only, never what someone did.
+/// The land fills the bottom 300; anything above it is sky. The garden look has <see cref="PaintedGarden"/> instead.
 /// </summary>
 internal sealed class LandscapeView : GraphicsView
 {
@@ -77,43 +77,8 @@ internal sealed class LandscapeDrawing(DayLandscape land) : IDrawable
         canvas.FillRectangle(0, -above, width, height + above);
 
         var roomy = width >= 768;
-        if (Theme.Look == SalusLook.Ocean) Sea();
-        else Hills();
+        Sea();
         canvas.RestoreState();
-
-        void Hills()
-        {
-            Fill(Wide(DayLandscape.Closed(DayLandscape.FarHill)), light.FarHill.WithAlpha(.5f));
-            Fill(Wide(DayLandscape.Closed(DayLandscape.BackHill)), light.FarHill);
-            for (var i = 0; i < 4; i++) Line(Wide(DayLandscape.BackHill, 8 + i * 9), light.SkyInk, .16 - i * .033);
-            Fade(Box(0, 110, width, 110), 110, 220, light.Sky.WithAlpha(0), light.Sky.WithAlpha(.5f));
-
-            Sun(canvas, light, (float)land.Curve.Along(Hour) * width, (float)land.Y(Hour) - 16);
-
-            var hill = Wide(DayLandscape.Closed(land.Ridge));
-            Fade(hill, 65, 165, light.HillHigh, light.HillLow);
-            for (var i = 0; i < 9; i++) Line(Wide(land.Ridge, 8 + i * 11), light.Contour, .42 - i * .037);
-            Fade(hill, 165, 250, Theme.Shade.WithAlpha(0), Theme.Shade.WithAlpha(.34f));
-
-            foreach (var (x, _) in DayLandscape.Trees.Where(t => roomy || !t.Roomy))
-                Fill(Shape(DayLandscape.TreeShape, Matrix3x2.CreateTranslation((float)x * width - 30, height * .69f - 38)), Theme.Shade.WithAlpha(.42f));
-
-            Plants(9);
-
-            Fill(Wide(DayLandscape.Closed(DayLandscape.FrontHill)), light.Soil);
-            Line(Wide(DayLandscape.FrontHill, 17), light.SoilLine, .3);
-            Line(Wide(DayLandscape.FrontHill, 24), light.SoilShade, .2, 5);
-            Line(Wide(DayLandscape.FrontHill, 41), light.SoilLine, .2);
-            Line(Wide(DayLandscape.FrontHill), light.Edge, 1, 9);
-            canvas.StrokeLineCap = LineCap.Butt;
-            canvas.StrokeDashPattern = [1.4f, 3.6f, .7f, 5];
-            Line(Wide(DayLandscape.FrontHill, -3.5f), Theme.Sunlit, .5, 1.4f);
-            canvas.StrokeDashPattern = null;
-            canvas.StrokeLineCap = LineCap.Round;
-
-            foreach (var p in DayLandscape.Plants.Where(p => p.Stem.Length > 0 && (roomy || !p.Roomy)))
-                Line(Shape(DayLandscape.RootShape, Matrix3x2.CreateTranslation((float)p.X * width, (float)DayLandscape.Ground(p.X) + 8)), light.Root, .45, 2);
-        }
 
         void Plants(float down)
         {
