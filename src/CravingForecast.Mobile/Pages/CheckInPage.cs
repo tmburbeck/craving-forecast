@@ -101,7 +101,7 @@ public sealed class CheckInPage : ContentPage
         {
             case CheckInStep.Hunger when Asking: Ask(); break;
             case CheckInStep.Hunger: Hunger(); break;
-            case CheckInStep.Eat: Eat("Then eat.", "Salus won't ask you to resist physical hunger. Have whatever sounds good."); break;
+            case CheckInStep.Eat: Eat(Notes.Enjoy, Notes.Whatever); break;
             case CheckInStep.Unsure:
                 Eat("Not sure is fine.", "If it's been a while since you ate, eating is a good answer.",
                     UI.Primary("I ate recently, keep going", () => Show(CheckInStep.Pull), background: Theme.Stem));

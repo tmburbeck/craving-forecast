@@ -9,6 +9,14 @@ public static class Notes
 {
     /// <summary>The rule everything else follows. Shown wherever Salus asks about hunger or offers an idea.</summary>
     public const string Hunger = "Salus won't ask you to resist physical hunger. If you're hungry, eat.";
+
+    /// <summary>What someone hears after saying they're hungry. It should feel like company, never an order.</summary>
+    public const string Ready = "Sounds like your body's ready for some food.";
+
+    /// <summary><see cref="Ready"/> as the only thing on a screen.</summary>
+    public const string Enjoy = Ready + " Enjoy it.";
+
+    public const string Whatever = "Have whatever sounds good.";
 }
 
 /// <summary>Today below the hills: one question at most, what's next, and the rest as single lines that open.</summary>
@@ -612,7 +620,7 @@ public static class FullnessText
     /// <param name="quiet">What to add when a medicine keeps hunger quiet (see <see cref="GlpText.QuietHint"/>), or null.</param>
     public static string? Reply(BodyFeeling feeling, string? quiet = null) => feeling switch
     {
-        BodyFeeling.VeryHungry or BodyFeeling.Hungry => "Then eat. Have whatever sounds good.",
+        BodyFeeling.VeryHungry or BodyFeeling.Hungry => Notes.Enjoy,
         BodyFeeling.TooFull => "That happens, and it passes. There's nothing to make up for.",
         BodyFeeling.Passed => null,
         BodyFeeling.ComfortablyFull => "Noticed. Thanks.",

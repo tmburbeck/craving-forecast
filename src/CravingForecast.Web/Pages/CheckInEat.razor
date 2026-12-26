@@ -4,9 +4,9 @@
 @inject NavigationManager Nav
 
 <PageTitle>Check in · Salus</PageTitle>
-<div class="step olive">
+<div class="step olive table">
+    <div class="table-view" aria-hidden="true"><img src="art/table.webp" alt="" width="1024" height="1536"><i></i><i></i><i></i></div>
     <div class="step-body">
-        <div class="step-art"><Icon Name="sprout" Size="92" Stroke="1.2" /></div>
         @if (Unsure)
         {
             <h1 class="heading">Not sure is fine.</h1>
@@ -14,8 +14,8 @@
         }
         else
         {
-            <h1 class="heading">Then eat.</h1>
-            <p class="lead">Salus won't ask you to resist physical hunger. Have whatever sounds good.</p>
+            <h1 class="heading">@Notes.Enjoy</h1>
+            <p class="lead">@Notes.Whatever</p>
         }
         <div class="step-end">
             <a class="btn btn-primary light" href="today">I'll go eat</a>

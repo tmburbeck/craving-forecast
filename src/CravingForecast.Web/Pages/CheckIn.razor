@@ -1,11 +1,13 @@
 @page "/checkin"
 @layout AppLayout
+@using System.Globalization
 @inject AppState State
 @inject NavigationManager Nav
 
 @* Hunger comes first. "Yes" leads to eating and nowhere else. The answer is kept only by someone who has said yes to that. *@
 <PageTitle>Check in · Salus</PageTitle>
-<div class="step">
+<div class="step @(Painted ? $"scenic {Landscape.Light(Hour)}" : "")">
+    @if (Painted) { <salus-scene hour="@Hour.ToString(CultureInfo.InvariantCulture)" along="@((Hour - 6) / 18)" blur="1.6" zoom="1.14" aria-hidden="true"></salus-scene> }
     <div class="step-body">
         <a class="btn icon-btn" href="today" aria-label="Close"><Icon Name="close" Size="20" Stroke="2.2" /></a>
         @if (Asking)
@@ -43,6 +45,10 @@
 
     private ElementReference _question;
     private bool _busy, _error, _later, _moved;
+
+    // The question about keeping answers has more to read, so it stays on plain paper.
+    private bool Painted => !Asking && State.Look == SalusLook.Garden;
+    private static double Hour => DateTime.Now.Hour + DateTime.Now.Minute / 60.0;
 
     private bool Asking => State.Asks is { KeepAnswers: null } && !_later;
 

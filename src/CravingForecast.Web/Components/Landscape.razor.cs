@@ -30,11 +30,18 @@ public partial class Landscape
     private DayLandscape _land = default!;
     private string[] _water = [];
 
+    // The garden's line under the hills: the ridge, pressed flatter.
+    private const int RailHeight = 56;
+    private string _rail = "";
+    private double Rail(double hour) => RailHeight - 6 - (188 - _land.Y(hour)) * .4;
+
     protected override void OnParametersSet()
     {
         if (ReferenceEquals(_drawn, Forecast)) return;
         _drawn = Forecast;
         _land = new DayLandscape(Forecast);
+        var hours = _land.Curve.LastHour - DayCurve.FirstHour;
+        _rail = "M" + string.Join("L", Enumerable.Range(0, 121).Select(i => $"{N(i / .12)} {N(Rail(DayCurve.FirstHour + i / 120.0 * hours))}"));
         _water = [.. Enumerable.Range(0, 8).Select(i => Shore.Water(_land, i))];
     }
 

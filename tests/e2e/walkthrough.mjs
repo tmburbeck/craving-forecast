@@ -8,6 +8,7 @@ import { mkdir, readdir, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const hungerNote = "Salus won't ask you to resist physical hunger. If you're hungry, eat.";
+const enjoyFood = "Sounds like your body's ready for some food. Enjoy it.";
 
 const [base = 'http://127.0.0.1:5080', out = 'shots'] = process.argv.slice(2);
 const sizes = {
@@ -205,7 +206,7 @@ try {
     await settled(page);
     await page.screenshot({ path: `${out}/fullness-phone.png` });
     await card.getByRole('button', { name: 'Very hungry' }).click();
-    const reply = page.getByText('Then eat. Have whatever sounds good.');
+    const reply = page.getByText(enjoyFood);
     await reply.waitFor();
     if (!await page.evaluate(() => document.activeElement?.className === 'fold-reply')) throw new Error('focus did not follow the reply');
     const box = await reply.boundingBox();
@@ -250,6 +251,8 @@ try {
     await page.waitForURL('**/checkin');
     await title('Can Salus remember your answers?');
     await page.getByRole('main').getByText(hungerNote).waitFor();
+    await page.mouse.move(0, 0); // the button under the mouse is a shade darker
+    await settled(page);
     const looks = await page.locator('.step-end button').evaluateAll(all => all.map(e => { const s = getComputedStyle(e); return [e.offsetWidth, e.offsetHeight, s.backgroundColor, s.color, s.fontSize].join(' '); }));
     if (looks.length !== 2 || looks[0] !== looks[1]) throw new Error(`yes and no look different: ${looks}`);
     await settled(page);
@@ -279,11 +282,11 @@ try {
     await page.screenshot({ path: `${out}/checkin-hunger-phone.png` });
     await answer('Yes').click();
     await page.waitForURL('**/checkin/eat');
-    await title('Then eat.');
+    await title(enjoyFood);
     await settled(page);
     await page.screenshot({ path: `${out}/checkin-eat-phone.png` });
     const ways = await page.locator('main a, main button').evaluateAll(all => all.map(e => e.getAttribute('href') ?? e.textContent));
-    if (ways.join() !== 'today') throw new Error(`"Then eat" also offers: ${ways}`);
+    if (ways.join() !== 'today') throw new Error(`the screen for hunger also offers: ${ways}`);
     await page.getByRole('link', { name: "I'll go eat" }).click();
     await page.waitForURL('**/today');
     if (saved.length) throw new Error('hunger was saved as a craving');
@@ -528,6 +531,7 @@ try {
     if (await open.count()) throw new Error('an empty week is offered');
 
     const hungry = "If you're hungry, eat.";
+const enjoyFood = "Sounds like your body's ready for some food. Enjoy it.";
     const slides = [
       { scene: 'Opening', title: 'Your week', lines: ['A short look back, from your own answers.'] },
       { scene: 'When', title: 'When cravings came', lines: ['Mostly in the afternoon.', 'The pull often felt lighter than the week before.'], hills: [0.25, 1, 0.5, 0.25] },
@@ -747,9 +751,11 @@ try {
         await p.goto(`${base}/${route}`);
         await p.getByRole('heading', { level: 1 }).waitFor();
         await settled(p);
-        if (await p.locator('leaf-border svg').count()) throw new Error('a vine stayed on the screen');
+        if (await p.locator('leaf-border > *').count()) throw new Error('a vine stayed on the screen');
         const words = await p.locator('main').innerText();
         if (/danger|at risk/i.test(words)) throw new Error(`${route} still says "danger" or "at risk"`);
+        // The painting has to be there, not only the plain picture that stands in for it.
+        if (route === 'today') await p.locator('salus-scene canvas.ready').waitFor();
         if (route === 'insights') await p.getByRole('link', { name: 'Find support' }).waitFor();
         if (route === 'insights') {
           // This account is new, so Salus can't claim to have noticed anything yet, and nothing looks like a score.
@@ -771,7 +777,7 @@ try {
       watch(p);
       await p.goto(`${base}/today`);
       await p.getByRole('heading', { level: 1 }).waitFor();
-      if (reducedMotion === 'reduce' && await p.evaluate(() => document.querySelectorAll('leaf-border svg').length)) throw new Error('a vine grew with reduced motion on');
+      if (reducedMotion === 'reduce' && await p.evaluate(() => document.querySelectorAll('leaf-border > *').length)) throw new Error('a vine grew with reduced motion on');
       await settled(p);
       await p.getByRole('link', { name: 'Insights' }).click();
       await p.waitForURL('**/insights');
@@ -779,7 +785,7 @@ try {
       if (reducedMotion === 'reduce' ? turning : !turning) throw new Error(`page turn with ${reducedMotion}: ${turning}`);
       await p.getByRole('heading', { name: 'What Salus is noticing' }).waitFor();
       await settled(p);
-      if (await p.locator('.turn-edge, .turn-stage > *').count()) throw new Error('the page turn left something behind');
+      if (await p.locator('.turn-edge, .turn-stage > *, .turn-stage[style*=clip], main[style*=transform]').count()) throw new Error('the page turn left something behind');
       if (reducedMotion === 'reduce') {
         // The whole check-in still works with nothing moving by itself.
         const still = async where => {
