@@ -24,7 +24,11 @@ env:
 
 jobs:
   emulator:
-    name: Android emulator
+    name: Android emulator ${{ matrix.try }}
+    strategy:
+      fail-fast: false
+      matrix:
+        try: [stops, nodraw, noimages, swangle]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -44,6 +48,15 @@ jobs:
         run: >
           dotnet build src/CravingForecast.Mobile -f net10.0-android -t:InstallAndroidDependencies
           -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
+      - name: Try
+        run: |
+          f=src/CravingForecast.Mobile/Pages/PaintedGarden.cs
+          case ${{ matrix.try }} in
+            stops) sed -i 's/Enumerable.Range(0, 7).Select(i => i \/ 6f)/Enumerable.Range(0, 3).Select(i => i \/ 2f)/; s/new\[\] { 0, .15f, .35f, .6f, 1 }/new[] { 0, .35f, 1 }/' $f ;;
+            nodraw) sed -i 's/^            draw(canvas, area);/            canvas.FillColor = Colors.Red;/' $f ;;
+            noimages) sed -i 's/Source = name + ".webp", //' $f ;;
+          esac
+          git diff --stat
       # A debug build normally leaves its code outside the .apk, for Visual Studio to copy over.
       - name: Build an app the emulator can install
         run: >
@@ -61,7 +74,7 @@ jobs:
           image="system-images;android-35;google_apis;x86_64"
           yes | sdkmanager --install emulator "$image" > /dev/null || true
           echo no | avdmanager create avd -n salus -k "$image" -d pixel_7
-          emulator -avd salus -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          emulator -avd salus -no-window -no-audio -no-boot-anim -no-snapshot -gpu ${{ matrix.try == 'swangle' && 'swangle' || 'swiftshader_indirect' }} > emulator.log 2>&1 &
           timeout 300 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done' || { cat emulator.log; exit 1; }
           sleep 20 # the home screen is still settling
           bash .github/scripts/android-launch-check.sh "$(ls src/CravingForecast.Mobile/bin/Debug/net10.0-android/android-x64/*-Signed.apk)" android-shots
