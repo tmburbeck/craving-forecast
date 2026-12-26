@@ -153,7 +153,7 @@ internal sealed class PatternDrawing(DayCurve curve) : IDrawable
         var stretch = Matrix3x2.CreateScale(area.Width / 1000, area.Height / (float)PatternLand.Height);
         PathF Shape(string path, float down = 0) => LandscapeDrawing.Shape(path, Matrix3x2.CreateTranslation(0, down) * stretch);
 
-        canvas.FillColor = Theme.NightLeafRaised;
+        canvas.Plain(Theme.NightLeafRaised);
         canvas.FillPath(Shape(PatternLand.Closed(PatternLand.BackHill)));
         canvas.SetFillPaint(new LinearGradientPaint([new PaintGradientStop(0, Theme.Watch), new PaintGradientStop(1, Theme.Leaf3)], new Point(0, .1), new Point(0, .9)), area);
         canvas.FillPath(Shape(PatternLand.Closed(_ridge)));

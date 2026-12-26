@@ -6,9 +6,9 @@ using CravingForecast.Core.Presentation;
 namespace CravingForecast.Mobile.Pages;
 
 /// <summary>
-/// The day as hills, with the sun on the hour being looked at. The shapes come from <see cref="DayLandscape"/>, which the web app draws too.
-/// Plants follow the clock only, never what someone did. The land fills the bottom 300; anything above it is sky.
-/// With the ocean look the hills are swells, a boat sits on the hour, and the sun crosses the sky above them.
+/// The day in the ocean look: the hills are swells, a boat sits on the hour, and the sun crosses the sky above them. The shapes come from
+/// <see cref="DayLandscape"/> and <see cref="Shore"/>, which the web app draws too. Plants follow the clock only, never what someone did.
+/// The land fills the bottom 300; anything above it is sky. The garden look has <see cref="PaintedGarden"/> instead.
 /// </summary>
 internal sealed class LandscapeView : GraphicsView
 {
@@ -63,7 +63,7 @@ internal sealed class LandscapeDrawing(DayLandscape land) : IDrawable
         }
         void Fill(PathF shape, Color color)
         {
-            canvas.FillColor = color;
+            canvas.Plain(color);
             canvas.FillPath(shape);
         }
         void Line(PathF shape, Color color, double opacity, float thickness = 1)
@@ -73,47 +73,12 @@ internal sealed class LandscapeDrawing(DayLandscape land) : IDrawable
             canvas.DrawPath(shape);
         }
 
-        canvas.FillColor = light.Sky;
+        canvas.Plain(light.Sky);
         canvas.FillRectangle(0, -above, width, height + above);
 
         var roomy = width >= 768;
-        if (Theme.Look == SalusLook.Ocean) Sea();
-        else Hills();
+        Sea();
         canvas.RestoreState();
-
-        void Hills()
-        {
-            Fill(Wide(DayLandscape.Closed(DayLandscape.FarHill)), light.FarHill.WithAlpha(.5f));
-            Fill(Wide(DayLandscape.Closed(DayLandscape.BackHill)), light.FarHill);
-            for (var i = 0; i < 4; i++) Line(Wide(DayLandscape.BackHill, 8 + i * 9), light.SkyInk, .16 - i * .033);
-            Fade(Box(0, 110, width, 110), 110, 220, light.Sky.WithAlpha(0), light.Sky.WithAlpha(.5f));
-
-            Sun(canvas, light, (float)land.Curve.Along(Hour) * width, (float)land.Y(Hour) - 16);
-
-            var hill = Wide(DayLandscape.Closed(land.Ridge));
-            Fade(hill, 65, 165, light.HillHigh, light.HillLow);
-            for (var i = 0; i < 9; i++) Line(Wide(land.Ridge, 8 + i * 11), light.Contour, .42 - i * .037);
-            Fade(hill, 165, 250, Theme.Shade.WithAlpha(0), Theme.Shade.WithAlpha(.34f));
-
-            foreach (var (x, _) in DayLandscape.Trees.Where(t => roomy || !t.Roomy))
-                Fill(Shape(DayLandscape.TreeShape, Matrix3x2.CreateTranslation((float)x * width - 30, height * .69f - 38)), Theme.Shade.WithAlpha(.42f));
-
-            Plants(9);
-
-            Fill(Wide(DayLandscape.Closed(DayLandscape.FrontHill)), light.Soil);
-            Line(Wide(DayLandscape.FrontHill, 17), light.SoilLine, .3);
-            Line(Wide(DayLandscape.FrontHill, 24), light.SoilShade, .2, 5);
-            Line(Wide(DayLandscape.FrontHill, 41), light.SoilLine, .2);
-            Line(Wide(DayLandscape.FrontHill), light.Edge, 1, 9);
-            canvas.StrokeLineCap = LineCap.Butt;
-            canvas.StrokeDashPattern = [1.4f, 3.6f, .7f, 5];
-            Line(Wide(DayLandscape.FrontHill, -3.5f), Theme.Sunlit, .5, 1.4f);
-            canvas.StrokeDashPattern = null;
-            canvas.StrokeLineCap = LineCap.Round;
-
-            foreach (var p in DayLandscape.Plants.Where(p => p.Stem.Length > 0 && (roomy || !p.Roomy)))
-                Line(Shape(DayLandscape.RootShape, Matrix3x2.CreateTranslation((float)p.X * width, (float)DayLandscape.Ground(p.X) + 8)), light.Root, .45, 2);
-        }
 
         void Plants(float down)
         {
@@ -136,7 +101,7 @@ internal sealed class LandscapeDrawing(DayLandscape land) : IDrawable
             var head = Matrix3x2.CreateTranslation(width * .13f - 60, horizon - 69);
             if (time is DayLight.Night or DayLight.Dusk)
             {
-                canvas.FillColor = Theme.Sunlit.WithAlpha(time == DayLight.Night ? .22f : .3f);
+                canvas.Plain(Theme.Sunlit.WithAlpha(time == DayLight.Night ? .22f : .3f));
                 canvas.FillCircle(width * .13f - 4, horizon - 57.5f, 17);
             }
             Fill(Shape(Shore.Headland, head), light.Rock);
@@ -195,9 +160,9 @@ internal sealed class LandscapeDrawing(DayLandscape land) : IDrawable
             [new PaintGradientStop(0, light.Sun.WithAlpha(.46f)), new PaintGradientStop(.5f, light.Sun.WithAlpha(.15f)), new PaintGradientStop(1, light.Sun.WithAlpha(0))],
             new Point(.5, .5), .5), new RectF(x - glow, y - glow, glow * 2, glow * 2));
         canvas.FillCircle(x, y, glow);
-        canvas.FillColor = light.Sun.WithAlpha(.28f);
+        canvas.Plain(light.Sun.WithAlpha(.28f));
         canvas.FillCircle(x, y, 30);
-        canvas.FillColor = light.Sun;
+        canvas.Plain(light.Sun);
         canvas.FillCircle(x, y, 17);
     }
 
@@ -213,21 +178,21 @@ internal sealed class LandscapeDrawing(DayLandscape land) : IDrawable
             canvas.StrokeSize = 3 * size;
             canvas.DrawPath(Shape(p.Stem, place));
         }
-        canvas.FillColor = green;
+        canvas.Plain(green);
         canvas.FillPath(Shape(p.Leaves, place));
         if (p.Lit.Length > 0)
         {
-            canvas.FillColor = Theme.Sunlit.WithAlpha(.26f);
+            canvas.Plain(Theme.Sunlit.WithAlpha(.26f));
             canvas.FillPath(Shape(p.Lit, place));
         }
         if (p.Head.Length == 0 || !blooming) return;
         var head = Shape(p.Head, place);
-        canvas.FillColor = light.Bloom;
+        canvas.Plain(light.Bloom);
         canvas.FillPath(head);
         canvas.StrokeColor = Theme.Ink.WithAlpha(.28f);
         canvas.StrokeSize = .8f * size;
         canvas.DrawPath(head);
-        canvas.FillColor = Theme.BloomHeart;
+        canvas.Plain(Theme.BloomHeart);
         canvas.FillCircle(x, y - (float)p.Height * size, 4.5f * size);
     }
 
@@ -261,4 +226,10 @@ internal sealed class LookDrawing(SalusLook look) : IDrawable
         _land.Draw(canvas, new RectF(0, 0, area.Width / scale, (area.Height + 34) / scale)); // the soil runs on below the edge
         canvas.RestoreState();
     });
+}
+
+internal static class CanvasExtensions
+{
+    /// <summary>Fills what comes next with one color. Setting FillColor isn't enough: on Android the last gradient would stay in use.</summary>
+    public static void Plain(this ICanvas canvas, Color color) => canvas.SetFillPaint(new SolidPaint(color), RectF.Zero);
 }

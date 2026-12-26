@@ -91,7 +91,8 @@ public sealed class CheckInPage : ContentPage
         }
         BackgroundColor = step switch
         {
-            CheckInStep.Eat or CheckInStep.Unsure => Theme.Leaf,
+            CheckInStep.Eat or CheckInStep.Unsure => Painted ? Theme.Shade : Theme.Leaf,
+            CheckInStep.Hunger when Painted && !Asking => Theme.PaintedSky(GardenSight.LightAt(Now)).Top,
             CheckInStep.Wave or CheckInStep.Picture or CheckInStep.Choices => Theme.WaveSky,
             CheckInStep.Done => Theme.Soft,
             _ => Theme.Page
@@ -201,10 +202,16 @@ public sealed class CheckInPage : ContentPage
 
     // ---------- Hunger first ----------
 
+    /// <summary>The ocean look's screens are drawn; the garden's are painted.</summary>
+    private static bool Painted => Theme.Look != SalusLook.Ocean;
+
+    private static double Now => DateTime.Now.TimeOfDay.TotalHours;
+
     private void Hunger()
     {
         var heading = UI.Heading("Are you physically hungry?", 36);
-        var body = Column(Left(UI.IconButton(Icons.Close, "Close", Close)), heading, UI.Body("A growling stomach, low energy, or a while since you ate."),
+        var lead = UI.Body("A growling stomach, low energy, or a while since you ate.");
+        var body = Column(Left(UI.IconButton(Icons.Close, "Close", Close)), heading, lead,
             ChoicesView.Leaves(HungerAnswers, i =>
             {
                 var answer = (PhysicalHunger)i;
@@ -212,18 +219,49 @@ public sealed class CheckInPage : ContentPage
                 Show(answer switch { PhysicalHunger.Yes => CheckInStep.Eat, PhysicalHunger.No => CheckInStep.Pull, _ => CheckInStep.Unsure });
             }),
             Support());
-        Place(heading, body);
+        PaintedGarden? garden = null;
+        if (Painted)
+        {
+            garden = new PaintedGarden(GardenSight.At(Now, .5), soft: true) { Zoom = 1.14 };
+            heading.TextColor = lead.TextColor = Theme.LightAt(Now).SkyInk;
+            var support = (Button)body[^1]; // it sits on the meadow, which is dark at any hour
+            (support.TextColor, support.BackgroundColor, support.CornerRadius, support.Padding) = (Theme.OnDark, Theme.Shade.WithAlpha(.5f), 22, new Thickness(18, 0));
+        }
+        Place(heading, body, behind: garden);
     }
 
     private void Eat(string title, string words, View? other = null)
     {
         var heading = UI.Heading(title, 36);
         heading.TextColor = Theme.OnLeaf;
+        if (Painted)
+        {
+            Place(heading, Column(heading.Also(h => { h.Margin = new Thickness(0, 8, 0, 0); h.HorizontalOptions = LayoutOptions.Start; h.MaximumWidthRequest = 335; }), Lead(words, Theme.OnLeaf)), Buttons(), Table());
+            return;
+        }
         var sprout = UI.Icon(Icons.Sprout, Theme.OnDark, 76, 4);
         sprout.HorizontalOptions = LayoutOptions.Start;
         sprout.Margin = new Thickness(0, 64, 0, 8);
-        var eat = Light("I'll go eat", Close);
-        Place(heading, Column(sprout, heading, Lead(words, Theme.OnLeaf)), other is null ? End(eat) : End(eat, other));
+        Place(heading, Column(sprout, heading, Lead(words, Theme.OnLeaf)), Buttons());
+
+        View Buttons() => other is null ? End(Light("I'll go eat", Close)) : End(Light("I'll go eat", Close), other);
+    }
+
+    /// <summary>A laid table, shaded where the words and the buttons are.</summary>
+    private static View Table()
+    {
+        var picture = new Image { Source = "table.webp", Aspect = Aspect.AspectFill };
+        if (!Motion.Reduced)
+            picture.Loaded += (_, _) => new Animation(v => picture.Scale = v, 1.07, 1, Easing.CubicOut).Commit(picture, "Settle", 16, 2400);
+        var shade = new BoxView
+        {
+            Color = Colors.Transparent,
+            Background = new LinearGradientBrush([new GradientStop(Theme.Shade.WithAlpha(.72f), 0), new GradientStop(Theme.Shade.WithAlpha(0), .48f), new GradientStop(Theme.Shade.WithAlpha(0), .7f), new GradientStop(Theme.Shade.WithAlpha(.78f), 1)],
+                new Point(0, 0), new Point(0, 1))
+        };
+        var table = new Grid { SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None), IsClippedToBounds = true, InputTransparent = true, Children = { picture, shade } };
+        AutomationProperties.SetExcludedWithChildren(table, true);
+        return table;
     }
 
     // ---------- The pull ----------

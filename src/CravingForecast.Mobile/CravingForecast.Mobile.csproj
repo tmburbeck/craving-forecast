@@ -50,6 +50,9 @@
     <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#4A5D34" />
     <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#EFE9DB" BaseSize="128,128" />
     <MauiImage Include="Resources\Images\*.png" Resize="False" />
+    <!-- The painted garden (tools/paint-phone.mjs). As ordinary pictures Android would enlarge them for sharp screens, each to tens of megabytes, so there they go in the folder it leaves alone. -->
+    <MauiImage Include="Resources\Images\*.webp" Resize="False" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) != 'android'" />
+    <AndroidResource Include="Resources\Images\*.webp" LogicalName="drawable-nodpi/%(Filename)%(Extension)" Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'" />
     <MauiFont Include="Resources\Fonts\*.ttf" />
   </ItemGroup>
 

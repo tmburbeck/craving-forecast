@@ -34,7 +34,9 @@ internal sealed class LookView : ContentView
     {
         var picture = new Border
         {
-            Content = new GraphicsView { Drawable = new LookDrawing(look), BackgroundColor = Colors.Transparent, InputTransparent = true },
+            Content = look == SalusLook.Ocean
+                ? new GraphicsView { Drawable = new LookDrawing(look), BackgroundColor = Colors.Transparent, InputTransparent = true }
+                : new PaintedGarden(GardenSight.At(13.5, .4)) { Skyline = 98 },
             HeightRequest = 150, StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = 18 }
         };
         var name = UI.Text(LookText.Of(look), 16, Weight.SemiBold);

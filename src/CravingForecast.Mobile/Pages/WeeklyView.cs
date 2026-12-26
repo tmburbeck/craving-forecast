@@ -1,3 +1,4 @@
+using CravingForecast.Core;
 using CravingForecast.Core.Contracts;
 using CravingForecast.Core.Presentation;
 using CravingForecast.Mobile.Services;
@@ -39,7 +40,9 @@ internal sealed class WeeklyView : ContentView
 
     private View Card(StoryDto story)
     {
-        var picture = new GraphicsView { Drawable = new StoryDrawing(below: 60), BackgroundColor = Colors.Transparent, InputTransparent = true };
+        View picture = Theme.Look == SalusLook.Ocean
+            ? new GraphicsView { Drawable = new StoryDrawing(below: 60), BackgroundColor = Colors.Transparent, InputTransparent = true }
+            : new PaintedGarden(PaintedGarden.Of(StoryArt.For(new(StoryScene.Opening, "", []))), soft: true, plants: true) { Sheet = true, Lift = -60 };
         AutomationProperties.SetIsInAccessibleTree(picture, false);
         var words = UI.Stack(6, UI.Title(WeeklyText.CardTitle), UI.Text(story.Trying is { } trying ? WeeklyText.CardTrying(trying) : WeeklyText.CardLine, 16).Also(l => l.LineHeight = 1.15));
         words.HorizontalOptions = LayoutOptions.Start;
