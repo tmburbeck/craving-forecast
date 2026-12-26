@@ -129,6 +129,7 @@
   uniform float ratio, time, skyline, zoom, blur, night, water, sunless;
   uniform vec3 skyTop, skyLow, tint, sunColor, moonColor, deep;
   uniform sampler2D hills;
+  uniform float near, ridge[41];
   out vec4 color;
   float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float noise(vec2 p) {
@@ -136,6 +137,12 @@
     return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
   }
   float clouds(vec2 p) { return noise(p) * .5 + noise(p * 2.1 + 7.) * .3 + noise(p * 4.3 + 3.) * .2; }
+  /** How far down the near hill's edge is, on a smooth line through its 41 heights. */
+  float edge(float x) {
+    float t = clamp(x / size.x, 0., .9999) * 40., f = fract(t); int i = int(t);
+    float a = ridge[max(i - 1, 0)], b = ridge[i], c = ridge[i + 1], d = ridge[min(i + 2, 40)];
+    return b + .5 * f * (c - a + f * (2. * a - 5. * b + 4. * c - d + f * (3. * (b - c) + d - a)));
+  }
   float mirror = 0.; // 1 in the water, where the sun is a path of light, not a disc
   vec3 garden(vec2 p, float blur) {
     float k = clamp(p.y / (skyline * 1.12), 0., 1.);
@@ -158,8 +165,8 @@
     // The painting. Things further down are nearer, so the breeze moves them more.
     float scale = max(size.x / 1024., (size.y - skyline) / 720.) * zoom;
     vec2 q = vec2((p.x - size.x * .5) / scale + 512., (p.y - skyline) / scale + 118.);
-    float near = clamp((q.y - 120.) / 800., 0., 1.);
-    q.x += sin(time * .9 + q.x * .013 + q.y * .006) * near * near * 3.2;
+    float close = clamp((q.y - 120.) / 800., 0., 1.);
+    q.x += sin(time * .9 + q.x * .013 + q.y * .006) * close * close * 3.2;
     vec2 uv = q / vec2(1024., 936.);
     if (size.x > 767.) uv.x = 1. - uv.x; // on wide screens the tall trees stand away from the words
     if (uv.y > 0.) {
@@ -174,6 +181,20 @@
       float mist = clouds(vec2(q.x / 330. + time * .018, q.y / 75.)) * smoothstep(130., 200., q.y) * smoothstep(400., 260., q.y);
       g = mix(g, mix(skyLow, vec3(1), .25) * (1. - night * .45), mist * .55);
       c = mix(c, g, h.a);
+    }
+    if (near > 0.) {
+      // A hill in front, covered with the painting's own meadow. It's brighter where it faces the light.
+      float under = p.y - edge(p.x) + (noise(vec2(p.x * .9, 3.)) - .5) * 5.;
+      if (under > -2.) {
+        float zoomed = max(size.x / 1600., .62);
+        vec2 at = vec2((p.x - size.x * .5) / zoomed + 560. + sin(time * .9 + p.x * .03) * 1.6, 612. + under / zoomed);
+        vec3 g = texture(hills, vec2(at.x / 1024., (925. - abs(at.y - 925.)) / 936.), -.4).rgb * tint;
+        vec2 up = normalize(vec2(edge(p.x + 3.) - edge(p.x - 3.), -6.)), to = normalize(mix(sun, moon, night) - p + vec2(0, -60));
+        float lit = dot(up, to), top = exp(-max(under, 0.) / 60.);
+        g = mix(g * (.62 + .62 * max(lit, 0.)), skyLow, top * .2 * (1. - night * .5));
+        g += mix(sunColor, moonColor * .5, night) * (max(lit, 0.) * top * .16 + exp(-max(under, 0.) / 5.) * .12);
+        c = mix(c, g, smoothstep(-1.4, 1.2, under));
+      }
     }
     return c;
   }
@@ -251,10 +272,15 @@
    * hour: the light. along: where the sun is, 0 to 1 across the picture. blur and zoom: for screens with something in front.
    * sunless: no sun or moon. water: how far down the shore is, 0 to 1. breathing: the water rises and falls, timed by the element's own
    * CSS animation, so the page's Pause button stops all of it.
+   * ridge: a hill in front, as 41 heights from left to right. far: where the painted hills start. sun: how far across the sun is, and how high.
+   * These three count up from the bottom, or from --ridge, on a sheet 400 wide, and move smoothly when they change.
+   * scrolls: for a scene inside something that scrolls. The graphics chip's own picture can lose a strip there, so a plain copy is shown.
+   * lends-sky: gives the color at the top of the sky to the Vesta page as --sky-top, so her header is the same sky.
    * plants: young plants at both edges, taller as the day goes on. They follow the clock, never what someone did.
    */
   customElements.define('salus-scene', class extends HTMLElement {
-    static observedAttributes = ['hour', 'along'];
+    static observedAttributes = ['hour', 'along', 'ridge', 'far', 'sun', 'sunless'];
+    numbers(name) { return this.getAttribute(name)?.split(' ').map(Number); }
     number(name, otherwise = 0) { return this.hasAttribute(name) ? Number(this.getAttribute(name)) : otherwise; }
 
     connectedCallback() {
@@ -265,10 +291,17 @@
       this.along = new Spring(this.number('along', .5), 210, 26);
       this.tall = new Spring(still.matches ? this.height() : 0, 38, 11);
       this.tall.to = this.height();
+      this.veiled = new Spring(+this.hasAttribute('sunless'), 60, 15);
+      this.hills = (this.numbers('ridge') ?? []).map(v => new Spring(v, 46, 11));
+      this.places = [...this.numbers('sun') ?? [200, 200], this.number('far')].map(v => new Spring(v, 46, 13));
       this.time = 40;
       if (this.hasAttribute('water') && risingSun && performance.now() - risingSun.at < 4000) this.from = risingSun;
       risingSun = null;
-      if (brush.canvas) { brush.owner = this; this.prepend(brush.canvas); }
+      if (brush.canvas) {
+        brush.owner = this;
+        if (this.hasAttribute('scrolls')) this.copy = document.createElement('canvas');
+        this.prepend(this.copy ?? brush.canvas);
+      }
       if (this.hasAttribute('plants')) {
         this.plants = document.createElement('canvas');
         this.plants.className = 'young';
@@ -291,9 +324,15 @@
     attributeChangedCallback(name) {
       if (!this.light) return;
       if (name === 'along') this.along.to = this.number('along', .5);
-      else { this.light.to = lightAt(this.number('hour', 12)); this.tall.to = this.height(); }
+      else if (name === 'hour') { this.light.to = lightAt(this.number('hour', 12)); this.tall.to = this.height(); }
+      else {
+        this.veiled.to = +this.hasAttribute('sunless');
+        this.numbers('ridge')?.forEach((v, i) => { this.hills[i].to = v; });
+        [...this.numbers('sun') ?? this.places.slice(0, 2).map(s => s.to), this.number('far')].forEach((v, i) => { this.places[i].to = v; });
+      }
       this.wake(2600);
     }
+    springs() { return [this.light, this.along, this.tall, this.veiled, ...this.hills, ...this.places]; }
     height() { return mix(.42, 1, clamp(lightAt(this.number('hour', 12)) / 3, 0, 1)); }
 
     fit() {
@@ -303,10 +342,13 @@
       this.moon = colors('--painted-moon', this)[0].map(v => v / 255);
       this.deep = colors('--painted-water', this)[0].map(v => v / 255);
       // The far hills start just below the words, wherever the page ends them.
-      this.skyline = parseFloat(getComputedStyle(this).getPropertyValue('--skyline')) || h * .44;
+      const style = getComputedStyle(this);
+      this.skyline = parseFloat(style.getPropertyValue('--skyline')) || h * .44;
+      this.foot = parseFloat(style.getPropertyValue('--ridge')) || h;
       if (brush?.owner === this) {
         this.ratio = sharp(w > 900 ? 1.25 : 1.75);
         brush.canvas.width = w * this.ratio; brush.canvas.height = h * this.ratio;
+        if (this.copy) { this.copy.width = brush.canvas.width; this.copy.height = brush.canvas.height; }
       }
       if (this.plants) { this.plants.width = w * sharp(2); this.plants.height = 280 * sharp(2); }
       this.draw(); // a new size empties the canvas
@@ -335,7 +377,7 @@
     wake(ms = 5000) {
       if (!this.light) return;
       if (this.hasAttribute('breathing') && !still.matches) { this.breathe(); return; }
-      if (still.matches) { for (const s of [this.light, this.along, this.tall]) s.jump(s.to); this.draw(); return; }
+      if (still.matches) { for (const s of this.springs()) s.jump(s.to); this.draw(); return; }
       this.until = Math.max(this.until ?? 0, performance.now() + ms);
       if (this.frame) return;
       let last = performance.now();
@@ -343,7 +385,7 @@
         const dt = clamp((now - last) / 1000, 0, .05), left = this.until - now;
         last = now;
         this.time += dt * clamp(left / 2000, 0, 1);
-        for (const s of [this.light, this.along, this.tall]) s.step(dt);
+        for (const s of this.springs()) s.step(dt);
         this.draw();
         this.frame = left > 0 && this.isConnected ? requestAnimationFrame(tick) : 0;
       };
@@ -358,12 +400,15 @@
       const { gl, at, canvas } = brush, i = Math.min(3, light | 0);
       const [top, low, tint, sun] = [0, 1, 2, 3].map(k => this.lights[i * 4 + k].map((v, n) => mix(v, this.lights[i * 4 + 4 + k][n], light - i)));
       const set = values => { for (const [name, v] of Object.entries(values)) gl.uniform1f(at(name), v); };
+      const unit = Math.min(w, 480) / 400;
+      if (this.hasAttribute('far')) this.skyline = h - this.places[2].at * unit;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(at('size'), w, h);
       const shore = this.hasAttribute('water') ? h * (this.number('water') + (this.tide ?? 0)) : h * 2;
       const day = clamp(light / 2.4, 0, 1), side = parseFloat(getComputedStyle(this).getPropertyValue('--side')) || 0;
       let sunAt = [clamp(side + this.along.at * (w - 2 * side), 34, w - 34), this.skyline + 4 - 80 * Math.sin((.08 + day * .84) * Math.PI) + Math.max(0, light - 2.4) * 130];
       let moonAt = [w * .5 + Math.min(w * .3, 300), this.skyline - 62];
+      if (this.hasAttribute('sun')) sunAt = moonAt = [this.places[0].at * unit, this.foot - this.places[1].at * unit];
       if (this.hasAttribute('water')) {
         // Over water the sun or moon rests in the middle. After the flower, it rises from the flower's heart.
         const t = this.from ? clamp((performance.now() - this.from.at) / 2600, 0, 1) : 1, e = 1 - (1 - t) ** 3, rest = [w * (w >= 768 ? .62 : .5), h * .36];
@@ -372,10 +417,13 @@
       }
       gl.uniform2f(at('sun'), ...sunAt);
       gl.uniform2f(at('moon'), ...moonAt);
-      set({ ratio: this.ratio, time: this.time, skyline: this.skyline, zoom: this.number('zoom', 1), blur: this.number('blur'), night, water: shore, sunless: +this.hasAttribute('sunless') });
+      set({ ratio: this.ratio, time: this.time, skyline: this.skyline, zoom: this.number('zoom', 1), blur: this.number('blur'), night, water: shore, sunless: clamp(this.veiled.at, 0, 1), near: +!!this.hills.length });
+      if (this.hills.length) gl.uniform1fv(at('ridge'), this.hills.map(s => this.foot - s.at * unit));
+      if (this.hasAttribute('lends-sky')) this.closest('.vesta')?.style.setProperty('--sky-top', css(top.map(v => v * 255 | 0)));
       for (const [name, c] of Object.entries({ skyTop: top, skyLow: low, tint: tint.map(v => v * 1.1), sunColor: sun, moonColor: this.moon, deep: this.deep })) gl.uniform3f(at(name), ...c);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      canvas.className = 'ready'; // fades in over the plain picture the first time
+      this.copy?.getContext('2d').drawImage(canvas, 0, 0);
+      (this.copy ?? canvas).className = 'ready'; // fades in over the plain picture the first time
     }
 
     drawPlants(w, night) {
@@ -405,7 +453,7 @@
     connectedCallback() {
       if (inTurn(this)) return;
       this.host = this.parentElement;
-      this.buttons = [...this.host.querySelectorAll('.choice')];
+      this.buttons = [...this.host.querySelectorAll('.choice, li')];
       if (this.hasAttribute('clouds')) {
         requestAnimationFrame(() => this.isConnected && this.buttons.forEach(cloud));
         return;
@@ -493,10 +541,11 @@
     c.width = (w + 68) * r; c.height = (h + 60) * r;
     x.scale(r, r); x.translate(34, 30);
     const random = i => { const v = Math.sin(i * 127.1 + (seed + 1) * 311.7) * 43758.5; return v - Math.floor(v); };
+    const big = Math.max(.8, h / 70); // a low answer gets smaller puffs, so none are cut off at the picture's edge
     const row = (count, from, small, large, lift, tone, alpha) => {
       for (let i = 0; i < count; i++) {
         const u = (i + .5) / count, middle = Math.sin(u * Math.PI);
-        const px = w * (.02 + .96 * u) + (random(i + from) - .5) * 18, py = h * .56 - middle * lift * (.55 + .6 * random(i + from + 9)), size = mix(small, large, middle * .7 + random(i + from + 5) * .3) * Math.max(1, h / 70);
+        const px = w * (.02 + .96 * u) + (random(i + from) - .5) * 18, py = h * .56 - middle * lift * big * (.55 + .6 * random(i + from + 9)), size = mix(small, large, middle * .7 + random(i + from + 5) * .3) * big;
         const g = x.createRadialGradient(px, py - size * .15, size * .1, px, py, size);
         g.addColorStop(0, css(tones[tone], alpha)); g.addColorStop(.55, css(tones[tone], alpha * .72)); g.addColorStop(1, css(tones[tone], 0));
         x.fillStyle = g;

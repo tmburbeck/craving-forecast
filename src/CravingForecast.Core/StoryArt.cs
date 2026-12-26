@@ -28,29 +28,47 @@ public sealed record StoryArt(double Hour, IReadOnlyList<StoryShape> Shapes, IRe
     private static readonly double[] Places = [56, 152, 248, 344];
     private static readonly string[] Names = ["Morning", "Afternoon", "Evening", "Late"];
 
+    /// <summary>The top of the near hill, left to right, and where the sun or moon is, for the painted garden to draw its own way.</summary>
+    public IReadOnlyList<double> Ridge { get; private init; } = [];
+    public (double X, double Y)? Light { get; private init; }
+
+    /// <summary>The top of the hills behind.</summary>
+    public double FarTop { get; private init; }
+
+    /// <summary>The path up the last slide's hill.</summary>
+    public string? Way { get; private init; }
+
     public static StoryArt For(StorySlide slide, SalusLook look = SalusLook.Garden) => slide.Scene switch
     {
         StoryScene.When => When(slide.Hills ?? [0, 0, 0, 0], look),
-        StoryScene.Around => new(12, [Far(250, look), .. Hill(look, x => 300 + 16 * Math.Sin(x / 62)), .. Earth], Meadow(look, .62), []),
-        StoryScene.Sleep => new(23, [.. Disc(110, Low(look, 96), 24), Far(262, look), .. Hill(look, x => 312 - 160 * Bump(x, 110, 52) - 62 * Bump(x, 290, 52)), .. Earth], [],
-            [(110, "After a short night"), (290, "Other days")]),
+        StoryScene.Around => Picture(look, 12, null, 250, x => 300 + 16 * Math.Sin(x / 62), Meadow(look, .62)),
+        StoryScene.Sleep => Picture(look, 23, (110, Low(look, 96), 24), 262, x => 312 - 160 * Bump(x, 110, 52) - 62 * Bump(x, 290, 52), labels: [(110, "After a short night"), (290, "Other days")]),
         StoryScene.Tried => Tried(slide.Hills ?? [0, 0], look),
-        StoryScene.Rhythm => new(18, [.. Disc(330, Low(look, 118), 24), Far(262, look), .. Hill(look, x => 306 - 36 * Bump(x, 60, 34) - 78 * Bump(x, 180, 40) - 138 * Bump(x, 330, 56)), .. Earth], Meadow(look, .5, .4), []),
-        StoryScene.Working => new(12, [.. Rays(200, 214), .. Disc(200, 214, 44), Far(268, look), .. Hill(look, x => 296 + 14 * Math.Sin(x / 70 + 2)), .. Earth], Meadow(look, .9), []),
-        StoryScene.Focus => new(18, [.. Disc(276, Low(look, 132), 24), Far(236, look), .. Hill(look, x => 306 - 146 * Bump(x, 276, 92)), .. WayUp(look), .. Earth], Meadow(look, .6, .5), []),
-        _ => new(7, [.. Disc(292, 196, 34), Far(236, look), .. Hill(look, x => 278 + 26 * Math.Sin(x / 74 + .4)), .. Earth], Meadow(look, .86), [])
+        StoryScene.Rhythm => Picture(look, 18, (330, Low(look, 118), 24), 262, x => 306 - 36 * Bump(x, 60, 34) - 78 * Bump(x, 180, 40) - 138 * Bump(x, 330, 56), Meadow(look, .5, .4)),
+        StoryScene.Working => Picture(look, 12, (200, 214, 44), 268, x => 296 + 14 * Math.Sin(x / 70 + 2), Meadow(look, .9), rays: Rays(200, 214)),
+        StoryScene.Focus => Picture(look, 18, (276, Low(look, 132), 24), 236, x => 306 - 146 * Bump(x, 276, 92), Meadow(look, .6, .5), wayUp: true),
+        _ => Picture(look, 7, (292, 196, 34), 236, x => 278 + 26 * Math.Sin(x / 74 + .4), Meadow(look, .86))
     };
+
+    private static StoryArt Picture(SalusLook look, double hour, (double X, double Y, double Size)? sun, double far, Func<double, double> ridge,
+        (double, double, double, Plant)[]? plants = null, IReadOnlyList<(double, string)>? labels = null, IEnumerable<StoryShape>? rays = null, bool wayUp = false) =>
+        new(hour, [.. rays ?? [], .. sun is { } s ? Disc(s.X, s.Y, s.Size) : [], Far(far, look), .. Hill(look, ridge), .. wayUp ? WayUp(look) : [], .. Earth], plants ?? [], labels ?? [])
+        {
+            Ridge = [.. Enumerable.Range(0, 41).Select(i => ridge(i * Width / 40))],
+            Light = sun is { } at ? (at.X, at.Y) : null,
+            FarTop = far,
+            Way = wayUp ? PathUp : null
+        };
 
     private static StoryArt When(IReadOnlyList<double> hills, SalusLook look)
     {
         var top = hills.Max() > 0 ? hills.ToList().IndexOf(hills.Max()) : 1;
         double Y(double x) => 316 - 150 * Math.Cbrt(Enumerable.Range(0, 4).Sum(i => Math.Pow(hills[i] * Bump(x, Places[i], 40), 3))) + 4 * Math.Sin(x / 30);
-        return new(Hours[top], [.. Disc(Places[top], Low(look, Y(Places[top])) - 38, 17), Far(262, look), .. Hill(look, Y), .. Earth], [], [.. Places.Zip(Names)]);
+        return Picture(look, Hours[top], (Places[top], Low(look, Y(Places[top])) - 38, 17), 262, Y, labels: [.. Places.Zip(Names)]);
     }
 
-    private static StoryArt Tried(IReadOnlyList<double> weeks, SalusLook look) => new(9,
-        [.. Disc(200, Low(look, 124), 22), Far(262, look), .. Hill(look, x => 316 - 150 * (weeks[0] * Bump(x, 110, 50) + weeks[1] * Bump(x, 290, 50)) + 3 * Math.Sin(x / 30)), .. Earth], [],
-        [(110, "The week before"), (290, "Last week")]);
+    private static StoryArt Tried(IReadOnlyList<double> weeks, SalusLook look) =>
+        Picture(look, 9, (200, Low(look, 124), 22), 262, x => 316 - 150 * (weeks[0] * Bump(x, 110, 50) + weeks[1] * Bump(x, 290, 50)) + 3 * Math.Sin(x / 30), labels: [(110, "The week before"), (290, "Last week")]);
 
     private static double Bump(double x, double at, double wide) => Math.Exp(-(x - at) * (x - at) / (2 * wide * wide));
 
@@ -79,12 +97,12 @@ public sealed record StoryArt(double Hour, IReadOnlyList<StoryShape> Shapes, IRe
     ];
 
     // The way up the last slide's hill, narrowing as it goes.
-    private static readonly StoryShape Path = new(StoryPaint.Contour, "M128 342C150 300 300 306 282 268C268 240 236 238 262 206C270 194 276 182 276 164C281 184 280 196 272 210C254 238 290 240 304 268C322 312 204 306 190 342Z", .8);
+    private const string PathUp = "M128 342C150 300 300 306 282 268C268 240 236 238 262 206C270 194 276 182 276 164C281 184 280 196 272 210C254 238 290 240 304 268C322 312 204 306 190 342Z";
 
     // On the ocean it's the light on the water instead.
     private static readonly StoryShape Glint = new(StoryPaint.Sun, string.Concat(Enumerable.Range(0, 8).Select(i => $"M{N(276 - 9 - i * 5 + i % 3 * 6)} {N(236 + i * 11)}h{N(16 + i * 7)}")), .75, 3);
 
-    private static StoryShape[] WayUp(SalusLook look) => [look == SalusLook.Ocean ? Glint : Path];
+    private static StoryShape[] WayUp(SalusLook look) => [look == SalusLook.Ocean ? Glint : new(StoryPaint.Contour, PathUp, .8)];
 
     private static IEnumerable<StoryShape> Disc(double x, double y, double r)
     {
