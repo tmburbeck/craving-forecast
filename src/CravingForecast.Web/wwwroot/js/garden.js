@@ -150,6 +150,7 @@
 
     connectedCallback() {
       if (this.firstChild) return; // the page turn's copy already has its drawing
+      if (salusPaint.on()) { this.painted = salusPaint.flower(this, this.level / 10); return; }
       const svg = document.createElementNS(svgNs, 'svg');
       svg.setAttribute('viewBox', '-171 -165 342 290');
       const gradient = add(add(svg, 'defs', {}), 'radialGradient', { id: 'petal', gradientUnits: 'userSpaceOnUse', cx: 0, cy: -38, r: 122 });
@@ -168,9 +169,10 @@
       this.speed = 0;
       this.draw(0);
     }
-    disconnectedCallback() { cancelAnimationFrame(this.frame); this.frame = 0; }
+    disconnectedCallback() { this.painted?.stop(); cancelAnimationFrame(this.frame); this.frame = 0; }
 
     attributeChangedCallback() {
+      if (this.painted) { this.painted.set(this.level / 10); return; }
       if (!this.front) return;
       if (still.matches) { this.size = this.level; this.draw(0); return; }
       this.until = performance.now() + 3000;
@@ -210,6 +212,14 @@
       this.style.setProperty('--open', Math.min(1, full).toFixed(3));
     }
   });
+
+  /** The painted flower's petals leave before the wave. The drawn one stays as it is. */
+  function letGo() {
+    const flower = document.querySelector('.shell > main craving-flower')?.painted;
+    if (!flower || still.matches) return Promise.resolve();
+    document.querySelector('.shell > main .pull')?.classList.add('leaving');
+    return flower.letGo();
+  }
 
   // ---------- Answers that blow away ----------
 
@@ -277,6 +287,7 @@
     old.style.top = `${-scrollY}px`;
     salusPaint.copyPictures(main, old);
     stage.replaceChildren(old);
+    if (salusPaint.rising() && target.endsWith('/checkin/wave')) { salusPaint.melt(stage, old).then(() => old.remove()); return; }
     if (salusPaint.on()) { salusPaint.turn(stage, old, main, way).then(() => old.remove()); return; }
 
     const svg = document.createElementNS(svgNs, 'svg');
@@ -316,5 +327,5 @@
   /** Shows the newest line of a chat. */
   const toEnd = el => { if (el) el.scrollTop = el.scrollHeight; };
 
-  window.salusGarden = { look, wear, turnPage, blowAway, onReturn, toEnd, still: () => still.matches };
+  window.salusGarden = { look, wear, turnPage, blowAway, letGo, onReturn, toEnd, still: () => still.matches };
 })();

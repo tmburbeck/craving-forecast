@@ -214,6 +214,35 @@ leaf-border .stem { animation-duration: .5s; }
 .scenic .support { min-height: 44px; padding: 0 18px; border-radius: 22px; background: color-mix(in srgb, var(--shade) 55%, transparent); color: var(--on-dark); }
 .scenic .support:focus-visible, .light-night.scenic :focus-visible { outline-color: var(--on-dark); }
 
+/* The flower stands in the garden. The optional questions come up from below on paper. */
+.front, .more { display: flex; flex-direction: column; gap: 14px; }
+.scenic.pull { background: var(--page); }
+.pull .front { position: relative; min-height: calc(100svh - 150px); }
+.pull .front > :not(salus-scene) { position: relative; z-index: 1; }
+.pull salus-scene { inset: -20px auto -42px 50%; width: 100vw; transform: translateX(-50%); }
+.pull salus-scene::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 48%, color-mix(in srgb, var(--shade) 78%, transparent) 86%); }
+.pull .front .card { color: var(--ink); }
+.pull .more { position: relative; z-index: 2; margin: 0 -24px; padding: 26px 24px 0; border-radius: 28px 28px 0 0; background: var(--page); color: var(--ink); }
+.pull .more .body { color: var(--body); }
+.pull .support { background: none; color: var(--muted); }
+.pull .support:focus-visible, .light-night.pull .more :focus-visible, .light-night.pull .pair :focus-visible { outline-color: var(--focus); }
+.pull flower-drag { margin-top: auto; max-width: none; color: var(--on-dark); }
+.pull .flower-word { text-shadow: 0 2px 24px var(--shade); font-size: 34px; }
+.pull .flower-track { max-width: 460px; margin: 18px auto 14px; background: linear-gradient(var(--bloom-heart), var(--bloom-heart)) 0 0 / var(--at) 100% no-repeat color-mix(in srgb, var(--on-dark) 38%, transparent); }
+.pull .flower-track::after { background: linear-gradient(135deg, var(--bead-light), var(--watch)); }
+.pull flower-drag:has(:focus-visible)::after { inset: auto -12px -6px; height: 96px; border-color: var(--on-dark); }
+.pull :is(.front > :not(salus-scene, flower-drag), .flower-word, .flower-track, .more, .pair) { transition: opacity .45s; }
+.pull.leaving :is(.front > :not(salus-scene, flower-drag), .flower-word, .flower-track, .more, .pair) { opacity: 0; }
+.pull craving-flower { height: clamp(230px, 100svh - 480px, 480px); }
+craving-flower > canvas { position: relative; left: -24px; top: -40px; display: block; width: calc(100% + 48px); height: calc(100% + 40px); pointer-events: none; }
+
+/* Sun or moon over breathing water. */
+.wave.scenic { background: var(--sky); }
+.wave salus-scene[breathing] { animation: keep-time 8s linear infinite; }
+@keyframes keep-time { to { --beat: 1; } }
+.wave.scenic .chip-btn, .scenic .chip-btn { background: color-mix(in srgb, var(--card) 72%, transparent); color: var(--ink); }
+.noticed-view .step-body > .heading { margin-top: 44px; font-size: 52px; }
+
 /* A laid table for hunger. */
 .table .step-body { justify-content: flex-start; }
 .table-view { position: absolute; inset: 0; overflow: hidden; background: var(--shade); }
@@ -332,6 +361,9 @@ craving-flower .heart { fill: var(--flower-heart); } craving-flower .pollen { fi
   .step-body { padding: 128px 32px 48px; }
   .step .heading { font-size: 48px; }
   .step-art, .seedling { margin-top: 24px; }
+  .pull salus-scene { top: -128px; bottom: -14px; }
+  .pull .front { min-height: calc(100svh - 270px); }
+  .pull .more { margin: 0; padding: 26px 0 0; border-radius: 0; }
   .step .pair { margin: 0; padding: 28px 0 16px; }
 }
 
@@ -360,7 +392,7 @@ craving-flower .heart { fill: var(--flower-heart); } craving-flower .pollen { fi
 body::after { content: ""; position: fixed; inset: 0; z-index: 8; pointer-events: none; opacity: .5; background: var(--grain); }
 
 @media (prefers-reduced-motion: reduce) {
-  .grow-in > .card, .plant .sprout, leaf-border svg, leaf-border *, .table-view *, .choices *, .swell, .swell svg, .reeds, .breath > *, .seedling * { animation: none !important; }
+  .grow-in > .card, .plant .sprout, leaf-border svg, leaf-border *, .table-view *, .choices *, .swell, .swell svg, salus-scene, .reeds, .breath > *, .seedling * { animation: none !important; }
   .breath .in, .breath .out, .pause { display: none; }
   .breath .slow { display: block; }
 }
