@@ -148,9 +148,9 @@ internal sealed class PaintedGarden : Microsoft.Maui.Controls.Layout
     private double SkylineIn(double width, double height) => Sheet ? height - Lift - Sight.Far * Unit(width) : Skyline ?? height * .44;
     private double GroundIn(double height) => Sheet ? height - Lift : Ground;
 
-    private Image Picture(string name, int order)
+    private Image Picture(string name, int order, Geometry? cut = null)
     {
-        var picture = new Image { Source = name + ".webp", Aspect = Aspect.Fill, ZIndex = order };
+        var picture = new Image { Source = name + ".webp", Aspect = Aspect.Fill, ZIndex = order, Clip = cut };
         Add(picture);
         return picture;
     }
@@ -158,7 +158,7 @@ internal sealed class PaintedGarden : Microsoft.Maui.Controls.Layout
     private void Place(double width, double height)
     {
         ((IView)_sky).Arrange(new Rect(0, 0, width, height));
-        ((IView)_front).Arrange(new Rect(0, 0, width, height));
+        ((IView)_front).Arrange(new Rect(0, 0, width, Math.Max(height, Height))); // the soil goes on down when the place is taller than the picture
 
         double skyline = SkylineIn(width, height), scale = Math.Max(width / Wide, (height - skyline) / 720) * Zoom;
         Blend(_hills, _soft ? "hills_soft_" : "hills_", 1, new Rect((width - Wide * scale) / 2, skyline - Edge * scale, Wide * scale, Tall * scale));
@@ -168,9 +168,7 @@ internal sealed class PaintedGarden : Microsoft.Maui.Controls.Layout
             var near = Math.Max(width / Wide, .62 * Unit(width));
             var top = Ridge(width, height).Min(p => p.Y) - 2;
             var place = new Rect((width - Wide * near) / 2, top, Wide * near, 640 * near);
-            Blend(_meadow, "meadow_", 10, place);
-            foreach (var meadow in _meadow)
-                if (meadow is { IsVisible: true }) meadow.Clip = Outline(Grass(width, height), place);
+            Blend(_meadow, "meadow_", 10, place, Outline(Grass(width, height), place));
         }
 
         for (var i = 0; i < _young.Length; i++)
@@ -184,7 +182,7 @@ internal sealed class PaintedGarden : Microsoft.Maui.Controls.Layout
     }
 
     /// <summary>Shows the two pictures nearest to this light, the brighter one solid and the later one over it.</summary>
-    private void Blend(Image?[] pictures, string name, int order, Rect place)
+    private void Blend(Image?[] pictures, string name, int order, Rect place, Geometry? cut = null)
     {
         var first = Math.Min((int)Sight.Light, pictures.Length - 1);
         var after = Sight.Light - first;
@@ -192,10 +190,11 @@ internal sealed class PaintedGarden : Microsoft.Maui.Controls.Layout
         {
             var shown = i == first || i == first + 1 && after > .01;
             if (!shown && pictures[i] is null) continue; // a light that's never been needed isn't loaded
-            var picture = pictures[i] ??= Picture(name + i, order + i);
+            var picture = pictures[i] ??= Picture(name + i, order + i, cut);
             picture.IsVisible = shown;
             if (!shown) continue;
             picture.Opacity = i == first ? 1 : after;
+            if (cut is not null) picture.Clip = cut; // before it's placed: on iPhone, cutting a picture moves it back to the corner
             ((IView)picture).Measure(place.Width, place.Height);
             ((IView)picture).Arrange(place);
         }
@@ -259,17 +258,27 @@ internal sealed class PaintedGarden : Microsoft.Maui.Controls.Layout
         }
     }
 
-    private static void Down(ICanvas canvas, RectF box, params PaintGradientStop[] stops)
+    /// <summary>Colors spread evenly from the top of a box to its foot.</summary>
+    private static void Down(ICanvas canvas, RectF box, params Color[] colors)
     {
-        canvas.SetFillPaint(new LinearGradientPaint(stops, new Point(0, 0), new Point(0, 1)), box);
+        canvas.SetFillPaint(new LinearGradientPaint([.. colors.Select((c, i) => new PaintGradientStop(i / (colors.Length - 1f), c))], new Point(0, 0), new Point(0, 1)), box);
         canvas.FillRectangle(box);
     }
 
+    /// <summary>
+    /// Light that falls off quickly and then slowly, as two plain glows. One gradient with more colors would do, but it closes the Android emulator that
+    /// checks the app, whose software drawing can't take more than a few.
+    /// </summary>
     private static void Glow(ICanvas canvas, float x, float y, float size, Color color, double strength)
     {
-        canvas.SetFillPaint(new RadialGradientPaint([.. new[] { 0, .15f, .35f, .6f, 1 }.Select(at => new PaintGradientStop(at, color.WithAlpha((float)(strength * (Math.Exp(-at * 3.4) - Math.Exp(-3.4)) / (1 - Math.Exp(-3.4))))))],
-            new Point(.5, .5), .5), new RectF(x - size, y - size, size * 2, size * 2));
-        canvas.FillCircle(x, y, size);
+        void One(float r, double most, double half)
+        {
+            canvas.SetFillPaint(new RadialGradientPaint([new PaintGradientStop(0, color.WithAlpha((float)(strength * most))), new PaintGradientStop(.45f, color.WithAlpha((float)(strength * half))), new PaintGradientStop(1, color.WithAlpha(0))],
+                new Point(.5, .5), .5), new RectF(x - r, y - r, r * 2, r * 2));
+            canvas.FillCircle(x, y, r);
+        }
+        One(size, .4, .13);
+        One(size * .45f, .55, .2);
     }
 
     private void DrawSky(ICanvas canvas, RectF area)
@@ -279,7 +288,10 @@ internal sealed class PaintedGarden : Microsoft.Maui.Controls.Layout
         var deep = (float)Math.Max(60, SkylineIn(area.Width, area.Height) * 1.12);
         canvas.FillColor = low;
         canvas.FillRectangle(area);
-        Down(canvas, new RectF(0, 0, area.Width, deep), [.. Enumerable.Range(0, 7).Select(i => i / 6f).Select(k => new PaintGradientStop(k, Theme.Mix(top, low, k * k * (3 - 2 * k))))]);
+        // Eased from top to foot in short plain steps, each drawn over the end of the last so no seam shows.
+        const int steps = 12;
+        Color At(int i) { var k = (float)i / steps; return Theme.Mix(top, low, k * k * (3 - 2 * k)); }
+        for (var i = 0; i < steps; i++) Down(canvas, new RectF(0, deep * i / steps, area.Width, deep / steps + 1), At(i), At(i + 1));
 
         for (var i = 0; night > 0 && i < 90; i++)
         {
@@ -296,9 +308,10 @@ internal sealed class PaintedGarden : Microsoft.Maui.Controls.Layout
             Glow(canvas, x, at, 210, Theme.Moon, .34 * night * shown);
             canvas.FillColor = Theme.Mix(low, Theme.Moon, .9f).WithAlpha(night * shown);
             canvas.FillCircle(x, at, 23);
-            foreach (var (dx, dy, size) in new[] { (-7f, -6f, 6f), (6, 3, 8), (-4, 9, 5), (9, -9, 4) }) // its gray plains
+            foreach (var (dx, dy, size) in new[] { (-7f, -5f, 13f), (5, 4, 15), (-3, 9, 9), (9, -9, 8) }) // its gray plains, without edges
             {
-                canvas.FillColor = low.WithAlpha(.13f * night * shown);
+                canvas.SetFillPaint(new RadialGradientPaint([new PaintGradientStop(0, low.WithAlpha(.2f * night * shown)), new PaintGradientStop(1, low.WithAlpha(0))], new Point(.5, .5), .5),
+                    new RectF(x + dx - size, at + dy - size, size * 2, size * 2));
                 canvas.FillCircle(x + dx, at + dy, size);
             }
         }
@@ -309,8 +322,9 @@ internal sealed class PaintedGarden : Microsoft.Maui.Controls.Layout
         canvas.FillCircle(sunX, sunY, 27);
     }
 
-    private void DrawFront(ICanvas canvas, RectF area)
+    private void DrawFront(ICanvas canvas, RectF whole)
     {
+        var area = Deep is { } deep ? new RectF(0, 0, whole.Width, (float)deep) : whole;
         var (_, low, sun) = Theme.PaintedSky(Sight.Light);
         var night = Sight.Night;
         var (x, y) = night > .5 ? MoonIn(area.Width, area.Height) : SunIn(area.Width, area.Height);
@@ -321,17 +335,18 @@ internal sealed class PaintedGarden : Microsoft.Maui.Controls.Layout
         if (Fade > 0)
         {
             var foot = (float)(Fade + Lift);
-            Down(canvas, new RectF(0, area.Height - foot, area.Width, foot + 1), new PaintGradientStop(0, Soil.WithAlpha(0)), new PaintGradientStop(.5f, Soil.WithAlpha(.74f)), new PaintGradientStop(.9f, Soil), new PaintGradientStop(1, Soil));
+            var solid = (float)Math.Round(area.Height - foot * .1f);
+            Down(canvas, new RectF(0, area.Height - foot, area.Width, foot * .9f), Soil.WithAlpha(0), Soil.WithAlpha(.74f), Soil);
+            canvas.FillColor = Soil;
+            canvas.FillRectangle(0, solid - 1, area.Width, whole.Height - solid + 2);
         }
         Over?.Invoke(canvas, area, Sight);
 
         // The near hill is brighter where it faces the sun or moon, and hazy along its top.
         void Shape(Point[] ridge)
         {
-            var hill = new PathF(0, area.Height);
-            foreach (var p in ridge) hill.LineTo((float)p.X, (float)p.Y);
-            hill.LineTo(area.Width, area.Height);
-            hill.Close();
+            var grass = Grass(area.Width, area.Height);
+            var hill = Under(area.Height);
             var stops = Enumerable.Range(0, 31).Select(i =>
             {
                 var (a, p, b) = (ridge[Math.Max(i * 4 - 2, 0)], ridge[i * 4], ridge[Math.Min(i * 4 + 2, 120)]);
@@ -342,15 +357,9 @@ internal sealed class PaintedGarden : Microsoft.Maui.Controls.Layout
             canvas.SetFillPaint(new LinearGradientPaint(stops, new Point(0, 0), new Point(1, 0)), new RectF(0, 0, area.Width, area.Height));
             canvas.FillPath(hill);
 
-            canvas.StrokeLineJoin = LineJoin.Round;
-            canvas.StrokeSize = 6;
-            for (var i = 0; i < 12; i++)
-            {
-                var line = new PathF();
-                foreach (var p in ridge) { if (line.Count == 0) line.MoveTo((float)p.X, (float)p.Y + 4 + i * 6); else line.LineTo((float)p.X, (float)p.Y + 4 + i * 6); }
-                canvas.StrokeColor = low.WithAlpha((float)(.17 * Math.Exp(-i / 5.0) * (1 - night * .5)));
-                canvas.DrawPath(line);
-            }
+            // Each band starts at the top and reaches a little deeper than the one before, so the haze thins without lines.
+            canvas.FillColor = low.WithAlpha((float)(.05 * (1 - night * .5)));
+            for (var depth = 5; depth <= 65; depth += 6) canvas.FillPath(Under(depth, level: false));
 
             if (Way is null) return;
             var unit = (float)Unit(area.Width);
@@ -361,6 +370,17 @@ internal sealed class PaintedGarden : Microsoft.Maui.Controls.Layout
             canvas.SetFillPaint(new LinearGradientPaint([new PaintGradientStop(0, Theme.RailHigh.WithAlpha(.34f)), new PaintGradientStop(.6f, Theme.RailHigh.WithAlpha(.3f)), new PaintGradientStop(1, Theme.RailHigh.WithAlpha(0))], new Point(0, 0), new Point(0, 1)), new RectF(120, 160, 200, 185));
             canvas.FillPath(Way);
             canvas.RestoreState();
+
+            // The hill from its grassy top down to a level, or down to a depth all along it.
+            PathF Under(float to, bool level = true)
+            {
+                var path = new PathF((float)grass[0].X, (float)grass[0].Y);
+                foreach (var p in grass) path.LineTo((float)p.X, (float)p.Y);
+                if (level) { path.LineTo(area.Width, to); path.LineTo(0, to); }
+                else for (var i = grass.Length - 1; i >= 0; i--) path.LineTo((float)grass[i].X, (float)grass[i].Y + to);
+                path.Close();
+                return path;
+            }
         }
     }
 

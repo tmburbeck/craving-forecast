@@ -311,7 +311,7 @@ internal static class VestaArt
         words.Padding = new Thickness(22, 22, 0, 22);
         var row = new Grid { MinimumHeightRequest = 196, ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(new GridLength(140)) } };
         View hill = Painted
-            ? new PaintedGarden(GardenSight.At(VestaText.Light(vesta.Time), .5) with { Sun = 0 }, soft: true) { Skyline = 104 }
+            ? new PaintedGarden(GardenSight.At(VestaText.Light(vesta.Time), .5) with { Sun = 0 }, soft: true) { Skyline = 104, Zoom = 1.5 }
             : new GraphicsView { Drawable = new VestaHill(light), BackgroundColor = Colors.Transparent, HeightRequest = VestaHill.Height, VerticalOptions = LayoutOptions.End, InputTransparent = true };
         AutomationProperties.SetIsInAccessibleTree(hill, false);
         Grid.SetColumnSpan(hill, 2);

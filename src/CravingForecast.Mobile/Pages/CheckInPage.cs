@@ -236,7 +236,7 @@ public sealed class CheckInPage : ContentPage
         heading.TextColor = Theme.OnLeaf;
         if (Painted)
         {
-            Place(heading, Column(heading.Also(h => h.Margin = new Thickness(0, 8, 0, 0)), Lead(words, Theme.OnLeaf)), Buttons(), Table());
+            Place(heading, Column(heading.Also(h => { h.Margin = new Thickness(0, 8, 0, 0); h.HorizontalOptions = LayoutOptions.Start; h.MaximumWidthRequest = 335; }), Lead(words, Theme.OnLeaf)), Buttons(), Table());
             return;
         }
         var sprout = UI.Icon(Icons.Sprout, Theme.OnDark, 76, 4);
