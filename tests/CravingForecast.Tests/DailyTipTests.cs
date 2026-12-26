@@ -44,8 +44,8 @@ public class DailyTipTests
     [Fact]
     public void Hunger_on_the_scale_always_means_eat_and_no_answer_is_praised()
     {
-        Assert.StartsWith("Then eat.", FullnessText.Reply(BodyFeeling.VeryHungry));
-        Assert.StartsWith("Then eat.", FullnessText.Reply(BodyFeeling.Hungry, GlpText.QuietHint));
+        Assert.Equal(Notes.Enjoy, FullnessText.Reply(BodyFeeling.VeryHungry));
+        Assert.Equal(Notes.Enjoy, FullnessText.Reply(BodyFeeling.Hungry, GlpText.QuietHint));
         Assert.Equal(FullnessText.Reply(BodyFeeling.Neutral), FullnessText.Reply(BodyFeeling.ComfortablyFull));
         Assert.Contains("eating is a good answer", FullnessText.Reply(BodyFeeling.NotSure));
         // With a medicine that keeps hunger quiet, neutral doesn't mean there's no need to eat.

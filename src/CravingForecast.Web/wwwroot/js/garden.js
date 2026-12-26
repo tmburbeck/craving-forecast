@@ -1,5 +1,6 @@
 // The living parts of Salus that need measuring or a finger: vines around cards, dragging along the day,
 // the opening flower, answers that blow away, and the page turn.
+// painted.js paints the garden's vines and leaves. The drawn ones here are for the ocean, and for when a picture doesn't load.
 // With reduced motion, vines and page turns never start, and the flower opens without swaying.
 (() => {
   const svgNs = 'http://www.w3.org/2000/svg';
@@ -64,6 +65,7 @@
   function growVine(host) {
     const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
+    if (salusPaint.on()) { salusPaint.around(host, outline, finishedGrowing); return; }
     const svg = document.createElementNS(svgNs, 'svg');
     svg.setAttribute('aria-hidden', 'true');
     const { length, at } = outline(w, h, Math.min(28, h / 2));
@@ -214,8 +216,10 @@
   /** Sends every answer off on the same breeze, the picked one last, and resolves once they're gone. */
   function blowAway(host, picked) {
     if (!host || still.matches) return Promise.resolve();
+    const plant = host.classList.contains('painted') && host.querySelector('answer-art');
     host.querySelectorAll('.choice')[picked]?.classList.add('picked');
     host.classList.add('blown');
+    if (plant) return plant.blow(picked);
     const gone = [...host.querySelectorAll('.choice')].flatMap(c => c.getAnimations()).map(a => a.finished.catch(() => { }));
     // A hidden tab can hold animations still, so never wait longer than the breeze takes.
     return Promise.race([Promise.all(gone), new Promise(done => setTimeout(done, 900))]).then(() => { });
@@ -271,7 +275,9 @@
     const old = main.cloneNode(true);
     old.setAttribute('inert', '');
     old.style.top = `${-scrollY}px`;
+    salusPaint.copyPictures(main, old);
     stage.replaceChildren(old);
+    if (salusPaint.on()) { salusPaint.turn(stage, old, main, way).then(() => old.remove()); return; }
 
     const svg = document.createElementNS(svgNs, 'svg');
     svg.setAttribute('class', 'turn-edge');

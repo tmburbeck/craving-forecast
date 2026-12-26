@@ -251,7 +251,7 @@ public class VestaTests
     }
 
     [Theory]
-    [InlineData("nothing", "Has it been a while")] [InlineData("idk", "Not knowing")] [InlineData("not hungry", "Hunger turns up")] [InlineData("starving", "Then eat")]
+    [InlineData("nothing", "Has it been a while")] [InlineData("idk", "Not knowing")] [InlineData("not hungry", "Hunger turns up")] [InlineData("starving", "ready for some food")]
     [InlineData("no pasta", "leave that one out")] [InlineData("I'm allergic to nuts", "leave that one out")] [InlineData("I hate broccoli", "leave that one out")]
     [InlineData("low carb wrap", "counting out of it")] [InlineData("400 calories of rice", "counting out of it")] [InlineData("fasting", "faith")] [InlineData("a beer", "food you like to go with it")]
     [InlineData("we have no food", "211")] [InlineData("are you real?", "not a person")] [InlineData("something sweet", "Something sweet")] [InlineData("hi", "Hello")]

@@ -1,5 +1,5 @@
 @* Answers that arrive one by one, as clouds or as leaves on a stem. Picking one sends them all off on the same breeze,
-   the picked one last, so no answer looks better than another. *@
+   the picked one last, so no answer looks better than another. The painted leaves and clouds come from answer-art (js/painted.js). *@
 @inject IJSRuntime JS
 
 <div class="choices @(Leaves ? "leaves" : "clouds")" role="group" aria-label="@Label" @ref="_host">
@@ -17,6 +17,7 @@
         var picked = i;
         <button type="button" class="choice" style="--i:@i" @onclick="() => PickAsync(picked)"><span>@Options[i]</span></button>
     }
+    <answer-art clouds="@(!Leaves)" aria-hidden="true"></answer-art>
 </div>
 
 @code {

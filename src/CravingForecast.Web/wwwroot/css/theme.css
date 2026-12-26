@@ -30,6 +30,17 @@
   --half: #CFAA68; --half-deep: #B98F45; --half-tip: #E2C58C;
   --late: #8E6839; --late-deep: #644422; --late-tip: #BB965C;
   --full: #7E4356; --full-deep: #542A3B; --full-tip: #A3687B; --flower-heart: #8A6A2C; --pollen: #E8C777;
+  /* The painted garden (js/painted.js). Only the garden is painted, so ocean.css has none of the names down to --bead-edge.
+     Each light is its sky, the low sky, the light on the hills, and the sun: dawn, midday, late afternoon, dusk, night. */
+  --painted-light: #CCD4C4 #F5E0B3 #E8D8BA #FFDB8F, #B8C9C4 #F0EDD9 #EFECE1 #FFF2C2, #C9CFB8 #F7D994 #FFE6B0 #FFCC66, #2B3B40 #CC8F40 #826D4F #FAA83D, #0B1216 #1F2E33 #283439 #997F4D;
+  --painted-moon: #F2EBCC;
+  /* A leaf's shadow, body and light: three garden greens, a yellow green and an ochre. */
+  --painted-leaves: #1D2813 #4C6132 #A9B47A, #27351A #64783F #C3C98F, #182312 #3B5230 #8CA068, #4A4A1C #8F9148 #DAD59C, #5B3E12 #B98C36 #EFD594;
+  /* A stem's edge, body and light, then the heart of a small flower */
+  --painted-stem: #1E2914 #566B36 #B4BE86 #5E3F12; --painted-shadow: #0E0A06;
+  --rail-high: #F0CE7C; --bead-light: #FFF6D8; --bead-edge: #C98F36;
+  /* Cloud answers, from the shade underneath to the light on top */
+  --cloud-tones: #7A7454 #E2D7B8 #F4EDD8 #FFFBEE;
   /* The breathing wave */
   --wave-sky: #E0E1D3; --wave-glow: #EBD3A0; --wave-1: #B7C0AA; --wave-2: #7B8C74; --wave-3: #2F4038; --wave-deep: #101A16; --wave-line: #FBF8F0;
   /* Vesta: her plinth, and the flame while she writes */
@@ -39,7 +50,7 @@
 }
 
 /* The light changes with the hour being looked at. */
-.light-dawn { --sky: #EBDCC6; --sky-ink: #26291F; --far-hill: #CFC3A8; --hill-low: #8F9E6C; --hill-high: #B8923F; --soil: #5A4231; --sun: #D08F3C; --plant-1: #66783F; --plant-2: #9BA65C; --edge: var(--plant-1); --on-soil: var(--on-dark); --contour: #F4EBC8; }
-.light-day, [data-look="garden"][data-look].light-day { --sky: #DDE2D6; --sky-ink: #26291F; --far-hill: #B9C2A8; --hill-low: #7F9160; --hill-high: #C8A05A; --soil: #4F3828; --sun: #DDA63A; --plant-1: #4E612F; --plant-2: #A3AC62; --edge: var(--plant-1); --on-soil: var(--on-dark); --contour: #F4EBC8; }
-.light-dusk { --sky: #DDBB90; --sky-ink: #26291F; --far-hill: #B8977A; --hill-low: #5F7048; --hill-high: #7A4653; --soil: #423025; --sun: #B0602C; --plant-1: #3E5028; --plant-2: #86934F; --edge: var(--plant-1); --on-soil: var(--on-dark); --contour: #F4EBC8; }
-.light-night { --sky: #1F2729; --sky-ink: #EFE9DB; --far-hill: #2C3A3A; --hill-low: #34452F; --hill-high: #75697E; --soil: #2A231E; --sun: #EFE3BF; --plant-1: #4E6140; --plant-2: #6B7C4C; --edge: var(--plant-1); --on-soil: var(--on-dark); --contour: #A8A7B0; --bloom: #CDBFCB; }
+.light-dawn { --sky: #EBDCC6; --sky-ink: #26291F; --far-hill: #CFC3A8; --hill-low: #8F9E6C; --hill-high: #B8923F; --soil: #5A4231; --sun: #D08F3C; --plant-1: #66783F; --plant-2: #9BA65C; --edge: var(--plant-1); --on-soil: var(--on-dark); --contour: #F4EBC8; --low-sky: #F5E0B3; --hill-light: none; }
+.light-day, [data-look="garden"][data-look].light-day { --sky: #DDE2D6; --sky-ink: #26291F; --far-hill: #B9C2A8; --hill-low: #7F9160; --hill-high: #C8A05A; --soil: #4F3828; --sun: #DDA63A; --plant-1: #4E612F; --plant-2: #A3AC62; --edge: var(--plant-1); --on-soil: var(--on-dark); --contour: #F4EBC8; --low-sky: #F3E3B6; --hill-light: none; }
+.light-dusk { --sky: #DDBB90; --sky-ink: #26291F; --far-hill: #B8977A; --hill-low: #5F7048; --hill-high: #7A4653; --soil: #423025; --sun: #B0602C; --plant-1: #3E5028; --plant-2: #86934F; --edge: var(--plant-1); --on-soil: var(--on-dark); --contour: #F4EBC8; --low-sky: #E9BE73; --hill-light: brightness(.85) sepia(.25); }
+.light-night { --sky: #1F2729; --sky-ink: #EFE9DB; --far-hill: #2C3A3A; --hill-low: #34452F; --hill-high: #75697E; --soil: #2A231E; --sun: #EFE3BF; --plant-1: #4E6140; --plant-2: #6B7C4C; --edge: var(--plant-1); --on-soil: var(--on-dark); --contour: #A8A7B0; --low-sky: #1F2E33; --hill-light: brightness(.24) saturate(.6); --bloom: #CDBFCB; }

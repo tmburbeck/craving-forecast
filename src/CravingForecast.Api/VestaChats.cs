@@ -183,7 +183,7 @@ public static class VestaChats
         Step("choc", $"Oh, chocolate. {at.Weekday} afternoons were made for it. When did you last eat?",
             ("It's been a while", "awhile"),
             ("I just had lunch", "lunch")),
-        Step("starving", at.GoTos is [var liked, ..] ? $"Then eat. That's the whole tip. You've told Salus you like {VestaFoods.InSentence(liked)}. Is that nearby, or something else good?" : "Then eat. That's the whole tip. Is there something good nearby?",
+        Step("starving", at.GoTos is [var liked, ..] ? $"{Notes.Ready} You've told Salus you like {VestaFoods.InSentence(liked)}. Is that nearby, or something else good?" : $"{Notes.Ready} Is there something good nearby?",
             ("Yes", "goeat"),
             ("Not really", "notreally")),
         Step("fine", "Glad to hear it. I'll leave you alone, then."),

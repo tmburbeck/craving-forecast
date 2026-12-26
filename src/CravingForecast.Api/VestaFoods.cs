@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using CravingForecast.Core.Contracts;
+using CravingForecast.Core.Presentation;
 
 namespace CravingForecast.Api;
 
@@ -131,7 +132,7 @@ public static partial class VestaFoods
         else if (AboutVesta().IsMatch(text))
             Say("I'm Vesta, the bust in this garden. I'm not a person, and nobody's reading along. My lines were written ahead of time, to keep you company around food.");
         else if (Starving().IsMatch(text))
-            Say("Then eat. That's the whole tip. The nearest thing you like is the right one.");
+            Say($"{Notes.Ready} The nearest thing you like is the right one. Enjoy it.");
         else if (NotHungry().IsMatch(text))
             Say(at.QuietHunger ? "Hunger can be quiet right now. If it's been a while since you ate, eat something, hungry or not. Easy and small still counts."
                 : "That's all right. Hunger turns up in its own time, and when it does, eat.");
