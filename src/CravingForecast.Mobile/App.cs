@@ -166,6 +166,11 @@ public class App : Application
             case "check-in-wave": return CheckIn(CheckInStep.Wave);
             case "check-in-choices": return CheckIn(CheckInStep.Choices);
             case "check-in-done": return CheckIn(CheckInStep.Done);
+            // Held partway: a page turn, petals leaving the flower, and a vine around a card
+            case "turn-check-in": return CheckIn(CheckInStep.Hunger).Also(page => page.ShowNext(CheckInStep.Eat, .5));
+            case "turn-petals": return CheckIn(CheckInStep.Pull).Also(page => page.ShowNext(CheckInStep.Wave, .3));
+            case "turn-tab": Hold(.5); return Home().Also(page => page.ShowInsights(after: 3000));
+            case "vine-card": Hold(.55); return Home(new AsksDto(true, new FollowUpDto(Guid.Empty, LoopChoice.Ate))).Also(page => page.ShowLower());
             case "quiz-answers": return _services.GetRequiredService<QuizAnswersPage>().Also(page => page.ShowExample());
             case "go-tos": return _services.GetRequiredService<GoTosPage>().Also(page => page.ShowExample());
             case "your-account": return _services.GetRequiredService<YourAccountPage>();
@@ -186,7 +191,9 @@ public class App : Application
         return _services.GetRequiredService<HomePage>();
     }
 
-    private Page CheckIn(CheckInStep step, bool? keep = true)
+    private static void Hold(double at) => Motion.Held = at;
+
+    private CheckInPage CheckIn(CheckInStep step, bool? keep = true)
     {
         _services.GetRequiredService<ForecastStore>().ShowExample(new AsksDto(keep, null));
         return _services.GetRequiredService<CheckInPage>().Also(page => page.ShowExample(step));

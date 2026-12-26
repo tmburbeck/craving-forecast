@@ -34,12 +34,12 @@ internal sealed class ChoicesView : ContentView
         if (Theme.Look != SalusLook.Ocean)
         {
             // Where tools/paint-phone.mjs says each picture and its word go.
-            Put(view._stem = Picture("answer_stem"), new Rect(130, 4, 106, 435));
+            Put(view._stem = Vines.Picture("answer_stem"), new Rect(130, 4, 106, 435));
             var painted = new[] { ("answer_yes", Theme.OnDark, new Rect(17, 117, 155, 79), 88), ("answer_no", Theme.Ink, new Rect(161, 196, 155, 79), 246), ("answer_unsure", Theme.OnDark, new Rect(19, 277, 157, 79), 90) };
             for (var i = 0; i < painted.Length; i++)
             {
                 var (name, words, place, word) = painted[i];
-                var leaf = view.Choice(options[i], i, Picture(name), words, 25);
+                var leaf = view.Choice(options[i], i, Vines.Picture(name), words, 25);
                 var button = leaf.Children.OfType<Button>().Single();
                 (button.FontFamily, button.TranslationX) = (UI.HeadingFont, word - place.Center.X);
                 (leaf.AnchorX, leaf.AnchorY) = (i % 2 == 1 ? 0 : 1, .7);
@@ -67,7 +67,7 @@ internal sealed class ChoicesView : ContentView
         for (var i = 0; i < options.Count; i++)
         {
             var right = i % 2 == 1;
-            var cloud = view.Choice(options[i], i, Art(new CloudDrawing(right)), Theme.Ink, 17, CloudDrawing.Around);
+            var cloud = view.Choice(options[i], i, CloudDrawing.Art(i), Theme.Ink, 17, CloudDrawing.Around);
             cloud.HeightRequest = CloudDrawing.Tall + CloudDrawing.Around.VerticalThickness;
             cloud.WidthRequest = 290;
             cloud.HorizontalOptions = right ? LayoutOptions.End : LayoutOptions.Start;
@@ -83,7 +83,7 @@ internal sealed class ChoicesView : ContentView
         var view = new ChoicesView(onPick);
         var sky = UI.Wrap(options.Select((text, i) =>
         {
-            var cloud = view.Choice(text, i, Art(new CloudDrawing(i % 2 == 1, small: true)), Theme.Ink, 16, CloudDrawing.AroundSmall);
+            var cloud = view.Choice(text, i, CloudDrawing.Art(i, small: true), Theme.Ink, 16, CloudDrawing.AroundSmall);
             cloud.HeightRequest = CloudDrawing.TallSmall + CloudDrawing.AroundSmall.VerticalThickness;
             cloud.WidthRequest = Math.Min(330, text.Length * 8.8 + 44 + CloudDrawing.AroundSmall.HorizontalThickness);
             if (cloud.WidthRequest == 330) cloud.Children.OfType<Button>().Single().LineBreakMode = LineBreakMode.TailTruncation;
@@ -92,13 +92,6 @@ internal sealed class ChoicesView : ContentView
         sky.JustifyContent = Microsoft.Maui.Layouts.FlexJustify.Center;
         view.Content = sky;
         return view;
-    }
-
-    private static Image Picture(string name)
-    {
-        var picture = new Image { Source = name + ".webp", Aspect = Aspect.Fill, InputTransparent = true };
-        AutomationProperties.SetIsInAccessibleTree(picture, false);
-        return picture;
     }
 
     private static GraphicsView Art(IDrawable drawing)
@@ -266,6 +259,21 @@ internal sealed class CloudDrawing(bool mirrored, bool small = false) : IDrawabl
 
     /// <summary>Room around the cloud's body for its puffs and shadow.</summary>
     public static readonly Thickness Around = new(10, 20, 10, 18), AroundSmall = new(6, 11, 6, 10);
+
+    /// <summary>The cloud behind one answer: drawn in the ocean look, and painted mist in the garden, whose picture reaches 34 points past the body's sides and 30 past its top and foot.</summary>
+    public static View Art(int place, bool small = false)
+    {
+        if (Theme.Look != SalusLook.Ocean)
+        {
+            var around = small ? AroundSmall : Around;
+            var mist = Vines.Picture($"{(small ? "cloud_small" : "cloud")}_{place % 2}");
+            mist.Margin = new Thickness(around.Left - 34, around.Top - 30, around.Right - 34, around.Bottom - 30);
+            return mist;
+        }
+        var art = new GraphicsView { Drawable = new CloudDrawing(place % 2 == 1, small), BackgroundColor = Colors.Transparent, InputTransparent = true };
+        AutomationProperties.SetIsInAccessibleTree(art, false);
+        return art;
+    }
 
     public void Draw(ICanvas canvas, RectF area)
     {

@@ -94,6 +94,9 @@ internal sealed class PaintedGarden : Microsoft.Maui.Controls.Layout
     /// <summary>How far up from the bottom the young plants stand.</summary>
     public double Bed { get; init; } = 74;
 
+    /// <summary>Where the sun or moon stands, when it doesn't follow the hour.</summary>
+    public Point? Disc { get; set; }
+
     /// <summary>A path up the near hill, on the sheet.</summary>
     public PathF? Way { get; set; }
 
@@ -122,7 +125,7 @@ internal sealed class PaintedGarden : Microsoft.Maui.Controls.Layout
         if (before != sight.Light) TopChanged?.Invoke(Theme.PaintedSky(sight.Light).Top);
     }
 
-    /// <summary>Draws the front again after <see cref="Soil"/>, <see cref="Lift"/> or <see cref="Way"/> changed.</summary>
+    /// <summary>Draws it again after <see cref="Soil"/>, <see cref="Lift"/>, <see cref="Way"/> or <see cref="Disc"/> changed.</summary>
     public void Refresh() => Set(Sight);
 
     protected override ILayoutManager CreateLayoutManager() => new Manager(this);
@@ -236,6 +239,7 @@ internal sealed class PaintedGarden : Microsoft.Maui.Controls.Layout
 
     private (float X, float Y) SunIn(double width, double height)
     {
+        if (Disc is { } disc) return ((float)disc.X, (float)disc.Y);
         if (Sheet) return ((float)((width - 400 * Unit(width)) / 2 + Sight.X * Unit(width)), (float)(height - Lift - Sight.Y * Unit(width)));
         var skyline = SkylineIn(width, height);
         var day = Math.Clamp(Sight.Light / 2.4, 0, 1);
@@ -243,7 +247,7 @@ internal sealed class PaintedGarden : Microsoft.Maui.Controls.Layout
     }
 
     private (float X, float Y) MoonIn(double width, double height) =>
-        Sheet ? SunIn(width, height) : ((float)(width * .5 + Math.Min(width * .3, 300)), (float)(SkylineIn(width, height) - 62));
+        Sheet || Disc is not null ? SunIn(width, height) : ((float)(width * .5 + Math.Min(width * .3, 300)), (float)(SkylineIn(width, height) - 62));
 
     // ---------- What's drawn ----------
 

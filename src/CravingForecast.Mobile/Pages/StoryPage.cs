@@ -215,14 +215,12 @@ public sealed class StoryPage : ContentPage
             words.HorizontalTextAlignment = TextAlignment.Center;
             words.VerticalTextAlignment = TextAlignment.Center;
             words.Margin = CloudDrawing.Around;
-            var shape = new GraphicsView { Drawable = new CloudDrawing(i % 2 == 1), BackgroundColor = Colors.Transparent, InputTransparent = true };
-            AutomationProperties.SetIsInAccessibleTree(shape, false);
             var cloud = new Grid
             {
                 HeightRequest = CloudDrawing.Tall + CloudDrawing.Around.VerticalThickness,
                 WidthRequest = Math.Max(150, clouds[i].Text.Length * size * .56 + 66),
                 Margin = new Thickness(0, -6),
-                Children = { shape, words }
+                Children = { CloudDrawing.Art(i), words }
             };
             FlexLayout.SetShrink(cloud, 0);
             sky.Add(cloud);

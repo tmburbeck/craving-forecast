@@ -1,6 +1,7 @@
 using CravingForecast.Core;
 using CravingForecast.Core.Presentation;
 using CravingForecast.Mobile.Services;
+using Microsoft.Maui.Controls.Shapes;
 
 namespace CravingForecast.Mobile.Pages;
 
@@ -28,7 +29,11 @@ public sealed class CheckInPage : ContentPage
     private bool _afterChoice; // ended on a choice, rather than on "Just note it"
     private bool _closed;
     private bool _error;
-    private SeaView? _sea;
+    private Sea? _sea;
+    private Sheet? _sheet;
+    private View? _behind;
+    private Action? _turning; // ends the page turn that's under way
+    private PaintedFlower? _flower;
     private Action? _refreshDone;
 
     public CheckInPage(ForecastStore store)
@@ -69,6 +74,15 @@ public sealed class CheckInPage : ContentPage
         _mood = Mood.Stressed;
         Show(step);
     }
+
+    /// <summary>Then moves on to another step, stopped partway.</summary>
+    public void ShowNext(CheckInStep step, double held) => Loaded += async (_, _) =>
+    {
+        await Task.Delay(3000);
+        Motion.Held = held;
+        Show(step);
+        _screen.AbortAnimation("Melt");
+    };
 #endif
 
     private void OnChanged() => MainThread.BeginInvokeOnMainThread(() => _refreshDone?.Invoke());
@@ -81,6 +95,7 @@ public sealed class CheckInPage : ContentPage
 
     private void Show(CheckInStep step)
     {
+        var back = _step is CheckInStep.Pull or CheckInStep.Unsure && step == CheckInStep.Hunger;
         _step = step;
         _error = false;
         _refreshDone = null;
@@ -93,6 +108,8 @@ public sealed class CheckInPage : ContentPage
         {
             CheckInStep.Eat or CheckInStep.Unsure => Painted ? Theme.Shade : Theme.Leaf,
             CheckInStep.Hunger when Painted && !Asking => Theme.PaintedSky(GardenSight.LightAt(Now)).Top,
+            CheckInStep.Wave or CheckInStep.Picture or CheckInStep.Choices or CheckInStep.Done when Painted => PaintedSea.Top,
+            CheckInStep.Pull when Painted => Theme.PaintedSky(GardenSight.LightAt(Now)).Top,
             CheckInStep.Wave or CheckInStep.Picture or CheckInStep.Choices => Theme.WaveSky,
             CheckInStep.Done => Theme.Soft,
             _ => Theme.Page
@@ -101,7 +118,7 @@ public sealed class CheckInPage : ContentPage
         switch (step)
         {
             case CheckInStep.Hunger when Asking: Ask(); break;
-            case CheckInStep.Hunger: Hunger(); break;
+            case CheckInStep.Hunger: Hunger(back); break;
             case CheckInStep.Eat: Eat(Notes.Enjoy, Notes.Whatever); break;
             case CheckInStep.Unsure:
                 Eat("Not sure is fine.", "If it's been a while since you ate, eating is a good answer.",
@@ -115,8 +132,11 @@ public sealed class CheckInPage : ContentPage
 
     // ---------- Layout shared by the steps ----------
 
-    /// <summary>What scrolls, and what stays at the bottom. New screens drift in from the side.</summary>
-    private void Place(Label heading, View body, View? end = null, View? behind = null)
+    /// <summary>
+    /// What scrolls, and what stays at the bottom. In the garden a vine turns from one screen to the next, and in the ocean look new screens drift in from the
+    /// side. A screen with the same view behind it as the one before keeps that view, and only its words change.
+    /// </summary>
+    private void Place(Label heading, View body, View? end = null, View? behind = null, bool back = false)
     {
         body.MaximumWidthRequest = 600;
         var step = new Grid { RowDefinitions = { new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto) } };
@@ -126,12 +146,40 @@ public sealed class CheckInPage : ContentPage
             end.MaximumWidthRequest = 600;
             step.Add(end, 0, 1);
         }
-        step.SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.Container);
-        foreach (var old in _screen.Children.Where(c => !ReferenceEquals(c, behind)).ToList()) _screen.Remove(old);
-        if (behind is not null && _screen.Count == 0) _screen.Add(behind); // otherwise the sea carries on from the step before
-        _screen.Add(step);
+        step.SafeAreaEdges = new SafeAreaEdges(Sheets.Side, SafeAreaRegions.Container, Sheets.Side, SafeAreaRegions.Container);
+        _turning?.Invoke();
+        var turned = false;
+        if (behind is not null && ReferenceEquals(behind, _behind) && _sheet is { } same)
+        {
+            same.Ground.RemoveAt(same.Ground.Count - 1);
+            same.Ground.Add(step);
+        }
+        else
+        {
+            var (old, next) = (_sheet, behind is null ? new Sheet(step) : new Sheet(behind, step));
+            next.Ground.BackgroundColor = BackgroundColor;
+            (_sheet, _behind) = (next, behind);
+            _screen.Add(next);
+            if (old is not null)
+            {
+                turned = Vines.Grow && _screen.Width > 0 && !_error; // the same question again with a problem isn't a new page
+                if (!turned) _screen.Remove(old);
+                else if (_flower is { } flower && _sea is not null)
+                {
+                    _turning = Vines.Melt(_screen, old, next, Turned);
+                    flower.LetGo(old.Ground);
+                }
+                else _turning = Vines.Turn(_screen, old, next, back, Turned);
+            }
+            void Turned()
+            {
+                _turning = null;
+                _screen.Remove(old);
+            }
+        }
+        if (_step != CheckInStep.Pull) _flower = null;
 
-        if (!Motion.Reduced)
+        if (!Motion.Reduced && !turned)
             step.Loaded += (_, _) => new Animation(v => { step.Opacity = v; step.TranslationX = 28 * (1 - v); }, 0, 1, Easing.CubicOut).Commit(step, "Arrive", 16, 320);
         // The words change in place, so move a screen reader to the new heading, as a new page would.
         heading.Loaded += (_, _) => heading.SetSemanticFocus();
@@ -207,7 +255,7 @@ public sealed class CheckInPage : ContentPage
 
     private static double Now => DateTime.Now.TimeOfDay.TotalHours;
 
-    private void Hunger()
+    private void Hunger(bool back)
     {
         var heading = UI.Heading("Are you physically hungry?", 36);
         var lead = UI.Body("A growling stomach, low energy, or a while since you ate.");
@@ -227,7 +275,7 @@ public sealed class CheckInPage : ContentPage
             var support = (Button)body[^1]; // it sits on the meadow, which is dark at any hour
             (support.TextColor, support.BackgroundColor, support.CornerRadius, support.Padding) = (Theme.OnDark, Theme.Shade.WithAlpha(.5f), 22, new Thickness(18, 0));
         }
-        Place(heading, body, behind: garden);
+        Place(heading, body, behind: garden, back: back);
     }
 
     private void Eat(string title, string words, View? other = null)
@@ -269,7 +317,8 @@ public sealed class CheckInPage : ContentPage
     private void Pull()
     {
         var heading = UI.Heading("What's the pull like?", 36);
-        var flower = new FlowerView(_level) { HeightRequest = 260 };
+        var drawn = Painted ? null : new FlowerView(_level) { HeightRequest = 260 };
+        _flower = Painted ? new PaintedFlower(_level) { HeightRequest = 300, Margin = new Thickness(-24, 0) } : null;
         var word = UI.Heading("", 30);
         SemanticProperties.SetHeadingLevel(word, SemanticHeadingLevel.None);
         word.HorizontalTextAlignment = TextAlignment.Center;
@@ -293,7 +342,8 @@ public sealed class CheckInPage : ContentPage
             var level = (int)Math.Round(e.NewValue);
             if (level == _level) return;
             _level = level;
-            flower.Open(level);
+            drawn?.Open(level);
+            _flower?.Open(level);
             Update();
         };
         slider.DragCompleted += (_, _) => slider.Value = _level;
@@ -311,18 +361,52 @@ public sealed class CheckInPage : ContentPage
         void Ask() => questions.Content = Questions(Ask);
         Ask();
 
-        var body = Column(Left(UI.IconButton(Icons.Back, "Back", () => Show(CheckInStep.Hunger))), heading, UI.Body("Slide, and let it open until it feels right."));
+        var lead = UI.Body("Slide, and let it open until it feels right.");
+        var body = Column(Left(UI.IconButton(Icons.Back, "Back", () => Show(CheckInStep.Hunger))), heading, lead);
         if (_store.Asks?.Glp is { QuietHunger: true } glp) body.Add(HungerHint(glp.Stage == GlpStage.Stopped ? GlpText.ReturningHint : GlpText.QuietHint));
-        body.Add(UI.Stack(8, flower, word, slider));
-        body.Add(questions);
-        body.Add(UI.Text(Notes.Hunger, 15, Weight.SemiBold));
-        body.Add(Support());
+        body.Add(UI.Stack(8, drawn ?? (View)_flower!, word, slider));
+        var more = Painted ? UI.Stack(14) : body;
+        more.Add(questions);
+        more.Add(UI.Text(Notes.Hunger, 15, Weight.SemiBold));
+        more.Add(Support());
 
         var pair = new Grid { ColumnSpacing = 10, ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) } };
         pair.Add(note, 0);
         pair.Add(ride, 1);
         Update();
-        Place(heading, body, End(problem, pair));
+        var end = End(problem, pair);
+        if (_flower is not { } flower)
+        {
+            Place(heading, body, end);
+            return;
+        }
+
+        // In the garden the flower stands in soft hills that darken toward its foot, and the questions come up over them on a sheet of paper.
+        heading.TextColor = lead.TextColor = Theme.LightAt(Now).SkyInk;
+        word.TextColor = Theme.OnDark;
+        (slider.MinimumTrackColor, slider.MaximumTrackColor, slider.ThumbColor) = (Theme.BloomHeart, Theme.OnDark.WithAlpha(.38f), Theme.Watch);
+        var paper = new Border { Content = more, Padding = new Thickness(24, 26, 24, 20), BackgroundColor = Theme.Page, StrokeThickness = 0, StrokeShape = new RoundRectangle { CornerRadius = new CornerRadius(28, 28, 0, 0) } };
+        var whole = UI.Stack(0, body, paper);
+        // The flower is as tall as leaves only the top of the paper showing, so it's clear there's more.
+        void Fit()
+        {
+            if (_screen.Height <= 0 || body.Height <= 0 || end.Height <= 0) return;
+            var tall = Math.Clamp(((View)whole.Parent).Height - (body.Height - flower.Height) - 58, 230, 420);
+            if (Math.Abs(tall - flower.HeightRequest) > 1) flower.HeightRequest = tall;
+        }
+        body.SizeChanged += (_, _) => Fit();
+        end.SizeChanged += (_, _) => Fit();
+        end.BackgroundColor = Theme.Page;
+        var hills = new PaintedGarden(new GardenSight(GardenSight.LightAt(Now), .5, Sun: 0), soft: true) { Zoom = 1.34 };
+        var dusk = new BoxView
+        {
+            Color = Colors.Transparent,
+            Background = new LinearGradientBrush([new GradientStop(Theme.Shade.WithAlpha(0), .4f), new GradientStop(Theme.Shade.WithAlpha(.78f), .78f)], new Point(0, 0), new Point(0, 1))
+        };
+        var foot = new BoxView { Color = Theme.Page, HeightRequest = 70, VerticalOptions = LayoutOptions.End }; // the paper carries on under the phone's bottom edge
+        var land = new Grid { SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None), InputTransparent = true, Children = { hills, dusk, foot } };
+        AutomationProperties.SetExcludedWithChildren(land, true);
+        Place(heading, whole, end, land);
     }
 
     private Action? _afterSaving;
@@ -430,10 +514,12 @@ public sealed class CheckInPage : ContentPage
     /// <summary>A few slow breaths, then picturing it, then a choice. Every choice ends the same way.</summary>
     private void Wave()
     {
-        _sea ??= new SeaView(playing: !Motion.Reduced);
+        _sea ??= Painted ? new PaintedSea(playing: !Motion.Reduced, from: _flower?.HeartOn(_screen)) : new SeaView(playing: !Motion.Reduced);
+        var ink = Painted ? PaintedSea.Ink : Theme.Ink;
         var sea = _sea;
         var top = new Grid { Children = { Chip("Leave", Close).Also(b => b.HorizontalOptions = LayoutOptions.Start) } };
         var heading = UI.Heading("", 36);
+        heading.TextColor = ink;
         if (!Motion.Reduced)
         {
             var pause = Chip(sea.Playing || !sea.IsLoaded ? "Pause" : "Resume", () => { });
@@ -461,15 +547,15 @@ public sealed class CheckInPage : ContentPage
                     var share = seconds % Swell.Breath / Swell.Breath;
                     heading.Opacity = Math.Min(1, Math.Min(share, 1 - share) * 10);
                 };
-                Place(heading, Column(top, heading, Lead("Notice the craving. There's nothing to fix.", Theme.Ink)), ready, sea);
+                Place(heading, Column(top, heading, Lead("Notice the craving. There's nothing to fix.", ink)), ready, sea);
                 break;
             case CheckInStep.Picture:
                 heading.Text = "Picture eating it";
-                Place(heading, Column(top, heading, Lead("The first bite. The last one. How do you feel a little later?", Theme.Ink)), ready, sea);
+                Place(heading, Column(top, heading, Lead("The first bite. The last one. How do you feel a little later?", ink)), ready, sea);
                 break;
             default:
                 heading.Text = "What would you like?";
-                Place(heading, Column(top, heading, Lead("Every answer is a complete one. If you're hungry, eat.", Theme.Ink),
+                Place(heading, Column(top, heading, Lead("Every answer is a complete one. If you're hungry, eat.", ink),
                     ChoicesView.Clouds([.. Picks.Select(c => LoopText.Choices[c])], i =>
                     {
                         _afterChoice = true;
@@ -499,9 +585,19 @@ public sealed class CheckInPage : ContentPage
         var later = UI.Body("Open Salus again in a little while and it will ask one small question about how it felt.");
         _refreshDone = () => later.IsVisible = _store.ChoiceKept;
         _refreshDone();
-        var words = Column(seedling, heading, Lead("That's all there is to do. Salus learns a little from each check-in."));
-        if (_store.HelpedBefore is { } before && _afterChoice) words.Add(UI.Body(before));
+        var lead = Lead("That's all there is to do. Salus learns a little from each check-in.");
+        var words = Painted ? Column(heading, lead) : Column(seedling, heading, lead);
+        var before = UI.Body(_store.HelpedBefore ?? "");
+        if (before.Text.Length > 0 && _afterChoice) words.Add(before);
         words.Add(later);
-        Place(heading, words, End(UI.Primary("Back to my day", Close)));
+        if (!Painted)
+        {
+            Place(heading, words, End(UI.Primary("Back to my day", Close)));
+            return;
+        }
+        heading.FontSize = 52;
+        heading.Margin = new Thickness(0, 44, 0, 0);
+        heading.TextColor = lead.TextColor = before.TextColor = later.TextColor = PaintedSea.Ink;
+        Place(heading, words, End(Light("Back to my day", Close)), new PaintedSea(playing: false, shore: .74));
     }
 }

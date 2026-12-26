@@ -72,7 +72,7 @@ public sealed class InsightsView : ContentView
         _drawn = f;
 
         var noticing = Noticing.From(f);
-        var all = UI.Stack(20, UI.Stack(8, UI.Heading("What Salus is noticing"), UI.Body(noticing.Summary)), Found(f, noticing.Main));
+        var all = UI.Stack(20, UI.Stack(8, UI.Heading("What Salus is noticing"), UI.Body(noticing.Summary)), new GrowIn(Found(f, noticing.Main)));
         for (var i = 0; i < noticing.More.Count; i++)
             all.Add(UI.Card(UI.Stack(6, UI.Title(noticing.More[i].Title), UI.Body(noticing.More[i].Detail)), i % 2 == 0 ? Theme.Card : Theme.Sage, outline: false, padding: 22));
 
