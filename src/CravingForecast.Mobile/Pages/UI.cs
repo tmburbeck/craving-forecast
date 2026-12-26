@@ -84,12 +84,16 @@ public static class Theme
     public static Color Flame => Of("#D08F3C", "#D08F3C");
     public static Color FlameHeart => Of("#F1DDA6", "#F1DDA6");
 
-    // The painted garden (PaintedGarden.cs), which only the garden look shows: the web app's --painted names
+    // The painted garden (PaintedGarden.cs, Vines.cs), which only the garden look shows: the web app's --painted names
     public static Color SunDisc { get; } = Color.FromArgb("#FFFBEB");
     public static Color Moon { get; } = Color.FromArgb("#F2EBCC");
     public static Color RailHigh { get; } = Color.FromArgb("#F0CE7C");
     public static Color BeadLight { get; } = Color.FromArgb("#FFF6D8");
     public static Color BeadEdge { get; } = Color.FromArgb("#C98F36");
+    public static Color VineEdge { get; } = Color.FromArgb("#1E2914");
+    public static Color VineBody { get; } = Color.FromArgb("#566B36");
+    public static Color VineLight { get; } = Color.FromArgb("#B4BE86");
+    public static Color VineShadow { get; } = Color.FromArgb("#0E0A06");
 
     // Five lights, from dawn to night: the top of the sky, its foot, and the sun. The hills' own light is in their pictures.
     private static readonly (Color Top, Color Low, Color Sun)[] Painted =

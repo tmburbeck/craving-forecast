@@ -5,7 +5,7 @@ namespace CravingForecast.Mobile.Pages;
 
 /// <summary>
 /// A bud at level 0 that is fully open at 10. It springs to each new level, sways a little, then holds still.
-/// The same flower as craving-flower in the web app's garden.js.
+/// The ocean look's flower, the same as craving-flower in the web app's garden.js. The garden's is <see cref="PaintedFlower"/>.
 /// </summary>
 internal sealed class FlowerView : GraphicsView
 {
