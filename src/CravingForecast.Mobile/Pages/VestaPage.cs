@@ -358,7 +358,7 @@ internal sealed class VestaHill(Light light) : IDrawable
         hill.LineTo(area.Right, area.Bottom);
         hill.Close();
         canvas.Antialias = true;
-        canvas.FillColor = light.HillLow;
+        canvas.Plain(light.HillLow);
         canvas.FillPath(hill);
     }
 }
@@ -377,15 +377,15 @@ internal sealed class VestaLand(Light light) : IDrawable
         canvas.SaveState();
         canvas.ClipRectangle(area);
         canvas.Antialias = true;
-        canvas.FillColor = light.Sky;
+        canvas.Plain(light.Sky);
         canvas.FillRectangle(area);
         var across = area.Center.X - 195;
         var sheet = Matrix3x2.CreateTranslation(across, area.Y);
-        void Fill(string path, Color color, Matrix3x2? place = null) { canvas.FillColor = color; canvas.FillPath(LandscapeDrawing.Shape(path, place ?? sheet)); }
+        void Fill(string path, Color color, Matrix3x2? place = null) { canvas.Plain(color); canvas.FillPath(LandscapeDrawing.Shape(path, place ?? sheet)); }
 
         foreach (var (r, alpha) in new[] { (76, .16f), (54, .22f) })
         {
-            canvas.FillColor = Theme.Sunlit.WithAlpha(alpha);
+            canvas.Plain(Theme.Sunlit.WithAlpha(alpha));
             canvas.FillCircle(across + 284, area.Y + 78, r);
         }
         Fill(Far, light.FarHill);
@@ -396,7 +396,7 @@ internal sealed class VestaLand(Light light) : IDrawable
         var foot = Matrix3x2.CreateScale(1.28f) * Matrix3x2.CreateTranslation(across + 284, area.Y + 172);
         Fill(Plinth, Theme.Stone, foot);
         Fill(PlinthShade, Theme.StoneShade.WithAlpha(.55f), foot);
-        canvas.FillColor = Theme.StoneLight;
+        canvas.Plain(Theme.StoneLight);
         canvas.FillRoundedRectangle(across + 254, area.Y + 127, 60, 8, 2);
 
         Fill(Soil + "V192H-1400Z", light.Soil);

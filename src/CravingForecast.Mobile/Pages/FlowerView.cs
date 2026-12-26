@@ -95,9 +95,9 @@ internal sealed class FlowerDrawing : IDrawable
         canvas.StrokeColor = Theme.Stem;
         canvas.StrokeSize = 6;
         canvas.DrawPath(Stem);
-        canvas.FillColor = Theme.Leaf1;
+        canvas.Plain(Theme.Leaf1);
         canvas.FillPath(LeftLeaf);
-        canvas.FillColor = Theme.Leaf2;
+        canvas.Plain(Theme.Leaf2);
         canvas.FillPath(RightLeaf);
         canvas.StrokeColor = Theme.Sunlit.WithAlpha(.45f);
         canvas.StrokeSize = 1.2f;
@@ -115,7 +115,7 @@ internal sealed class FlowerDrawing : IDrawable
                 veins.QuadTo(At(length * .5, 0, Angle(i, 0) + k), At(length * (k == 0 ? .86 : .74), 0, Angle(i, 0) + k * .55));
             }
         }
-        canvas.FillColor = deep;
+        canvas.Plain(deep);
         canvas.FillPath(back);
         canvas.StrokeColor = Theme.Ink.WithAlpha(.35f);
         canvas.StrokeSize = 1;
@@ -131,11 +131,11 @@ internal sealed class FlowerDrawing : IDrawable
         canvas.StrokeSize = 1;
         canvas.DrawPath(veins);
 
-        canvas.FillColor = Theme.FlowerHeart;
+        canvas.Plain(Theme.FlowerHeart);
         canvas.FillCircle(0, Middle, (float)full * 21);
         if (full > .25)
         {
-            canvas.FillColor = Theme.Pollen;
+            canvas.Plain(Theme.Pollen);
             var turned = 0;
             foreach (var (count, reach, dot) in new[] { (14, 1.02, 2.3), (9, .62, 1.9), (4, .26, 1.7) })
             {

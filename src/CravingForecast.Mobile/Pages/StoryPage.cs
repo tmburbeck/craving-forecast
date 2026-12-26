@@ -250,10 +250,10 @@ internal sealed class StoryDrawing(float below = 0) : IDrawable
         canvas.ClipRectangle(area);
         canvas.Antialias = true;
         canvas.StrokeLineCap = LineCap.Round;
-        canvas.FillColor = light.Sky;
+        canvas.Plain(light.Sky);
         canvas.FillRectangle(area);
         var ground = area.Bottom + Below - (float)(StoryArt.Height - StoryArt.Ground) * scale;
-        canvas.FillColor = light.Soil;
+        canvas.Plain(light.Soil);
         canvas.FillRectangle(area.X, ground, area.Width, area.Bottom - ground);
         canvas.Translate(area.X + (area.Width - (float)StoryArt.Width * scale) / 2, area.Bottom + Below - (float)StoryArt.Height * scale);
         canvas.Scale(scale, scale);
@@ -280,7 +280,7 @@ internal sealed class StoryDrawing(float below = 0) : IDrawable
             if (s.Paint == StoryPaint.Hill)
                 canvas.SetFillPaint(new LinearGradientPaint([new PaintGradientStop(0, light.HillHigh), new PaintGradientStop(1, light.HillLow)], new Point(0, 0), new Point(0, 1)),
                     new RectF(0, (float)StoryArt.HillTop, (float)StoryArt.Width, (float)(StoryArt.Ground - StoryArt.HillTop)));
-            else canvas.FillColor = color.WithAlpha((float)s.Opacity);
+            else canvas.Plain(color.WithAlpha((float)s.Opacity));
             canvas.FillPath(shape);
         }
         foreach (var (x, y, size, plant) in Art.Plants)

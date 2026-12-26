@@ -286,7 +286,7 @@ internal sealed class PaintedGarden : Microsoft.Maui.Controls.Layout
         var (top, low, sun) = Theme.PaintedSky(Sight.Light);
         var night = (float)Sight.Night;
         var deep = (float)Math.Max(60, SkylineIn(area.Width, area.Height) * 1.12);
-        canvas.FillColor = low;
+        canvas.Plain(low);
         canvas.FillRectangle(area);
         // Eased from top to foot in short plain steps, each drawn over the end of the last so no seam shows.
         const int steps = 12;
@@ -297,7 +297,7 @@ internal sealed class PaintedGarden : Microsoft.Maui.Controls.Layout
         {
             double Random(double by) { var v = Math.Sin(i * by + 1.7) * 43758.5453; return v - Math.Floor(v); }
             var y = (float)Random(78.233) * deep * .92f;
-            canvas.FillColor = Theme.Moon.WithAlpha((float)((.25 + .7 * Random(39.425)) * night * (1 - .8 * y / deep)));
+            canvas.Plain(Theme.Moon.WithAlpha((float)((.25 + .7 * Random(39.425)) * night * (1 - .8 * y / deep))));
             canvas.FillCircle((float)Random(12.9898) * area.Width, y, (float)(.5 + .7 * Random(93.989)));
         }
 
@@ -306,7 +306,7 @@ internal sealed class PaintedGarden : Microsoft.Maui.Controls.Layout
         {
             var (x, at) = MoonIn(area.Width, area.Height);
             Glow(canvas, x, at, 210, Theme.Moon, .34 * night * shown);
-            canvas.FillColor = Theme.Mix(low, Theme.Moon, .9f).WithAlpha(night * shown);
+            canvas.Plain(Theme.Mix(low, Theme.Moon, .9f).WithAlpha(night * shown));
             canvas.FillCircle(x, at, 23);
             foreach (var (dx, dy, size) in new[] { (-7f, -5f, 13f), (5, 4, 15), (-3, 9, 9), (9, -9, 8) }) // its gray plains, without edges
             {
@@ -318,7 +318,7 @@ internal sealed class PaintedGarden : Microsoft.Maui.Controls.Layout
         if (night >= 1) return;
         var (sunX, sunY) = SunIn(area.Width, area.Height);
         Glow(canvas, sunX, sunY, 230, sun, .62 * (1 - night) * shown);
-        canvas.FillColor = Theme.Mix(Theme.SunDisc, sun, Sight.Light > 2.4f ? .45f : .15f).WithAlpha((1 - night) * shown);
+        canvas.Plain(Theme.Mix(Theme.SunDisc, sun, Sight.Light > 2.4f ? .45f : .15f).WithAlpha((1 - night) * shown));
         canvas.FillCircle(sunX, sunY, 27);
     }
 
@@ -337,7 +337,7 @@ internal sealed class PaintedGarden : Microsoft.Maui.Controls.Layout
             var foot = (float)(Fade + Lift);
             var solid = (float)Math.Round(area.Height - foot * .1f);
             Down(canvas, new RectF(0, area.Height - foot, area.Width, foot * .9f), Soil.WithAlpha(0), Soil.WithAlpha(.74f), Soil);
-            canvas.FillColor = Soil;
+            canvas.Plain(Soil);
             canvas.FillRectangle(0, solid - 1, area.Width, whole.Height - solid + 2);
         }
         Over?.Invoke(canvas, area, Sight);
@@ -358,7 +358,7 @@ internal sealed class PaintedGarden : Microsoft.Maui.Controls.Layout
             canvas.FillPath(hill);
 
             // Each band starts at the top and reaches a little deeper than the one before, so the haze thins without lines.
-            canvas.FillColor = low.WithAlpha((float)(.05 * (1 - night * .5)));
+            canvas.Plain(low.WithAlpha((float)(.05 * (1 - night * .5))));
             for (var depth = 5; depth <= 65; depth += 6) canvas.FillPath(Under(depth, level: false));
 
             if (Way is null) return;

@@ -102,7 +102,7 @@ internal sealed class SeaView : AbsoluteLayout
     {
         public void Draw(ICanvas canvas, RectF area)
         {
-            canvas.FillColor = Theme.WaveSky;
+            canvas.Plain(Theme.WaveSky);
             canvas.FillRectangle(area);
             float x = area.Width * .72f, y = area.Height * .45f, reach = .6f * new PointF(x, area.Height - y).Distance(PointF.Zero);
             canvas.SetFillPaint(new RadialGradientPaint([new PaintGradientStop(0, Theme.WaveGlow), new PaintGradientStop(1, Theme.WaveGlow.WithAlpha(0))], new Point(.5, .5), .5),
@@ -125,7 +125,7 @@ internal sealed class SeaView : AbsoluteLayout
         public void Draw(ICanvas canvas, RectF area)
         {
             var crest = swell.Crest(area.Width);
-            canvas.FillColor = color;
+            canvas.Plain(color);
             canvas.FillPath(PathBuilder.Build(FormattableString.Invariant($"{crest}V{area.Height}H0Z")));
             var line = PathBuilder.Build(crest);
             canvas.StrokeSize = 1;

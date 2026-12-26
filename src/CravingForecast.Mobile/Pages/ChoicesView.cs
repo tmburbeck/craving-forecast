@@ -197,7 +197,7 @@ internal sealed class StalkDrawing : IDrawable
             canvas.SaveState();
             canvas.Translate(x, y);
             canvas.Rotate(turn);
-            canvas.FillColor = color;
+            canvas.Plain(color);
             canvas.FillPath(Bud);
             canvas.RestoreState();
         }
@@ -243,7 +243,7 @@ internal sealed class LeafDrawing(Color color, Color veins, bool mirrored) : IDr
             canvas.Translate(Width, 0);
             canvas.Scale(-1, 1);
         }
-        canvas.FillColor = color;
+        canvas.Plain(color);
         canvas.FillPath(Shape);
         canvas.SetFillPaint(new LinearGradientPaint(
             [new PaintGradientStop(0, Colors.White.WithAlpha(.14f)), new PaintGradientStop(.45f, Colors.White.WithAlpha(0)), new PaintGradientStop(.46f, Theme.Shade.WithAlpha(0)), new PaintGradientStop(1, Theme.Shade.WithAlpha(.2f))],
@@ -277,12 +277,12 @@ internal sealed class CloudDrawing(bool mirrored, bool small = false) : IDrawabl
             canvas.FillEllipse(body.X + body.Width * (mirrored ? .34f : .43f), body.Y - 12 * puff + (small ? 1 : 0), 46 * puff, 38 * puff);
             canvas.FillRoundedRectangle(body, tall / 2);
         }
-        canvas.FillColor = Theme.Card;
+        canvas.Plain(Theme.Card);
         canvas.SaveState();
         canvas.SetShadow(new SizeF(0, 7), 9, Theme.Ink.WithAlpha(.2f));
         Shape();
         canvas.RestoreState();
-        canvas.FillColor = Theme.Card;
+        canvas.Plain(Theme.Card);
         Shape(); // again without the shadow, which would show between the puffs
         canvas.SetFillPaint(new LinearGradientPaint([new PaintGradientStop(0, Theme.Shade.WithAlpha(0)), new PaintGradientStop(.7f, Theme.Shade.WithAlpha(0)), new PaintGradientStop(1, Theme.Shade.WithAlpha(.13f))],
             new Point(0, 0), new Point(0, 1)), body);
@@ -302,7 +302,7 @@ internal sealed class SeedlingDrawing : IDrawable
         canvas.StrokeLineCap = LineCap.Round;
         var light = Theme.LightAt(12);
 
-        void Fill(string path, Color color) { canvas.FillColor = color; canvas.FillPath(PathBuilder.Build(path)); }
+        void Fill(string path, Color color) { canvas.Plain(color); canvas.FillPath(PathBuilder.Build(path)); }
         void Line(string path, Color color, float thickness) { canvas.StrokeColor = color; canvas.StrokeSize = thickness; canvas.DrawPath(PathBuilder.Build(path)); }
         void Leaf(string path, RectF box)
         {
