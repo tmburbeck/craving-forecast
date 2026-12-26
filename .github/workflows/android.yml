@@ -65,6 +65,9 @@ jobs:
           timeout 300 adb wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done' || { cat emulator.log; exit 1; }
           sleep 20 # the home screen is still settling
           bash .github/scripts/android-launch-check.sh "$(ls src/CravingForecast.Mobile/bin/Debug/net10.0-android/android-x64/*-Signed.apk)" android-shots
+      - name: Why it stopped
+        if: failure()
+        run: tail -60 emulator.log; grep -vE "chatty| V/" logcat.txt | tail -250
       - name: Publish the emulator screenshots
         if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         env:

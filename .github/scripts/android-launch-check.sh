@@ -32,8 +32,9 @@ adb shell cmd alarm set-timezone "Etc/GMT$(printf %+d $((10#$(date -u +%H) - 12)
 adb install -r "$apk"
 main=$(adb shell cmd package resolve-activity --brief "$id" | tail -1 | tr -d '\r')
 
+adb logcat -c; (adb logcat > logcat.txt 2>&1 &)
 adb shell am start -W -n "$main"
-sleep 25
+for i in 1 2 3 4 5; do sleep 4; adb shell "top -b -n1 -m6 | tail -7; dumpsys gfxinfo $id | grep -E 'Total frames|Janky frames:|50th|TOTAL|Total GPU|Total memory|kB'" || true; pgrep -a qemu | cut -c1-80; free -m | sed -n 2p; done
 shot welcome
 adb shell pidof "$id" > /dev/null || fail "The app closed after opening."
 
