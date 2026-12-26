@@ -2,10 +2,13 @@
 @layout AppLayout
 @inject AppState State
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <PageTitle>Check in · Salus</PageTitle>
-<div class="step">
+<div class="step @(Painted ? $"scenic pull {Landscape.Light(Clock.Hour)}" : "")">
     <div class="step-body">
+        <div class="front">
+        @if (Painted) { <salus-scene hour="@Clock.Text" blur="3.1" zoom="1.34" sunless aria-hidden="true"></salus-scene> }
         <a class="btn icon-btn" href="checkin" aria-label="Back"><Icon Name="back" Size="20" Stroke="2.2" /></a>
         <h1 class="heading">What's the pull like?</h1>
         <p class="body">Slide, and let it open until it feels right.</p>
@@ -24,6 +27,9 @@
             <span class="flower-track" style="--at:@(_level * 10)%" aria-hidden="true"></span>
             <input type="range" min="0" max="10" step="1" value="@_level" @oninput="Slide" aria-label="Strength of the craving" aria-valuetext="@Word" />
         </flower-drag>
+        </div>
+
+        <div class="more">
 
         <div class="stack" style="--gap:10px">
             <h2 class="label" id="feeling">How are you feeling? <span class="muted" style="font-weight:500">Optional</span></h2>
@@ -47,6 +53,7 @@
         @if (Cues.SoundsLikeHunger(_cues)) { @HungerHint }
 
         <p class="small" style="font-weight:600">@Notes.Hunger</p>
+        </div>
         <div class="pair">
             @if (_error) { <p class="error" role="alert">Couldn't save that. Check your connection and try again, or ride the wave anyway.</p> }
             <button class="btn btn-primary quiet" disabled="@(_level == 0 || _busy)" @onclick="@(() => SaveThen("checkin/done"))">Just note it</button>
@@ -65,6 +72,15 @@
     private bool _error;
 
     private string Word => _level == 0 ? "Slide to open it" : CheckInScale.Word(_level);
+
+    private bool Painted => State.Look == SalusLook.Garden;
+
+    /// <summary>The petals lift away, and the flower's heart becomes the sun over the water.</summary>
+    private async Task LetGoAsync()
+    {
+        try { await JS.InvokeVoidAsync("salusGarden.letGo"); }
+        catch (JSException) { /* decoration only: the wave still opens */ }
+    }
 
     private void Slide(ChangeEventArgs e) => _level = int.TryParse(e.Value?.ToString(), out var level) ? level : _level;
 
@@ -94,12 +110,14 @@
     </div>;
 
     /// <summary>The wave is there for anyone who wants it: with nothing to save, or after saving has failed once.</summary>
-    private Task Ride()
+    private async Task Ride()
     {
+        if (_busy) return;
         State.WaveLevel = _level > 0 ? _level : null;
-        if (_level > 0 && !_error) return SaveThen("checkin/wave");
+        if (_level > 0 && !_error) { await SaveThen("checkin/wave"); return; }
+        _busy = true;
+        await LetGoAsync();
         Nav.NavigateTo("checkin/wave");
-        return Task.CompletedTask;
     }
 
     private async Task SaveThen(string next)
@@ -110,6 +128,7 @@
         try
         {
             await State.CheckInAsync(_level, _cues, _mood);
+            if (next == "checkin/wave") await LetGoAsync();
             Nav.NavigateTo(next);
         }
         catch (SignedOutException) { State.Reset(); Nav.NavigateTo("signin"); }

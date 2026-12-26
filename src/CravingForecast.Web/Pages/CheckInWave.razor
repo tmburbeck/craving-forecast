@@ -3,18 +3,25 @@
 @inject AppState State
 @inject NavigationManager Nav
 
-@* A few slow breaths, then a choice. All of the movement is CSS, so Pause stops every part of it at once.
+@* A few slow breaths, then a choice. All of the movement is timed by CSS, so Pause stops every part of it at once.
    The choice is kept only by someone who has said yes to that. *@
 <PageTitle>Ride the wave · Salus</PageTitle>
-<div class="step wave light-day @(_paused ? "paused" : "")">
-    <div class="sea" aria-hidden="true">
-        <div class="swell back"><svg><path class="water" d="@Water(Swell.Back)" />@Lines(Swell.Back)</svg></div>
-        <div class="reeds">
-            @foreach (var (left, plant) in Reeds) { <PlantArt Plant="plant" Place="@($"{left};bottom:0")" /> }
+<div class="step wave @Light @(_paused ? "paused" : "")">
+    @if (Painted)
+    {
+        <salus-scene hour="@Clock.Golden" water=".565" breathing aria-hidden="true"></salus-scene>
+    }
+    else
+    {
+        <div class="sea" aria-hidden="true">
+            <div class="swell back"><svg><path class="water" d="@Water(Swell.Back)" />@Lines(Swell.Back)</svg></div>
+            <div class="reeds">
+                @foreach (var (left, plant) in Reeds) { <PlantArt Plant="plant" Place="@($"{left};bottom:0")" /> }
+            </div>
+            <div class="swell middle"><svg><path class="water" d="@Water(Swell.Middle)" />@Lines(Swell.Middle)</svg></div>
+            <div class="swell front"><svg><path class="water" d="@Water(Swell.Front)" />@Lines(Swell.Front)</svg></div>
         </div>
-        <div class="swell middle"><svg><path class="water" d="@Water(Swell.Middle)" />@Lines(Swell.Middle)</svg></div>
-        <div class="swell front"><svg><path class="water" d="@Water(Swell.Front)" />@Lines(Swell.Front)</svg></div>
-    </div>
+    }
 
     <div class="step-body">
         <div class="row between">
@@ -50,6 +57,9 @@
 @code {
     private static readonly LoopChoice[] Picks = [LoopChoice.Ate, LoopChoice.Waited, LoopChoice.Skipped];
     private static readonly string[] Answers = [.. Picks.Select(c => LoopText.Choices[c])];
+
+    private bool Painted => State.Look == SalusLook.Garden;
+    private string Light => Painted ? $"scenic {Landscape.Light(Clock.Hour)}" : "light-day";
 
     private (string Left, Plant Plant)[] Reeds => State.Look == SalusLook.Ocean ? DuneReeds : GardenReeds;
     private static readonly (string Left, Plant Plant)[] GardenReeds = Grown(SalusLook.Garden), DuneReeds = Grown(SalusLook.Ocean);

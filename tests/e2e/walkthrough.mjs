@@ -365,6 +365,12 @@ try {
       if (!await moving()) throw new Error('the wave is not moving');
       if (choice === 'Eat it and enjoy it') { await page.waitForTimeout(1300); await page.screenshot({ path: `${out}/wave-phone.png` }); }
       await answer('Pause').click();
+      const tide = () => page.locator('.wave salus-scene').evaluate(s => s.time);
+      await answer('Resume').waitFor();
+      await page.waitForTimeout(100); // the last picture may be a frame behind
+      const held = await tide();
+      await page.waitForTimeout(300);
+      if (await tide() !== held) throw new Error('the water still moves while paused');
       if (await moving()) throw new Error('something still moves while paused');
       await answer('Resume').click();
       await answer("When you're ready").click();

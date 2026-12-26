@@ -33,7 +33,11 @@
   /* The painted garden (js/painted.js). Only the garden is painted, so ocean.css has none of the names down to --bead-edge.
      Each light is its sky, the low sky, the light on the hills, and the sun: dawn, midday, late afternoon, dusk, night. */
   --painted-light: #CCD4C4 #F5E0B3 #E8D8BA #FFDB8F, #B8C9C4 #F0EDD9 #EFECE1 #FFF2C2, #C9CFB8 #F7D994 #FFE6B0 #FFCC66, #2B3B40 #CC8F40 #826D4F #FAA83D, #0B1216 #1F2E33 #283439 #997F4D;
-  --painted-moon: #F2EBCC;
+  --painted-moon: #F2EBCC; --painted-water: #1A2B25;
+  /* The craving flower's petals, from bud to full bloom: shadow, body and light. It turns brown and then wine between ochre and fig, because a straight blend looks salmon. */
+  --painted-flower: #4F5E2C #93A05C #D3D8A2, #855A16 #D6A43C #F3DC9C, #4A2A12 #9C602A #DBAF6C, #351A18 #62343A #96766B, #2E101D #743A54 #B294A6;
+  /* Its heart: the shadow under it, the dark edge of outer and inner seeds, then gold, ochre and green seeds, and their light */
+  --painted-heart: #180C06 #5E3F12 #4A3A14 #E9C266 #C99A3E #9C8A3C #FFF4CD;
   /* A leaf's shadow, body and light: three garden greens, a yellow green and an ochre. */
   --painted-leaves: #1D2813 #4C6132 #A9B47A, #27351A #64783F #C3C98F, #182312 #3B5230 #8CA068, #4A4A1C #8F9148 #DAD59C, #5B3E12 #B98C36 #EFD594;
   /* A stem's edge, body and light, then the heart of a small flower */

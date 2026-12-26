@@ -1,6 +1,6 @@
-// The painted garden: hills under a sky that follows the hour, and vines, leaves and clouds that all come from one painted petal.
+// The painted garden: hills under a sky that follows the hour, and a flower, vines, leaves and clouds that all come from one painted petal.
 // Everything here is decoration. Without WebGL or the pictures, theme.css's drawing of the same place stays (salus-scene in garden.css, the vines in garden.js).
-// Nothing keeps moving: a scene settles a few seconds after it opens or changes. With reduced motion it's drawn once, already settled.
+// Nothing keeps moving except the breathing water, which has a Pause button: a scene settles a few seconds after it opens or changes. With reduced motion it's drawn once, already settled.
 (() => {
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
@@ -27,7 +27,7 @@
 
   // ---------- Painted leaves ----------
 
-  let leaves = [], shade = null, stemColors = [];
+  let leaves = [], shade = null, stemColors = [], paint = null;
   const petal = new Image();
   const ready = new Promise(done => {
     petal.onload = () => { paintLeaves(); done(true); };
@@ -42,7 +42,7 @@
     const x = c.getContext('2d', { willReadFrequently: true });
     x.drawImage(petal, 0, 0);
     const gray = x.getImageData(0, 0, width, height).data;
-    const paint = tones => {
+    paint = tones => {
       const out = document.createElement('canvas'), data = new ImageData(new Uint8ClampedArray(gray), width, height), a = data.data;
       out.width = width; out.height = height;
       for (let i = 0; i < a.length; i += 4) {
@@ -98,16 +98,17 @@
     c.beginPath(); c.arc(x, y, size * .24 * grow, 0, 7); c.fill();
   }
 
-  /** A leaf that bends: the picture is laid along the points in strips, from its base to its tip. */
-  function blade(c, r, points, widths, art, alpha) {
-    const n = points.length - 1, { width: pw, height: ph } = art, h = ph / n;
-    for (let i = 0; i < n; i++) {
-      const a = points[i], b = points[i + 1], w = widths[i], sy = (n - 1 - i) * h, tall = Math.min(h + 5, ph - sy);
-      c.setTransform(r * w[0] / pw, r * w[1] / pw, r * (a[0] - b[0]) / h, r * (a[1] - b[1]) / h, r * (b[0] - w[0] / 2), r * (b[1] - w[1] / 2));
-      const put = (img, alpha) => { c.globalAlpha = alpha; c.drawImage(img, 0, sy, pw, tall, 0, 0, pw, tall); };
-      put(art, alpha);
-      put(shade, alpha * (.04 + .1 * (1 - i / n)));
-    }
+  /** A leaf or petal that bends: the picture is laid along the points in strips, from its base to its tip. dark is how shaded each strip is. */
+  function blade(c, r, points, widths, art, alpha, dark = i => .04 + .1 * (1 - i / (points.length - 1)), shadow = 0) {
+    const n = points.length - 1, { width: pw, height: ph } = art, h = ph / n, over = n > 20 ? 5 : 1.5;
+    const strip = (img, i, alpha, size = 1, dx = 0, dy = 0) => {
+      const a = points[i], b = points[i + 1], w = widths[i], sy = (n - 1 - i) * h, tall = Math.min(h + over, ph - sy);
+      c.setTransform(r * w[0] * size / pw, r * w[1] * size / pw, r * (a[0] - b[0]) / h, r * (a[1] - b[1]) / h, r * (b[0] - w[0] * size / 2 + dx), r * (b[1] - w[1] * size / 2 + dy));
+      c.globalAlpha = alpha;
+      c.drawImage(img, 0, sy, pw, tall, 0, 0, pw, tall);
+    };
+    if (shadow) for (let i = 0; i < n; i++) strip(shade, i, alpha * shadow, 1.03, 1, 3);
+    for (let i = 0; i < n; i++) { strip(art, i, alpha); strip(shade, i, alpha * clamp(dark(i), 0, .62)); }
   }
 
   function clear(canvas) {
@@ -124,9 +125,9 @@
   in vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }`;
   const fragment = `#version 300 es
   precision highp float;
-  uniform vec2 size, sun;
-  uniform float ratio, time, skyline, zoom, blur, night;
-  uniform vec3 skyTop, skyLow, tint, sunColor, moonColor;
+  uniform vec2 size, sun, moon;
+  uniform float ratio, time, skyline, zoom, blur, night, water, sunless;
+  uniform vec3 skyTop, skyLow, tint, sunColor, moonColor, deep;
   uniform sampler2D hills;
   out vec4 color;
   float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -135,8 +136,8 @@
     return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
   }
   float clouds(vec2 p) { return noise(p) * .5 + noise(p * 2.1 + 7.) * .3 + noise(p * 4.3 + 3.) * .2; }
-  void main() {
-    vec2 p = vec2(gl_FragCoord.x, size.y * ratio - gl_FragCoord.y) / ratio;
+  float mirror = 0.; // 1 in the water, where the sun is a path of light, not a disc
+  vec3 garden(vec2 p, float blur) {
     float k = clamp(p.y / (skyline * 1.12), 0., 1.);
     vec3 c = mix(skyTop, skyLow, k * k * (3. - 2. * k));
     // Thin high cloud, lit from below
@@ -146,14 +147,14 @@
       vec2 cell = floor(p / 9.), at = fract(p / 9.) - .5; float r = hash(cell);
       float twinkle = .65 + .35 * sin(time * 1.1 + r * 90.);
       c += moonColor * step(.955, r) * smoothstep(.16 * fract(r * 77.) + .05, 0., length(at)) * night * twinkle * (1. - k * .8);
-      vec2 m = p - vec2(size.x * .5 + min(size.x * .3, 300.), skyline - 62.); float d = length(m);
-      c += moonColor * exp(-d / 70.) * night * .32;
-      c = mix(c, moonColor * (.74 + .3 * clouds(m * .07 + 4.)), smoothstep(24., 22.8, d) * smoothstep(.2, .6, night));
+      vec2 m = p - moon; float d = length(m);
+      c += moonColor * exp(-d / 70.) * night * .32 * (1. - sunless);
+      c = mix(c, moonColor * (.74 + .3 * clouds(m * .07 + 4.)), smoothstep(24., 22.8, d) * smoothstep(.2, .6, night) * (1. - sunless) * (1. - mirror * .85));
     }
     float far = length(p - sun), day = 1. - night;
     vec3 glow = sunColor * (exp(-far / (size.y * .17)) * .34 + exp(-far / (size.y * .045)) * .26);
     c = 1. - (1. - c) * (1. - glow * vec3(1., .93, .86));
-    c = mix(c, mix(vec3(1., .985, .92), sunColor, clamp(.12 + (1. - tint.r) * .7, .12, .5)), smoothstep(28., 26., far) * day);
+    c = mix(c, mix(vec3(1., .985, .92), sunColor, clamp(.12 + (1. - tint.r) * .7, .12, .5)), smoothstep(28., 26., far) * day * (1. - sunless) * (1. - mirror * .85));
     // The painting. Things further down are nearer, so the breeze moves them more.
     float scale = max(size.x / 1024., (size.y - skyline) / 720.) * zoom;
     vec2 q = vec2((p.x - size.x * .5) / scale + 512., (p.y - skyline) / scale + 118.);
@@ -174,8 +175,32 @@
       g = mix(g, mix(skyLow, vec3(1), .25) * (1. - night * .45), mist * .55);
       c = mix(c, g, h.a);
     }
+    return c;
+  }
+  void main() {
+    vec2 p = vec2(gl_FragCoord.x, size.y * ratio - gl_FragCoord.y) / ratio;
+    float line = water + sin(p.x * .0085 + time * .45) * 4.5 + sin(p.x * .019 - time * .31) * 2.2, d = p.y - line, n = d / size.y;
+    vec3 c;
+    if (d < 0.) c = garden(p, blur);
+    else {
+      mirror = 1.;
+      // The same garden upside down, broken up by ripples, over deep water
+      float w = noise(vec2(p.x * .017 / (.3 + n * 1.1) + time * .05, d * .3 / (.35 + n * 1.9) - time * .5)) - .5;
+      float w2 = noise(vec2(p.x * .06 / (.3 + n * 1.3) - time * .12, d * .75 / (.4 + n * 2.1) + time * .35)) - .5;
+      c = garden(vec2(p.x + (w * 26. + w2 * 16.) * (.15 + n * 1.6), line - d * .82 + (w * 38. + w2 * 24.) * (.08 + n * 1.3)), blur + .8 + n * 3.);
+      c = mix(c * vec3(.86, .93, .87), mix(deep, deep * .25, night), clamp(.16 + n * 1.35, 0., .93));
+      float path = exp(-abs(p.x - mix(sun.x, moon.x, night)) / (size.x * .05 + d * .34));
+      c += mix(sunColor, moonColor * .6, night) * path * smoothstep(.1, .46, w * .8 + w2) * (1. - n) * .7;
+      c += moonColor * smoothstep(2.2, 0., d) * .35 * (1. - night * .7);
+      for (int i = 0; i < 4; i++) {
+        float f = float(i), s = sin(p.x * .006 + time * .35 + f * 1.3) * 7.;
+        c += moonColor * smoothstep(1.1, 0., abs(d - 26. - f * f * 17. - f * 22. - s)) * .1 * (1. - f * .2) * (1. - night * .6);
+      }
+    }
     color = vec4(c + (hash(gl_FragCoord.xy * .37) - .5) * .022, 1.);
   }`;
+
+  let risingSun = null; // where the flower's heart was when its petals left
 
   // One painting for the whole app, handed to whichever scene is on screen.
   let brush = null;
@@ -224,6 +249,8 @@
 
   /**
    * hour: the light. along: where the sun is, 0 to 1 across the picture. blur and zoom: for screens with something in front.
+   * sunless: no sun or moon. water: how far down the shore is, 0 to 1. breathing: the water rises and falls, timed by the element's own
+   * CSS animation, so the page's Pause button stops all of it.
    * plants: young plants at both edges, taller as the day goes on. They follow the clock, never what someone did.
    */
   customElements.define('salus-scene', class extends HTMLElement {
@@ -239,7 +266,9 @@
       this.tall = new Spring(still.matches ? this.height() : 0, 38, 11);
       this.tall.to = this.height();
       this.time = 40;
-      if (brush.canvas) { brush.owner = this; brush.canvas.className = ''; this.prepend(brush.canvas); }
+      if (this.hasAttribute('water') && risingSun && performance.now() - risingSun.at < 4000) this.from = risingSun;
+      risingSun = null;
+      if (brush.canvas) { brush.owner = this; this.prepend(brush.canvas); }
       if (this.hasAttribute('plants')) {
         this.plants = document.createElement('canvas');
         this.plants.className = 'young';
@@ -272,6 +301,7 @@
       if (!w || !h) return;
       this.lights = colors('--painted-light', this).map(c => c.map(v => v / 255));
       this.moon = colors('--painted-moon', this)[0].map(v => v / 255);
+      this.deep = colors('--painted-water', this)[0].map(v => v / 255);
       // The far hills start just below the words, wherever the page ends them.
       this.skyline = parseFloat(getComputedStyle(this).getPropertyValue('--skyline')) || h * .44;
       if (brush?.owner === this) {
@@ -279,12 +309,32 @@
         brush.canvas.width = w * this.ratio; brush.canvas.height = h * this.ratio;
       }
       if (this.plants) { this.plants.width = w * sharp(2); this.plants.height = 280 * sharp(2); }
+      this.draw(); // a new size empties the canvas
       this.wake();
+    }
+
+    /** The water follows one long breath: up for four seconds, down for four. */
+    breathe() {
+      const breath = this.getAnimations()[0];
+      cancelAnimationFrame(this.frame);
+      let last = -1;
+      const tick = () => {
+        const now = (breath.currentTime ?? 0) / 1000;
+        if (now - last > .03 || now < last) { // thirty pictures a second is plenty for water
+          this.time = 40 + now;
+          this.tide = Math.cos(now / 4 * Math.PI) * .042;
+          last = now;
+          this.draw();
+        }
+        this.frame = this.isConnected ? requestAnimationFrame(tick) : 0;
+      };
+      tick();
     }
 
     /** Moves for a few seconds, then eases to rest. */
     wake(ms = 5000) {
       if (!this.light) return;
+      if (this.hasAttribute('breathing') && !still.matches) { this.breathe(); return; }
       if (still.matches) { for (const s of [this.light, this.along, this.tall]) s.jump(s.to); this.draw(); return; }
       this.until = Math.max(this.until ?? 0, performance.now() + ms);
       if (this.frame) return;
@@ -310,12 +360,22 @@
       const set = values => { for (const [name, v] of Object.entries(values)) gl.uniform1f(at(name), v); };
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(at('size'), w, h);
+      const shore = this.hasAttribute('water') ? h * (this.number('water') + (this.tide ?? 0)) : h * 2;
       const day = clamp(light / 2.4, 0, 1), side = parseFloat(getComputedStyle(this).getPropertyValue('--side')) || 0;
-      gl.uniform2f(at('sun'), clamp(side + this.along.at * (w - 2 * side), 34, w - 34), this.skyline + 4 - 80 * Math.sin((.08 + day * .84) * Math.PI) + Math.max(0, light - 2.4) * 130);
-      set({ ratio: this.ratio, time: this.time, skyline: this.skyline, zoom: this.number('zoom', 1), blur: this.number('blur'), night });
-      for (const [name, c] of Object.entries({ skyTop: top, skyLow: low, tint: tint.map(v => v * 1.1), sunColor: sun, moonColor: this.moon })) gl.uniform3f(at(name), ...c);
+      let sunAt = [clamp(side + this.along.at * (w - 2 * side), 34, w - 34), this.skyline + 4 - 80 * Math.sin((.08 + day * .84) * Math.PI) + Math.max(0, light - 2.4) * 130];
+      let moonAt = [w * .5 + Math.min(w * .3, 300), this.skyline - 62];
+      if (this.hasAttribute('water')) {
+        // Over water the sun or moon rests in the middle. After the flower, it rises from the flower's heart.
+        const t = this.from ? clamp((performance.now() - this.from.at) / 2600, 0, 1) : 1, e = 1 - (1 - t) ** 3, rest = [w * (w >= 768 ? .62 : .5), h * .36];
+        const box = this.from && this.getBoundingClientRect();
+        sunAt = moonAt = this.from ? [mix(this.from.x - box.left, rest[0], e), mix(this.from.y - box.top, rest[1], e)] : rest;
+      }
+      gl.uniform2f(at('sun'), ...sunAt);
+      gl.uniform2f(at('moon'), ...moonAt);
+      set({ ratio: this.ratio, time: this.time, skyline: this.skyline, zoom: this.number('zoom', 1), blur: this.number('blur'), night, water: shore, sunless: +this.hasAttribute('sunless') });
+      for (const [name, c] of Object.entries({ skyTop: top, skyLow: low, tint: tint.map(v => v * 1.1), sunColor: sun, moonColor: this.moon, deep: this.deep })) gl.uniform3f(at(name), ...c);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
-      canvas.className = 'ready';
+      canvas.className = 'ready'; // fades in over the plain picture the first time
     }
 
     drawPlants(w, night) {
@@ -448,6 +508,154 @@
     button.classList.add('soft');
   }
 
+  // ---------- The craving flower ----------
+
+  const blooms = new Map();
+  /** The petal in the color it has when the flower is this open, from bud to full bloom. */
+  function bloom(open) {
+    const step = Math.round(clamp(open, 0, 1) * 24);
+    if (!blooms.has(step)) {
+      const tones = colors('--painted-flower'), at = [0, .4, .7, .87, 1], i = Math.min(3, Math.max(0, at.findLastIndex(a => step / 24 >= a))), t = (step / 24 - at[i]) / (at[i + 1] - at[i]);
+      blooms.set(step, paint([0, 1, 2].map(k => tones[i * 3 + k].map((v, n) => mix(v, tones[i * 3 + 3 + k][n], t)))));
+    }
+    return blooms.get(step);
+  }
+
+  /** Three rings of petals, each a curved blade in three dimensions with a spring of its own. The outer ones open first and widest. */
+  class Flower {
+    constructor(host, level) {
+      this.host = host;
+      this.canvas = document.createElement('canvas');
+      host.append(this.canvas);
+      this.petals = [[9, 0, 1, 1.5], [9, .5, .84, 1.22], [7, .2, .6, .88]].flatMap(([n, off, long, wide], ring) => Array.from({ length: n }, (_, i) => ({
+        turn: (i + off) / n * Math.PI * 2, ring, long: long * (1 + .05 * Math.sin(i * 7.3 + ring)), wide: wide * (1 + .05 * Math.sin(i * 4.1)),
+        open: new Spring(level, 120 - ring * 26 - i * 37 % 11 * 3, 11 + i * 29 % 5), drift: i * 61 % 13 / 13
+      })));
+      this.petals.forEach((p, i) => { p.wait = i * 7 % 25 * .012; });
+      this.lean = new Spring(still.matches ? 0 : .2, 60, 6);
+      this.lean.to = 0;
+      this.shown = new Spring(still.matches ? 1 : 0, 34, 9);
+      this.shown.to = 1;
+      this.time = 0;
+      this.sized = new ResizeObserver(() => { this.canvas.width = this.canvas.clientWidth * sharp(2); this.canvas.height = this.canvas.clientHeight * sharp(2); this.wake(); });
+      this.sized.observe(this.canvas);
+    }
+    stop() { cancelAnimationFrame(this.frame); this.frame = 0; this.sized.disconnect(); }
+
+    set(level) {
+      this.lean.at += clamp((level - this.petals[0].open.to) * .5, -.2, .2) * (still.matches ? 0 : 1); // a quick slide leans the stem
+      for (const p of this.petals) p.open.to = level;
+      this.wake();
+    }
+    /** The petals lift away. Resolves once most have gone. */
+    letGo() {
+      const box = this.canvas.getBoundingClientRect();
+      this.left = 0;
+      this.wake();
+      risingSun = { x: box.left + this.head[0], y: box.top + this.head[1], at: performance.now() + 950 };
+      return new Promise(done => setTimeout(done, 950));
+    }
+
+    wake() {
+      const springs = [...this.petals.map(p => p.open), this.lean, this.shown];
+      if (still.matches) { springs.forEach(s => s.jump(s.to)); this.draw(0); return; }
+      this.until = performance.now() + 4500;
+      if (this.frame) return;
+      let last = performance.now();
+      const tick = now => {
+        const dt = clamp((now - last) / 1000, 0, .05), left = this.until - now;
+        last = now;
+        springs.forEach(s => s.step(dt));
+        if (this.left !== undefined) this.left += dt;
+        this.time += dt;
+        this.draw(clamp(left / 1500, 0, 1));
+        this.frame = left > 0 && this.host.isConnected ? requestAnimationFrame(tick) : 0;
+      };
+      this.frame = requestAnimationFrame(tick);
+    }
+
+    draw(breeze) {
+      const W = this.canvas.clientWidth, H = this.canvas.clientHeight, r = sharp(2), c = clear(this.canvas), shown = clamp(this.shown.at, 0, 1.2);
+      if (!W || shown < .01) return;
+      const size0 = Math.min(W * .4, H * .42, 250), cx = W / 2, cy = H * .47;
+      const open = clamp(this.petals.reduce((sum, p) => sum + p.open.at, 0) / this.petals.length, 0, 1.05);
+      const sway = this.lean.at + (Math.sin(this.time * .8) * .018 + Math.sin(this.time * .47) * .012) * breeze;
+      const tilt = mix(.12, 1.13, Math.min(1, open)), cosT = Math.cos(tilt), sinT = Math.sin(tilt), size = size0 * mix(.62, 1, open) * mix(.75, 1, shown);
+      const hx = cx + Math.sin(sway) * size0 * .9, hy = cy + (1 - shown) * H * .4 + mix(size0 * .42, 0, open);
+      this.head = [hx, hy];
+      const flat = ([x, Y, Z]) => { const y = -(Y * cosT - Z * sinT); return [hx + x * Math.cos(sway) - y * Math.sin(sway), hy + x * Math.sin(sway) + y * Math.cos(sway), Y * sinT + Z * cosT]; };
+      const gone = p => this.left === undefined ? 0 : clamp((this.left - p.wait) / (.9 + p.drift * .4), 0, 1) ** 1.5;
+      const staying = 1 - clamp((this.left ?? 0) / .8, 0, 1);
+
+      // The stem and its two leaves fade out above the words, and leave with the petals.
+      if (staying > 0) {
+        const foot = [cx - size0 * .1, H + 20], middle = [cx - size0 * .16 + sway * 40, mix(hy, H + 20, .5)], on = u => [0, 1].map(k => (1 - u) ** 2 * [hx, hy + size0 * .05][k] + 2 * u * (1 - u) * middle[k] + u * u * foot[k]);
+        stem(c, r, Array.from({ length: 25 }, (_, i) => on(i / 24)), size0 * .058);
+        for (const [side, up, long] of [[-1, .43, .86], [1, .56, .74]]) {
+          const points = [on(up)], widths = [], w = size0 * .34;
+          for (let i = 0; i < 26; i++) {
+            const a = -Math.PI / 2 + side * (.55 + i * .04 + sway * side * .6), s = size0 * long / 26, q = points[i];
+            points.push([q[0] + Math.cos(a) * s, q[1] + Math.sin(a) * s]);
+            widths.push([-Math.sin(a) * w, Math.cos(a) * w]);
+          }
+          blade(c, r, points, widths, leaves[0], 1, i => .08 + i * .008);
+        }
+        c.setTransform(r, 0, 0, r, 0, 0);
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = 'destination-out';
+        const fade = c.createLinearGradient(0, H - 80, 0, H);
+        fade.addColorStop(0, 'transparent'); fade.addColorStop(1, 'black');
+        c.fillStyle = fade; c.fillRect(0, H - 80, W, 80);
+        c.globalAlpha = 1 - staying; c.fillStyle = 'black'; c.fillRect(0, 0, W, H);
+        c.globalCompositeOperation = 'source-over';
+      }
+
+      const art = bloom(open), S = 7;
+      this.petals.map(p => {
+        const o = clamp(p.open.at, -.05, 1.12), away = gone(p), s = size * p.long / S, sinA = Math.sin(p.turn), cosA = Math.cos(p.turn);
+        const start = mix(.62, p.wide * .94, o) - p.ring * .06 * (1 - o), curl = mix(-1.15, .34, o), points = [], widths = [], dark = [];
+        const w = size * mix(.33, .47, o) * (p.ring === 2 ? .82 : 1);
+        let R = size * mix(.05, .1, o), Y = 0;
+        for (let i = 0; i <= S; i++) {
+          points.push(flat([R * cosA, Y, R * sinA]));
+          const a = start + curl * i / S;
+          R += Math.sin(a) * s; Y += Math.cos(a) * s;
+          if (i === S) break;
+          const across = flat([-sinA * w, 0, cosA * w]), facing = Math.abs(Math.cos(a) * cosA * -.45 + (-Math.sin(a) * sinT + Math.cos(a) * sinA * cosT) * .8);
+          widths.push([across[0] - hx, across[1] - hy]);
+          dark.push((1 - facing) * .42 + (i < 2 ? .22 - i * .08 : 0) + (p.ring === 0 ? .05 : 0));
+        }
+        if (away > 0) {
+          const e = away * away, dx = e * W * (.6 + p.drift * .5), dy = -e * H * (.1 + p.drift * .34) + Math.sin(away * 6 + p.drift * 8) * 22 * away, spin = away * (1.6 + p.drift * 3), k = 1 - away * .45;
+          const m = points[S >> 1].slice(), cos = Math.cos(spin) * k, sin = Math.sin(spin) * k, turned = (x, y) => [x * cos - y * sin, x * sin + y * cos];
+          for (const q of points) { const [x, y] = turned(q[0] - m[0], q[1] - m[1]); q[0] = m[0] + x + dx; q[1] = m[1] + y + dy; }
+          for (const q of widths) [q[0], q[1]] = turned(q[0], q[1]);
+        }
+        return { points, widths, dark, far: points[S >> 1][2] + (2 - p.ring) * -.12 * size * o, alpha: clamp(shown * 3, 0, 1) * clamp((1 - away) * 2.2, 0, 1) };
+      }).sort((a, b) => a.far - b.far).forEach(p => p.alpha > .01 && blade(c, r, p.points, p.widths, art, p.alpha, i => p.dark[i], .2));
+
+      // The heart: seeds in the same spiral as a sunflower
+      const full = clamp((open - .16) / .84, 0, 1);
+      if (open < .35 || staying <= 0) return;
+      const [shadow, edge, inner, gold, ochre, green, light] = colors('--painted-heart'), hr = size * .25 * full, up = size * .1, [x0, y0] = flat([0, up * .6, 0]);
+      c.setTransform(r, 0, 0, r, 0, 0);
+      c.globalAlpha = Math.min(1, shown) * staying;
+      const dot = (x, y, size, color) => { c.fillStyle = color; c.beginPath(); c.arc(x, y, size, 0, 7); c.fill(); };
+      const under = c.createRadialGradient(x0, y0, 0, x0, y0, hr * 1.5);
+      under.addColorStop(0, css(shadow, .7)); under.addColorStop(.6, css(shadow, .5)); under.addColorStop(1, css(shadow, 0));
+      dot(x0, y0, hr * 1.5, under);
+      Array.from({ length: 150 }, (_, i) => {
+        const a = i * 2.39996, q = Math.sqrt(i / 150);
+        return [...flat([Math.cos(a) * q * hr, up * (1.25 - q * q * .8), Math.sin(a) * q * hr]), q, i];
+      }).sort((a, b) => a[2] - b[2]).forEach(([x, y, , q, i]) => {
+        const seed = hr * mix(.052, .085, q) * (1 + .12 * Math.sin(i));
+        dot(x + .7, y + 1.4, seed, css(q > .72 ? edge : inner));
+        dot(x, y, seed, css(q > .72 ? gold : q > .4 ? ochre : green));
+        dot(x - seed * .3, y - seed * .35, seed * .34, css(light, .75));
+      });
+    }
+  }
+
   // ---------- Around a card ----------
 
   /** The same vine as garden.js draws, painted. The canvas's own CSS animation keeps the time, so a paused intro pauses it too. */
@@ -540,6 +748,13 @@
     for (let i = 2; i < count; i += 9) { const y = H + 34 - i * gap; blossom(c, r, spine(y) + (i % 2 ? 20 : -20), y, 25, 1, i); }
   }
 
+  /** From the flower to the water there's no page turn: the old screen fades while the flower's heart rises as the sun. */
+  function melt(stage, old) {
+    stage.classList.add('painted');
+    return old.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 800, easing: 'ease-in-out', fill: 'forwards' }).finished
+      .catch(() => { }).then(() => stage.classList.remove('painted'));
+  }
+
   /** A copied page has empty canvases. This fills them from the real ones. */
   function copyPictures(from, to) {
     brush?.owner?.draw(); // the graphics chip's picture can only be read right after it's drawn
@@ -547,5 +762,5 @@
     from.querySelectorAll('canvas').forEach((c, i) => { if (c.width && c.height) copies[i].getContext('2d').drawImage(c, 0, 0); });
   }
 
-  window.salusPaint = { on: () => leaves.length > 0 && !ocean(), around, turn, copyPictures };
+  window.salusPaint = { on: () => leaves.length > 0 && !ocean(), around, turn, melt, rising: () => !!risingSun, flower: (host, level) => new Flower(host, level), copyPictures };
 })();
