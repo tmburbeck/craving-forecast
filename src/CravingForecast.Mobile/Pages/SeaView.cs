@@ -167,7 +167,7 @@ internal sealed class PaintedSea : Sea
     private const double Moment = .6, Tide = .042;
 
     private readonly PaintedGarden _garden;
-    private readonly AbsoluteLayout _lake = new();
+    private readonly AbsoluteLayout _lake = new() { SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None) };
     private readonly Image[] _water;
     private readonly double _shore, _tide;
     private readonly Point? _from;

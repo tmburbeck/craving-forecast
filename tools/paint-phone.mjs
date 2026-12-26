@@ -141,6 +141,12 @@ for (const [part, name] of [[-1, 'answer_stem'], [0, 'answer_yes'], [1, 'answer_
 }
 for (let half = 0; half <= 20; half++) save(`flower_${half}`, await tab.evaluate(async l => file((await flower(l)).canvas, .86), half / 2));
 for (let i = 1; i <= 5; i++) save(`petal_${i}`, await tab.evaluate(l => { const art = parts.bloom(l / 5); return file(take(art, 120, 120 * art.height / art.width), .86); }, i));
+save('heart', await tab.evaluate(async () => { // the open flower's heart alone, 84 across
+  const c = take((await flower(10)).canvas, 168, 168, [2 * (195 - 42), 2 * (154 - 42), 168, 168]), x = c.getContext('2d'), edge = x.createRadialGradient(84, 84, 0, 84, 84, 84);
+  edge.addColorStop(.74, '#000'); edge.addColorStop(.86, 'transparent');
+  x.globalCompositeOperation = 'destination-in'; x.fillStyle = edge; x.fillRect(0, 0, 168, 168);
+  return file(c, .9);
+}));
 for (const light of [2, 4]) for (let i = 0; i < 6; i++) save(`water_${light}_${i}`, await tab.evaluate(async ([l, t]) => file(await water(l, t), .8), [light, 40 + i * .6]));
 for (const [name, w, h] of [['cloud', 270, 62], ['cloud_small', 180, 46]]) for (let i = 0; i < 2; i++) save(`${name}_${i}`, await tab.evaluate(async a => file(await cloud(...a), .86), [w, h, i]));
 for (const [name, side] of [['vine_behind', 0], ['vine', 1]]) save(name, await tab.evaluate(n => file(vine(n), .86), side));

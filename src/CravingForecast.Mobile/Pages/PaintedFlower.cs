@@ -98,7 +98,7 @@ internal sealed class PaintedFlower : Grid
         return at;
     }
 
-    /// <summary>The petals lift away on a breeze, over everything on the screen, and the stem fades.</summary>
+    /// <summary>The petals lift away on a breeze, over everything on the screen, and the stem fades. Only the heart stays.</summary>
     public void LetGo(Layout screen)
     {
         this.AbortAnimation("Open");
@@ -106,16 +106,15 @@ internal sealed class PaintedFlower : Grid
         var heart = HeartOn(screen);
         var open = _level / 10.0;
         double size = Petal * scale * (.62 + .38 * open), w = screen.Width, h = screen.Height;
-        const int count = 16;
-        var sky = new AbsoluteLayout { InputTransparent = true, ZIndex = 5 };
+        const int count = 22;
+        var sky = new AbsoluteLayout { InputTransparent = true, ZIndex = 5, SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None) };
         AutomationProperties.SetExcludedWithChildren(sky, true);
         var petals = Enumerable.Range(0, count).Select(i =>
         {
-            var inner = i % 3 == 2;
-            double turn = (i + .3) / count * Math.Tau, reach = size * (inner ? .34 : .58), drift = i * 61 % 13 / 13.0;
+            double turn = i * 2.39996, ring = Math.Sqrt((count - i) / (double)count), reach = size * (.26 + .4 * ring), drift = i * 61 % 13 / 13.0;
             // Spread flat when it's open, and standing up together as a bud.
             double x = Math.Cos(turn) * reach * (.2 + .8 * open), y = Math.Sin(turn) * reach * (.15 + .75 * open) - (1 - open) * size * .45;
-            double lean = Math.Atan2(y, x) * 180 / Math.PI + 90, tall = size * (inner ? .55 : .78);
+            double lean = Math.Atan2(y, x) * 180 / Math.PI + 90, tall = size * (.52 + .34 * ring);
             var petal = Vines.Picture($"petal_{Math.Clamp((_level + 1) / 2, 1, 5)}");
             sky.Add(petal);
             sky.SetLayoutBounds(petal, new Rect(heart.X + x - tall * .21, heart.Y + y - tall / 2, tall * .42, tall));
@@ -123,11 +122,18 @@ internal sealed class PaintedFlower : Grid
             petal.Opacity = 0;
             return (View: petal, Lean: lean, Drift: drift, Wait: i * 7 % count * .018);
         }).ToList();
+        // The heart stays behind and becomes the sun. A bud's is still hidden.
+        var gold = Vines.Picture("heart");
+        var round = 84 * scale * (.62 + .38 * open) * Math.Clamp((open - .1) / .9, 0, 1);
+        sky.Add(gold);
+        sky.SetLayoutBounds(gold, new Rect(heart.X - round / 2, heart.Y - round / 2, round, round));
+        gold.Opacity = 0;
         screen.Add(sky);
         new Animation(t =>
         {
             var seconds = Motion.At(t) * 1.7;
             Opacity = 1 - Math.Clamp(seconds / .4, 0, 1);
+            gold.Opacity = Math.Clamp(seconds / .12, 0, 1);
             foreach (var (view, lean, drift, wait) in petals)
             {
                 double away = Math.Pow(Math.Clamp((seconds - wait) / (.9 + drift * .4), 0, 1), 1.5), far = away * away;

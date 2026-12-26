@@ -19,6 +19,6 @@ public static class Motion
 #if DEBUG
     public static double? Held { get; set; }
 #else
-    private const double? Held = null;
+    private static double? Held => null;
 #endif
 }

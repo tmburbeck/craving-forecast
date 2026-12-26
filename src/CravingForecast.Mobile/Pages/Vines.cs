@@ -28,7 +28,7 @@ internal static class Vines
         double wide = stage.Width, tall = Math.Max(1000, stage.Height + 40), size = tall / 1000;
         var way = back ? -1 : 1;
         // Its stem runs down the middle of a strip 340 wide.
-        var vine = new AbsoluteLayout { WidthRequest = 340 * size, HeightRequest = tall, HorizontalOptions = LayoutOptions.Start, VerticalOptions = LayoutOptions.Start, InputTransparent = true, ZIndex = 3 };
+        var vine = new AbsoluteLayout { WidthRequest = 340 * size, HeightRequest = tall, HorizontalOptions = LayoutOptions.Start, VerticalOptions = LayoutOptions.Start, InputTransparent = true, ZIndex = 3, SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None) };
         AutomationProperties.SetExcludedWithChildren(vine, true);
         var shadow = new BoxView
         {
@@ -147,7 +147,7 @@ internal sealed class GrowIn : Grid
         if (_grown || !IsLoaded || Width <= 0 || Height <= 0) return;
         _grown = true;
         double w = Width, h = Height;
-        var vine = new AbsoluteLayout { Margin = -Room, InputTransparent = true, ZIndex = 3 };
+        var vine = new AbsoluteLayout { Margin = -Room, InputTransparent = true, ZIndex = 3, SafeAreaEdges = new SafeAreaEdges(SafeAreaRegions.None) };
         AutomationProperties.SetExcludedWithChildren(vine, true);
         var outline = new Outline(w, h, Math.Min(28, h / 2));
         double end = outline.Length * .505, gap = Math.Max(21, end / 46);
