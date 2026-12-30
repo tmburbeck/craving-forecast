@@ -1,7 +1,12 @@
 <script lang="ts">
-  // Placeholder stub replaced in Phase 2.
+  import { setTitle } from '../lib/router.svelte';
+  import { Brand } from '../components/shared';
+
+  setTitle('Not found · Salus');
 </script>
 
-<div class="narrow">
-  <h1 class="heading">Not found</h1>
+<div class="narrow stack" style="--gap:16px;justify-content:center">
+  <Brand />
+  <h1 class="heading">This page doesn't exist</h1>
+  <a class="btn btn-primary" href="/">Go to Salus</a>
 </div>

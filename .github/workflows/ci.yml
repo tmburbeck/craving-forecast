@@ -15,11 +15,6 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  DOTNET_NOLOGO: true
-  DOTNET_CLI_TELEMETRY_OPTOUT: true
-  DOTNET_VERSION: 10.0.x
-
 jobs:
   rust:
     name: Rust core + API tests
@@ -36,31 +31,23 @@ jobs:
       - name: Build release binary
         run: cargo build --release --bin salus-api
 
-  test:
-    name: Engine tests + API
+  web-check:
+    name: Web typecheck, build + proxy tests
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_PASSWORD: test
-        ports: ['5432:5432']
-        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
+      - uses: actions/setup-node@v5
         with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
-      - name: Run engine tests
-        run: dotnet test tests/CravingForecast.Tests --logger "console;verbosity=normal"
-      # The live server uses Postgres; development uses SQLite. The same tests must pass on both.
-      - name: Run them again on Postgres
-        env:
-          SALUS_TEST_POSTGRES: postgresql://postgres:test@127.0.0.1:5432
-        run: dotnet test tests/CravingForecast.Tests --no-build
-      - name: Build API
-        run: dotnet build src/CravingForecast.Api
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install web dependencies, typecheck and build
+        working-directory: web
+        run: |
+          npm ci
+          npm run check
+          npm run build
       - name: Test the Cloudflare API pass-through
         working-directory: cloudflare
         run: npm test
@@ -81,23 +68,30 @@ jobs:
       pull-requests: write   # post them on the pull request
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
       - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: tests/e2e/package-lock.json
+          cache-dependency-path: |
+            web/package-lock.json
+            tests/e2e/package-lock.json
+      - uses: docker/setup-buildx-action@v3
+      - name: Build server Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: salus-api
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
       - name: Install Playwright and Chromium
         working-directory: tests/e2e
         run: |
           npm ci
           npx playwright install --with-deps chromium
       # The same pieces as the live site: the server from its Dockerfile, on Postgres, behind Cloudflare's runtime.
-      - name: Build and start the server
+      - name: Start the server
         run: |
-          docker build -t salus-api .
           mkdir -m 777 "$RUNNER_TEMP/mail"
           docker run -d --name salus-api --network host -v "$RUNNER_TEMP/mail:/mail" -e PORT=5080 \
             -e ConnectionStrings__Salus=postgresql://postgres:test@127.0.0.1:5432/postgres \
@@ -146,49 +140,12 @@ jobs:
           SHOWN_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: bash .github/scripts/publish-screenshots.sh tests/e2e/shots
 
-  android:
-    name: Android app
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
-      - uses: actions/setup-java@v5
-        with:
-          distribution: microsoft
-          java-version: '17'
-      - name: Install MAUI Android workload
-        run: dotnet workload install maui-android
-      - name: Install Android SDK packages the app needs
-        run: >
-          dotnet build src/CravingForecast.Mobile -f net10.0-android -t:InstallAndroidDependencies
-          -p:AndroidSdkDirectory="$ANDROID_HOME" -p:AcceptAndroidSDKLicenses=True
-      - name: Build Android app
-        run: dotnet build src/CravingForecast.Mobile -f net10.0-android -p:AndroidSdkDirectory="$ANDROID_HOME"
-
-  windows:
-    name: Windows preview
-    runs-on: windows-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
-      - name: Install MAUI Windows workload
-        run: dotnet workload install maui-windows
-      # MobileTarget limits the app to Windows, so the Android and iOS workloads aren't needed here.
-      - name: Build Windows app
-        run: dotnet build src/CravingForecast.Mobile -f net10.0-windows10.0.19041.0 -p:MobileTarget=net10.0-windows10.0.19041.0
-
   # Publishes the web app to Cloudflare Pages, where downloads are free and unlimited. Render deploys the server
   # itself once these checks pass (render.yaml). Setup steps are in the README; until the repository variable
   # CLOUDFLARE_PAGES_PROJECT is set, this job is skipped.
   deploy-web:
     name: Deploy web app to Cloudflare
-    needs: [rust, test, web]
+    needs: [rust, web-check, web]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_PAGES_PROJECT != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -204,12 +161,11 @@ jobs:
       WRANGLER: wrangler@4.177.0
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-dotnet@v5
-        with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
       - uses: actions/setup-node@v5
         with:
           node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
       - name: Build the web app
         run: bash cloudflare/build.sh "$ADDRESS"
       - name: Deploy to Cloudflare Pages
