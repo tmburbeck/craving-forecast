@@ -221,8 +221,9 @@ async fn moved_web_app_and_hsts(
             return Redirect::temporary(&target).into_response();
         }
     }
+    let is_https = request_is_https(req.headers());
     let mut resp = next.run(req).await;
-    if request_is_https(resp.headers()) || state.config.web_address.is_some() {
+    if is_https || state.config.web_address.is_some() {
         resp.headers_mut().insert(
             STRICT_TRANSPORT_SECURITY,
             HeaderValue::from_static("max-age=31536000; includeSubDomains"),
