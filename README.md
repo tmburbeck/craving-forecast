@@ -27,9 +27,10 @@ I built Salus with [Claude Code](https://claude.com/claude-code), Anthropic's AI
 
 **What the AI did, with me reviewing**
 - Wrote the code across four projects (engine, API, web app, phone and Windows app) and moved everything to .NET 10.
-- Wrote the tests (232 unit and API tests) and a browser walk-through that signs up, takes the quiz, checks in, resets a password and deletes the account on every change.
+- Wrote the tests (367 .NET unit and API tests, plus Rust workspace tests) and a browser walk-through that signs up, takes the quiz, checks in, resets a password and deletes the account on every change.
 - Set up CI that builds the web, iPhone, Android and Windows apps, posts phone, iPad and desktop screenshots on each pull request, and deploys on merge.
 - Diagnosed production problems, like a deploy that served Azure's placeholder page (two runtime config files) and iPhone notifications failing (Apple needs a newer encryption standard). When Azure disabled the original hosting, rebuilt it on Cloudflare, Render and Supabase, all on free plans.
+- Refactored the domain engine and HTTP API into Rust (`crates/salus-core` and `crates/salus-api` on `axum` + `sqlx`) with full compatibility for the existing Supabase `salus` schema, ASP.NET Core Identity v2/v3 PBKDF2 password hashes, saved JSON account formats, and RFC 8291/8292 Web Push.
 
 **Timeline:** about three days of sessions in November 2026, then a move to new hosting in December. The pull request history shows each step, with the AI's description of what changed and why.
 
@@ -46,23 +47,37 @@ I built Salus with [Claude Code](https://claude.com/claude-code), Anthropic's AI
 ## Projects
 
 ```
-src/CravingForecast.Core     Pure engine: archetypes, context signals, blending, zones, nudges, feedback. No dependencies.
-src/CravingForecast.Api      ASP.NET Core minimal API: email/password accounts, SQLite via EF Core. Also serves the web app.
+crates/salus-core            Pure Rust engine (zero I/O): archetypes, context signals, blending, zones, nudges, feedback, GLP-1, weekly story.
+crates/salus-api             Rust HTTP API (axum + sqlx + pure-Rust Web Push RFC 8291/8292), compatible with the Supabase `salus` schema,
+                             ASP.NET Core Identity v2/v3 password hashes, and all existing Web/Mobile endpoints.
+src/CravingForecast.Core     Original pure .NET 10 engine (shared by Blazor Web and MAUI Mobile).
+src/CravingForecast.Api      Original ASP.NET Core minimal API (kept alongside Dockerfile.dotnet as fallback).
 src/CravingForecast.Web      Blazor WebAssembly web app for phone, iPad and desktop (installable to the home screen).
 cloudflare                   Serves the web app from Cloudflare Pages and passes /api on to the server (see Hosting).
 src/CravingForecast.Mobile   .NET MAUI app (iOS, Android, Windows): splash, welcome, quiz, Today/Insights tabs, check-ins,
                              HealthKit, Health Connect, calendar, scheduled nudges.
-tests/CravingForecast.Tests  xUnit tests for the engine, presentation rules and API.
+tests/CravingForecast.Tests  xUnit tests for the engine, presentation rules and API (367 tests).
 tests/e2e                    Playwright walk-through of the web app; also takes the screenshots.
 ```
 
 ## Run it
 
+**Rust backend (default in `Dockerfile`):**
+
+```bash
+cargo test --workspace                 # core + API integration tests
+cargo run --bin salus-api              # API at http://localhost:5077 (SQLite salus.db)
+```
+
+Optional: set `STATIC_DIR` to serve the built web app directly from the Rust binary, or keep Cloudflare Pages in front of it. The Rust API reads the same environment variables as the .NET server (`ConnectionStrings__Salus`, `Proxy__Key`, `Email__BrevoApiKey`, `Email__Sender`, `Contact__ForwardTo`, `Premium__Testers`, `PORT`, etc.).
+
+**.NET solution (web, mobile, legacy API):**
+
 Requires the .NET 10 SDK (pinned in `global.json`).
 
 ```bash
 dotnet test tests/CravingForecast.Tests
-cd src/CravingForecast.Api && dotnet run           # API and web app at http://localhost:5077
+cd src/CravingForecast.Api && dotnet run           # legacy API and web app at http://localhost:5077
 ```
 
 Open http://localhost:5077 for the web app, or `CravingForecast.Api.http` in Rider, Visual Studio or VS Code (REST Client extension) to call the API directly.
@@ -218,7 +233,9 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 - **Today says little until asked.** Below the hills there's one small question at most, then single lines that open in place, one at a time (`Fold.razor` on the web, `Fold` in `TodayView.cs` on the phone). Something new for Today is another line, not another card.
 - **Daily tips** are a fixed list in `Core/DailyTips.cs`, each written from the source it links to. The rules for adding one are at the top of that file, and `DailyTipTests` checks the ones a test can.
 - **Health Connect (Android)** needs Android 14 or later, where it is part of the phone (`HealthConnectSignals.cs`). Older phones keep the morning sleep tap. Before a release on Google Play, its health apps form has to say why Salus reads sleep and steps.
-- **Accounts** use ASP.NET Core Identity: passwords of 10+ characters, lockout after 5 failed attempts, and 10 sign-in requests a minute per address. Token keys are kept in the database, so a restart doesn't sign anyone out.
+- **Rust API compatibility.** `crates/salus-api` (`Dockerfile`) is a drop-in backend replacement for Render (`Dockerfile.dotnet` preserves the .NET server as a fallback). It verifies and hashes passwords using the ASP.NET Core Identity v2/v3 PBKDF2 format, uses the exact `salus` Postgres schema (and SQLite table names), preserves `SavedAccountTests` JSON snapshots, and implements Web Push (`aes128gcm` + VAPID) in pure Rust.
+- **Accessibility, reading comfort & slow wake-up.** `index.html` and `app.css` include a keyboard skip-to-content link using theme tokens, `:focus-visible` outlines, reduced-motion instant intro dismissal, a calm wake-up note if loading takes more than 5 seconds (e.g., while Render's free tier wakes up), softer hairline borders and diffused card shadows, subtle frosted floating navigation, slightly airier body line-height (`1.55`), and a `65ch` reading measure on longer policy/FAQ text.
+- **Accounts** use ASP.NET Core Identity format: passwords of 10+ characters, lockout after 5 failed attempts, and 10 sign-in requests a minute per address. Token keys are kept in the database, so a restart doesn't sign anyone out.
 - **Password reset** (`/api/auth/forgot`, `/api/auth/reset`) emails a link that works once, for an hour, and also clears a lockout. The answer never reveals whether an account exists, and the link always uses `App:BaseUrl`, never the request's Host header. Email goes through Brevo when `Email:BrevoApiKey` and `Email:Sender` are set; with `Email:PickupDirectory` it's written to a folder instead (the walk-through reads it from there); with neither, nothing is sent.
 - **Deleting an account** (`/api/me/delete`) asks for the password again, then erases the account, its forecast state and its push subscriptions. Every `/api/me` request checks the account still exists, so tokens held by other devices stop working at once.
 - **The contact form** (`/api/contact`) emails each message to `Contact:ForwardTo`, a private server setting, with Reply-To set to the writer, so no address appears on the site. It allows 3 messages an hour per address, has a hidden field that catches bots, and refuses header-injection attempts.

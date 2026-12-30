@@ -1,14 +1,16 @@
 # Commands
-- All tests: `dotnet test tests/CravingForecast.Tests`
-- One test class: `dotnet test tests/CravingForecast.Tests --filter "FullyQualifiedName~WordingTests"`
-- The same tests on Postgres, which the live site uses: set `SALUS_TEST_POSTGRES=postgresql://user:password@host:port`. Use a local server, never the live one: the tests create and drop databases
+- Rust tests (core + API): `cargo test --workspace`
+- Run Rust API locally: `cargo run --bin salus-api` (default `http://localhost:5077`, SQLite `salus.db`)
+- All .NET tests: `dotnet test tests/CravingForecast.Tests`
+- One .NET test class: `dotnet test tests/CravingForecast.Tests --filter "FullyQualifiedName~WordingTests"`
+- The same .NET tests on Postgres, which the live site uses: set `SALUS_TEST_POSTGRES=postgresql://user:password@host:port`. Use a local server, never the live one: the tests create and drop databases
 - Browser walk-through: see "Run it" in README.md
 
 # Before you commit
 - Merging to `main` deploys the web app and server straight to the live site. Work on a branch, open a pull request, and leave the merge to the owner.
 - This repository is public. Keep business plans, personal details and secrets out of it.
-- A database change needs two migrations, SQLite and Postgres. The commands are under "Storage" in README.md.
-- Saved accounts must keep loading. `SavedAccountTests` holds a real earlier format: add new ones, don't edit it.
+- A database change needs SQLite and Postgres support in both `crates/salus-api/src/storage.rs` and the legacy EF Core migrations. The EF Core commands are under "Storage" in README.md.
+- Saved accounts must keep loading. Both `SavedAccountTests.cs` and `crates/salus-api/tests/api_tests.rs` hold real earlier formats: add new ones, don't edit them.
 
 # Wording
 Salus is for people who are tired of counting and tracking. Keep it plain and warm, not medical.

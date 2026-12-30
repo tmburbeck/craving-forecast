@@ -6,11 +6,14 @@
 }
 
 * { box-sizing: border-box; }
+html { scroll-padding-top: 24px; scrollbar-color: var(--border) transparent; }
 html, body { margin: 0; background: var(--page); color: var(--ink); }
-body { font-family: var(--font-body); font-size: 16px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+body { font-family: var(--font-body); font-size: 16px; line-height: 1.55; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+@media (min-width: 768px) { html { scroll-padding-top: 112px; } }
 h1, h2, h3, p { margin: 0; }
-button, input { font: inherit; color: inherit; }
-a { color: var(--link); }
+button, input, textarea { font: inherit; color: inherit; }
+a { color: var(--link); text-underline-offset: 2px; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 .soil :focus-visible, .light-night .sky-text :focus-visible, .forest :focus-visible { outline-color: var(--on-dark); }
 /* Headings get focus on navigation so screen readers announce the new page; no ring is needed for that. */
@@ -39,16 +42,16 @@ a { color: var(--link); }
 .grow { flex: 1 1 auto; min-width: 0; }
 
 /* ---------- Surfaces ---------- */
-.card { background: var(--card); border-radius: var(--radius); padding: 22px; box-shadow: 0 1px 0 rgba(255, 255, 255, .55) inset, 0 10px 22px -16px rgba(18, 12, 6, .5), 0 1px 3px rgba(18, 12, 6, .12); }
+.card { background: var(--card); border-radius: var(--radius); padding: 24px; border: 1px solid color-mix(in srgb, var(--border) 65%, transparent); box-shadow: 0 1px 0 rgba(255, 255, 255, .6) inset, 0 12px 28px -18px rgba(18, 12, 6, .38), 0 1px 3px rgba(18, 12, 6, .06); }
 .card.compact { border-radius: 22px; padding: 16px 20px; }
-.card.sage { background: var(--sage); }
-.card.soft { background: var(--soft); }
-.card.forest { background: var(--night-leaf); color: var(--on-dark); }
+.card.sage { background: var(--sage); border-color: color-mix(in srgb, var(--outline) 25%, transparent); }
+.card.soft { background: var(--soft); border-color: color-mix(in srgb, var(--border) 80%, transparent); }
+.card.forest { background: var(--night-leaf); color: var(--on-dark); border-color: transparent; }
 
 .tile { display: inline-flex; align-items: center; justify-content: center; flex: none; background: var(--leaf); color: var(--on-dark); }
 
 /* ---------- Controls ---------- */
-.btn, .pill, .option { transition: transform .18s cubic-bezier(.2, .8, .3, 1.2), background-color .25s; }
+.btn, .pill, .option { transition: transform .18s cubic-bezier(.2, .8, .3, 1.2), background-color .22s ease, box-shadow .22s ease; }
 .btn:active, .pill:active, .option:active { transform: scale(.97); }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; cursor: pointer; text-decoration: none; }
 .btn-primary { width: 100%; min-height: 58px; border-radius: 29px; background: var(--leaf); color: var(--on-leaf); font-size: 17px; font-weight: 600; padding: 0 24px; }
@@ -115,7 +118,7 @@ a { color: var(--link); }
 .shell .wide { max-width: 1184px; margin: 0 auto; padding: 24px 20px calc(var(--nav-height) + 56px); }
 .shell .wide.close { max-width: 600px; }
 
-.bar { z-index: 5; background: var(--card); box-shadow: 0 10px 30px rgba(30, 32, 20, .22); }
+.bar { z-index: 5; background: color-mix(in srgb, var(--card) 92%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid color-mix(in srgb, var(--border) 65%, transparent); box-shadow: 0 10px 30px -6px rgba(30, 32, 20, .18); }
 .tab { display: inline-flex; align-items: center; justify-content: center; min-width: 88px; min-height: 52px; padding: 0 18px; border-radius: 26px; color: var(--ink); font-size: 16px; font-weight: 600; text-decoration: none; transition: background-color .25s; }
 .tab:hover, .tab.active { background: var(--soft); }
 .tab.go { min-width: 112px; min-height: 60px; border-radius: 48% 52% 46% 54% / 54% 48% 52% 46%; background: var(--leaf); color: var(--on-leaf); }
@@ -211,3 +214,10 @@ a { color: var(--link); }
 .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; } }
+
+/* Reading measure for longer text */
+.policy p, .policy li, .faq .answer p, .faq .answer li { max-width: 65ch; line-height: 1.6; }
+
+/* Keyboard accessibility: skip link shown only when focused, using the active theme's tokens. */
+.skip-link { position: fixed; top: -100px; left: 12px; z-index: 1000; padding: 10px 16px; border-radius: 14px; background: var(--card); color: var(--ink); border: 2px solid var(--focus); font-weight: 700; text-decoration: none; box-shadow: 0 6px 20px rgba(18, 12, 6, .16); }
+.skip-link:focus { top: 12px; outline: none; }

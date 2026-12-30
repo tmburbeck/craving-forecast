@@ -1,0 +1,17 @@
+[package]
+name = "salus-core"
+description = "Pure craving-forecasting domain engine for Salus (no I/O, no DB, no network)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde.workspace = true
+chrono.workspace = true
+chrono-tz.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+regex = "1"
