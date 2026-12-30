@@ -33,6 +33,7 @@ use salus_core::contracts::{
     ResetPasswordRequest, TimeZoneRequest, TokenResponse, TryRequest, VestaReply,
     VestaTypedRequest,
 };
+use salus_core::daily_tips::DailyTips;
 use salus_core::glp1::GlpMode;
 use salus_core::helping::Helping;
 use salus_core::loop_state::{CravingLoop, Cues, FollowUps, FullnessAnswer, HungerAnswer};
@@ -281,6 +282,7 @@ pub fn build_router(state: AppState) -> Router {
         .route("/health/database", get(health_database))
         .route("/health/email", get(health_email))
         .route("/archetypes", get(archetypes_get))
+        .route("/daily-tip", get(daily_tip_get))
         .route("/contact", post(contact_post))
         .route("/push/public-key", get(push_public_key_get))
         .nest("/auth", auth)
@@ -385,6 +387,16 @@ async fn archetypes_get() -> impl IntoResponse {
         .map(|a| json!({ "id": a.id, "name": a.name, "description": a.description }))
         .collect();
     Json(list)
+}
+
+#[derive(Deserialize)]
+struct DailyTipQuery {
+    date: Option<NaiveDate>,
+}
+
+async fn daily_tip_get(Query(q): Query<DailyTipQuery>) -> impl IntoResponse {
+    let day = q.date.unwrap_or_else(|| Utc::now().date_naive());
+    Json(DailyTips::dto_for(day))
 }
 
 async fn contact_post(

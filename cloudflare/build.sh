@@ -5,14 +5,10 @@ set -euo pipefail
 address="${1:?Give the address the web app will be served from}"
 address="${address%/}"
 cd "$(dirname "$0")/.."
-work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
 
-dotnet publish src/CravingForecast.Web -c Release -o "$work"
+(cd web && npm ci && npm run build)
 rm -rf cloudflare/dist
-cp -r "$work/wwwroot" cloudflare/dist
-# Cloudflare compresses files itself.
-find cloudflare/dist -type f \( -name '*.br' -o -name '*.gz' \) -delete
+cp -r web/dist cloudflare/dist
 # Link previews need absolute addresses.
 sed -i "s#https://salus-tmburbeck\.pages\.dev#${address}#g" cloudflare/dist/index.html
 grep -q "content=\"${address}/og-image.png\"" cloudflare/dist/index.html
