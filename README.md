@@ -1,14 +1,23 @@
 # Salus
 
 [![CI](https://github.com/tmburbeck/craving-forecast/actions/workflows/ci.yml/badge.svg)](https://github.com/tmburbeck/craving-forecast/actions/workflows/ci.yml)
+![Backend: Rust (Axum + SQLx)](https://img.shields.io/badge/backend-Rust%20(Axum%20%2B%20SQLx)-DEA584?logo=rust&logoColor=1E2A24)
+![Clients: Blazor Web & .NET MAUI](https://img.shields.io/badge/clients-Blazor%20Web%20%26%20.NET%20MAUI-512BD4?logo=dotnet&logoColor=white)
+![Database: Supabase Postgres](https://img.shields.io/badge/database-Supabase%20Postgres-3ECF8E?logo=supabase&logoColor=1E2A24)
 
 A hunger and craving forecaster for people who are tired of counting and tracking, named for the Roman goddess of health and well-being. (The code still uses the `CravingForecast` working name.) Instead of logging food, users rate their hunger or craving (1–10) and tag the context. The app learns their personal "craving windows" and sends a nudge 30 minutes before each one, matched to the trigger: something to eat or something to do, and always to eat if they're hungry. In the evening, a short checkout asks when cravings showed up and how hungry or full they feel, and those answers help personalize the forecast.
 
 **Use it:** https://salus-tmburbeck.pages.dev works on phones, iPads and computers. On an iPhone, open it in Safari and choose **Share → Add to Home Screen** to use it like an app. It has a [Help & FAQ](https://salus-tmburbeck.pages.dev/help), a [privacy policy](https://salus-tmburbeck.pages.dev/privacy) and a [Find support](https://salus-tmburbeck.pages.dev/support) page.
 
+## Preview
+
+[![Salus refreshed UI & Rust backend preview](https://github.com/tmburbeck/craving-forecast/blob/screenshots/preview/salus-preview.gif?raw=true)](https://github.com/tmburbeck/craving-forecast/raw/screenshots/preview/salus-preview.mp4)
+
+*Inline preview built from live Playwright screenshots running against the Rust API — [watch or download the full 1080p MP4](https://github.com/tmburbeck/craving-forecast/raw/screenshots/preview/salus-preview.mp4).*
+
 ## Screens
 
-Taken automatically by the web walk-through in CI on every merge to `main`; pull requests get their own set as a comment.
+Taken automatically by the web walk-through in CI on every merge to `main` (against the Rust server container); pull requests get their own set as a comment.
 
 | Phone | iPad | Desktop |
 | --- | --- | --- |
@@ -17,22 +26,22 @@ Taken automatically by the web walk-through in CI on every merge to `main`; pull
 
 ## How this was built
 
-I built Salus with [Claude Code](https://claude.com/claude-code), Anthropic's AI coding agent, as an exercise in directing an AI through real software work, from a first prototype to a live, tested product. I made the product calls and the AI did the hands-on engineering. Every change came to me as a pull request, and I reviewed and merged each one myself.
+Salus started as an AI-assisted .NET 10 prototype and was refactored onto a **Rust backend & forecasting engine** (`crates/salus-core` and `crates/salus-api` on `axum` + `sqlx` + `tokio`), while keeping the Blazor WebAssembly and .NET MAUI clients (and the 367 cross-check tests) intact so every existing account, session, and screen works seamlessly.
 
 **What I decided**
-- **The product:** the forecasting idea, the name (Salus, the Roman goddess of health), the calm wood-and-green look, and a longer, warmer welcome screen.
+- **The product:** the forecasting idea, the name (Salus, the Roman goddess of health), the calm Garden and Ocean looks, and a longer, warmer welcome screen.
+- **The architecture:** refactoring the live API and forecasting engine into Rust (`Dockerfile`), while preserving drop-in compatibility with existing Supabase accounts, Blazor Web, and MAUI Mobile.
 - **The priorities:** a responsive web app instead of an Apple Developer account, password reset first (the most common support headache), then account deletion, notifications that ask for feedback, and a privacy policy.
 - **The trade-offs:** a contact form instead of publishing an email address, no custom domain for a portfolio project, and leaving harmless test data rather than building admin tools to remove it.
 - **The cloud setup:** creating the Cloudflare, Render and Supabase accounts and keeping every secret in their settings and on GitHub, never in the code or the chat.
 
 **What the AI did, with me reviewing**
-- Wrote the code across four projects (engine, API, web app, phone and Windows app) and moved everything to .NET 10.
-- Wrote the tests (367 .NET unit and API tests, plus Rust workspace tests) and a browser walk-through that signs up, takes the quiz, checks in, resets a password and deletes the account on every change.
-- Set up CI that builds the web, iPhone, Android and Windows apps, posts phone, iPad and desktop screenshots on each pull request, and deploys on merge.
-- Diagnosed production problems, like a deploy that served Azure's placeholder page (two runtime config files) and iPhone notifications failing (Apple needs a newer encryption standard). When Azure disabled the original hosting, rebuilt it on Cloudflare, Render and Supabase, all on free plans.
-- Refactored the domain engine and HTTP API into Rust (`crates/salus-core` and `crates/salus-api` on `axum` + `sqlx`) with full compatibility for the existing Supabase `salus` schema, ASP.NET Core Identity v2/v3 PBKDF2 password hashes, saved JSON account formats, and RFC 8291/8292 Web Push.
+- Refactored the domain engine and HTTP API into Rust (`crates/salus-core` and `crates/salus-api` on `axum` + `sqlx`) with full compatibility for the existing Supabase `salus` schema, ASP.NET Core Identity v2/v3 PBKDF2 password hashes, saved JSON account formats, Supabase pooler resilience, and pure-Rust RFC 8291/8292 Web Push.
+- Built the Blazor WebAssembly web app, .NET MAUI phone/Windows app, and subtle eye-comfort & accessibility refinements across Garden and Ocean themes.
+- Wrote the test suites (Rust workspace core + API tests, 367 .NET engine/wording/API tests, Cloudflare proxy tests) and a Playwright browser walk-through that exercises sign-up, quiz, check-in, Vesta, Ocean look, password reset, backup/restore, and account deletion against the live Rust Docker container on every PR.
+- Set up CI that tests Rust and .NET, builds web/iPhone/Android/Windows apps, posts phone/iPad/desktop screenshots on each pull request, and deploys to Cloudflare Pages and Render on merge to `main`.
 
-**Timeline:** about three days of sessions in November 2026, then a move to new hosting in December. The pull request history shows each step, with the AI's description of what changed and why.
+**Timeline:** initial prototype in November 2026, moved to Cloudflare/Render/Supabase in December 2026, and refactored the backend & forecasting core into Rust with UI/UX polish in late December 2026. The pull request history shows each step.
 
 ## How the prediction works
 
@@ -233,17 +242,17 @@ Everything under `/api/me` needs a signed-in user (the apps send `Authorization:
 - **Today says little until asked.** Below the hills there's one small question at most, then single lines that open in place, one at a time (`Fold.razor` on the web, `Fold` in `TodayView.cs` on the phone). Something new for Today is another line, not another card.
 - **Daily tips** are a fixed list in `Core/DailyTips.cs`, each written from the source it links to. The rules for adding one are at the top of that file, and `DailyTipTests` checks the ones a test can.
 - **Health Connect (Android)** needs Android 14 or later, where it is part of the phone (`HealthConnectSignals.cs`). Older phones keep the morning sleep tap. Before a release on Google Play, its health apps form has to say why Salus reads sleep and steps.
-- **Rust API compatibility.** `crates/salus-api` (`Dockerfile`) is a drop-in backend replacement for Render (`Dockerfile.dotnet` preserves the .NET server as a fallback). It verifies and hashes passwords using the ASP.NET Core Identity v2/v3 PBKDF2 format, uses the exact `salus` Postgres schema (and SQLite table names), preserves `SavedAccountTests` JSON snapshots, and implements Web Push (`aes128gcm` + VAPID) in pure Rust.
-- **Accessibility, reading comfort & slow wake-up.** `index.html` and `app.css` include a keyboard skip-to-content link using theme tokens, `:focus-visible` outlines, reduced-motion instant intro dismissal, a calm wake-up note if loading takes more than 5 seconds (e.g., while Render's free tier wakes up), softer hairline borders and diffused card shadows, subtle frosted floating navigation, slightly airier body line-height (`1.55`), and a `65ch` reading measure on longer policy/FAQ text.
-- **Accounts** use ASP.NET Core Identity format: passwords of 10+ characters, lockout after 5 failed attempts, and 10 sign-in requests a minute per address. Token keys are kept in the database, so a restart doesn't sign anyone out.
+- **Rust API & Supabase compatibility.** `crates/salus-api` (`Dockerfile`) is the default backend deployed to Render (`Dockerfile.dotnet` preserves the legacy .NET server as a fallback). It verifies and hashes passwords using the ASP.NET Core Identity v2/v3 PBKDF2 format, uses the exact `salus` Postgres schema (and SQLite table names), preserves `SavedAccountTests` JSON snapshots, hardens `sqlx` Postgres pooling for Supabase (`statement_cache_capacity(0)`, `test_before_acquire(true)`, short idle/lifetime caps, plus transient retry in the nudge dispatcher), and implements Web Push (`aes128gcm` + VAPID) in pure Rust.
+- **Accessibility, reading comfort & slow wake-up.** `index.html` and `app.css` include a keyboard jump-to-content link using theme tokens, `:focus-visible` outlines, reduced-motion instant intro dismissal, a calm wake-up note if loading takes more than 5 seconds (e.g., while Render's free tier wakes up), softer hairline borders and diffused card shadows, subtle frosted floating navigation, slightly airier body line-height (`1.55`), and a `65ch` reading measure on longer policy/FAQ text.
+- **Accounts** use ASP.NET Core Identity v2/v3 PBKDF2 hashes: passwords of 10+ characters, lockout after 5 failed attempts, and 10 sign-in requests a minute per address. Token signing keys are kept in the database, so a restart or backup restore doesn't sign anyone out.
 - **Password reset** (`/api/auth/forgot`, `/api/auth/reset`) emails a link that works once, for an hour, and also clears a lockout. The answer never reveals whether an account exists, and the link always uses `App:BaseUrl`, never the request's Host header. Email goes through Brevo when `Email:BrevoApiKey` and `Email:Sender` are set; with `Email:PickupDirectory` it's written to a folder instead (the walk-through reads it from there); with neither, nothing is sent.
 - **Deleting an account** (`/api/me/delete`) asks for the password again, then erases the account, its forecast state and its push subscriptions. Every `/api/me` request checks the account still exists, so tokens held by other devices stop working at once.
 - **The contact form** (`/api/contact`) emails each message to `Contact:ForwardTo`, a private server setting, with Reply-To set to the writer, so no address appears on the site. It allows 3 messages an hour per address, has a hidden field that catches bots, and refuses header-injection attempts.
-- **Storage** holds accounts and each user's forecast state as JSON. `ConnectionStrings:Salus` picks the database: a `postgresql://` address for Postgres (live), or a SQLite file (development, default `salus.db`). Each has its own EF Core migrations, applied at startup, so a schema change needs both: `dotnet ef migrations add NAME --context AppDbContext -o Migrations` and `--context PostgresDbContext -o Migrations/Postgres`. Set `SALUS_TEST_POSTGRES=postgresql://user:password@host:port` to run the tests on Postgres.
+- **Storage** holds accounts and each user's forecast state as JSON. `ConnectionStrings:Salus` picks the database: a `postgresql://` address for Postgres (live, `salus` schema), or a SQLite file (development, default `salus.db`). The Rust API (`crates/salus-api/src/storage.rs`) creates and validates the exact schema on startup; the legacy .NET server keeps matching EF Core migrations (`Migrations/` and `Migrations/Postgres/`). Set `SALUS_TEST_POSTGRES=postgresql://user:password@host:port` to run the .NET tests on Postgres.
 
 ## Next steps
 
-- [x] EF Core persistence + accounts
+- [x] Rust backend & forecasting core (`crates/salus-core` + `crates/salus-api`) with Supabase pooler resilience
 - [x] Hosting with HTTPS (Cloudflare Pages, Render and Supabase, all free), deployed on every push to `main`
 - [x] Password reset by email, account deletion, Help & FAQ, privacy policy and contact form
 - [ ] Before any store release: the name "Salus" is crowded in health apps and trademarks, so the store listing would need a more distinctive name. The app ID is already `com.tmburbeck.salus`.
