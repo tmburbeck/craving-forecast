@@ -5,11 +5,13 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use std::str::FromStr;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use chrono::{DateTime, FixedOffset, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::postgres::PgPoolOptions;
+use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
 use sqlx::{PgPool, Row, SqlitePool};
 use tokio::sync::Mutex as AsyncMutex;
@@ -222,9 +224,17 @@ impl Database {
         let conn = connection_string.unwrap_or("Data Source=salus.db");
         let is_pg = conn.starts_with("postgresql://") || conn.starts_with("postgres://");
         let pool = if is_pg {
+            let opts = PgConnectOptions::from_str(conn.trim())?
+                // Keep prepared-statement caching disabled so Supabase's Supavisor/PgBouncer
+                // transaction pooler never trips on stale server-side statements.
+                .statement_cache_capacity(0);
             let pg = PgPoolOptions::new()
                 .max_connections(6)
-                .connect(conn.trim())
+                .acquire_timeout(Duration::from_secs(15))
+                .idle_timeout(Duration::from_secs(120))
+                .max_lifetime(Duration::from_secs(900))
+                .test_before_acquire(true)
+                .connect_with(opts)
                 .await?;
             DbPool::Postgres(pg)
         } else {

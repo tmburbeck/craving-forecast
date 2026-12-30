@@ -375,8 +375,12 @@ pub async fn run_nudge_dispatcher(
     let mut ticker = tokio::time::interval(StdDuration::from_secs(60));
     loop {
         ticker.tick().await;
-        if let Err(e) = dispatch_once(&db, &svc, &sender, &mut cache).await {
-            tracing::error!("Nudge dispatch failed: {e}");
+        if let Err(first_err) = dispatch_once(&db, &svc, &sender, &mut cache).await {
+            tracing::warn!("Nudge dispatch hit a transient error, retrying once: {first_err}");
+            tokio::time::sleep(StdDuration::from_secs(2)).await;
+            if let Err(e) = dispatch_once(&db, &svc, &sender, &mut cache).await {
+                tracing::error!("Nudge dispatch failed: {e}");
+            }
         }
     }
 }
