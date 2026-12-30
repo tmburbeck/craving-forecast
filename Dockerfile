@@ -1,16 +1,18 @@
-# The Salus API, without the web app (Cloudflare Pages serves that).
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+# The Salus API built in Rust (Cloudflare Pages serves the web app).
+# Both stages use bookworm so the compiled binary's glibc matches the runtime image.
+FROM rust:1-slim-bookworm AS build
 WORKDIR /source
-COPY global.json ./
-COPY src/CravingForecast.Core src/CravingForecast.Core
-COPY src/CravingForecast.Api src/CravingForecast.Api
-RUN dotnet publish src/CravingForecast.Api -c Release -o /app -p:IncludeWebApp=false
+COPY Cargo.toml Cargo.lock ./
+COPY crates crates
+RUN cargo build --release --bin salus-api
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+FROM debian:bookworm-slim
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --system --uid 10001 --no-create-home salus
 WORKDIR /app
-COPY --from=build /app .
-# HTTPS ends at the host's front door; trust what it says about the original request.
-ENV ASPNETCORE_FORWARDEDHEADERS_ENABLED=true
-USER $APP_UID
-# Render says which port to listen on.
-CMD ["sh", "-c", "exec dotnet CravingForecast.Api.dll --urls http://0.0.0.0:${PORT:-8080}"]
+COPY --from=build /source/target/release/salus-api /app/salus-api
+USER salus
+ENV PORT=8080
+CMD ["/app/salus-api"]

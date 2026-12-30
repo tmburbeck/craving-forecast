@@ -21,6 +21,21 @@ env:
   DOTNET_VERSION: 10.0.x
 
 jobs:
+  rust:
+    name: Rust core + API tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Run Rust workspace tests
+        run: cargo test --workspace
+      - name: Build release binary
+        run: cargo build --release --bin salus-api
+
   test:
     name: Engine tests + API
     runs-on: ubuntu-latest
@@ -173,7 +188,7 @@ jobs:
   # CLOUDFLARE_PAGES_PROJECT is set, this job is skipped.
   deploy-web:
     name: Deploy web app to Cloudflare
-    needs: [test, web]
+    needs: [rust, test, web]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_PAGES_PROJECT != ''
     runs-on: ubuntu-latest
     timeout-minutes: 15

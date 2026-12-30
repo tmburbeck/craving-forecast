@@ -1,0 +1,50 @@
+[package]
+name = "salus-api"
+description = "HTTP API server for Salus, compatible with the existing Supabase/SQLite schema and client contracts."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "salus-api"
+path = "src/main.rs"
+
+[dependencies]
+salus-core = { path = "../salus-core" }
+axum = "0.8"
+tokio = { version = "1", features = ["full"] }
+tower = "0.5"
+tower-http = { version = "0.6", features = ["fs", "trace", "limit"] }
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls-ring", "postgres", "sqlite", "chrono", "uuid"] }
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+chrono-tz.workspace = true
+uuid.workspace = true
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-webpki-roots"] }
+pbkdf2 = { version = "0.12", features = ["hmac"] }
+sha1 = "0.10"
+sha2 = "0.10"
+hmac = "0.12"
+hex = "0.4"
+base64 = "0.22"
+subtle = "2"
+rand = "0.8"
+p256 = { version = "0.13", features = ["ecdsa", "ecdh", "pkcs8"] }
+hkdf = "0.12"
+aes-gcm = "0.10"
+regex = "1"
+unicode-normalization = "0.1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+url = "2"
+urlencoding = "2"
+http = "1"
+async-trait = "0.1"
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"
+tempfile = "3"
+regex = "1"
