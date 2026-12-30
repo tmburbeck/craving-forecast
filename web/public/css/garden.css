@@ -447,7 +447,8 @@ body::after { content: ""; position: fixed; inset: 0; z-index: 8; pointer-events
 
 /* ---------- Vesta: her card on Today, and a chat with her (Vesta.razor) ---------- */
 .card.vesta-card { position: relative; display: flex; justify-content: space-between; gap: 8px; min-height: 196px; padding: 22px 0 0 22px; overflow: hidden; background: radial-gradient(ellipse 110% 78px at 78% 100%, var(--hill-low) 99%, transparent), var(--sky); color: var(--sky-ink); }
-.vesta-card salus-scene { --skyline: 104px; } .vesta-card > :not(salus-scene) { position: relative; }
+.vesta-card salus-scene { --skyline: 104px; z-index: 0; } .vesta-card > :not(salus-scene) { position: relative; z-index: 1; }
+.vesta-card salus-scene::after { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(102deg, color-mix(in srgb, var(--sky) 92%, transparent) 0%, color-mix(in srgb, var(--sky) 84%, transparent) 46%, color-mix(in srgb, var(--sky) 28%, transparent) 66%, transparent 82%); }
 .vesta-card .stack { flex: 1; min-width: 0; align-items: flex-start; padding-bottom: 22px; }
 .vesta-card .pill { margin-top: auto; background: var(--card); color: var(--ink); }
 .vesta-card img { align-self: flex-end; flex: none; width: 136px; height: auto; margin: 0 6px -10px 0; }
